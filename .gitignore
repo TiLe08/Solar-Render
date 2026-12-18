@@ -1,0 +1,19 @@
+# Local caches, settings, submitted requests and renders
+.build/
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.ipynb
+results*/
+renders/
+proofs/
+finals/
+requests/
+scene*.json
+*.png
+*.jpg
+*.npy
+*.zip
+data/horizons/*.json
+data/patch_*.npz
