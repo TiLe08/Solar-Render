@@ -1,0 +1,14 @@
+{
+  "source": "Garcia-Castellanos et al. 2020, Earth-Science Reviews 201, 103061, Fig 4 a-b, after Micallef et al. 2018. Hand-read approximate figure coordinates, no source imagery.",
+  "doi":"10.1016/j.earscirev.2019.103061",
+  "page_size_px":[1191,1586],
+  "panel_a_ties": {"east":[[114,15],[595,15.3333333333]],"north":[[193,36.8333333333],[486,36.6666666667]]},
+  "description":"Slope break picks running from the northern wall around the western head onto the southern wall. Broad picks at map resolution. Tributary smoothed across. Assume several hundred metres lateral uncertainty.",
+  "break_xy":[[577,247],[555,258],[540,264],[531,270],[526,276],[523,285],[522,291],[521,300],[519,310],[517,318],[517,326],[521,334],[525,340],[530,346],[540,349],[549,354],[554,357],[562,359],[571,358],[581,361],[590,364],[604,366],[628,366]],
+  "panel_b":"CIR-07 seafloor reflector, WSW to ENE. Values read at plot resolution. Twt zero and 3 s. Horizontal bar is 2400 m. The head break is at about x 384.",
+  "twt_xy":[[125,584],[150,589],[170,596],[205,604],[240,613],[269,620],[291,622],[310,627],[330,629],[350,632],[366,637],[378,638],[384,639],[387,653],[390,678],[393,705],[396,735],[400,755],[407,762],[430,767],[453,772],[492,781],[526,787],[560,793],[588,798]],
+  "time_ties":[[537,0],[881,3]],
+  "scale_px_m":[104,2400],
+  "crest_x":384,"water_speed_m_s":1500,
+  "origin_xy":[519,310],"flow_deg":65
+}

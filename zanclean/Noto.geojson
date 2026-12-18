@@ -1,0 +1,143 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Canyon slope break",
+        "role": "Approximate Fig. 4a picks",
+        "source": "10.1016/j.earscirev.2019.103061",
+        "registration": "modern lon/lat, uncertainty at least hundreds of m"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            15.320859,
+            36.802617
+          ],
+          [
+            15.305613,
+            36.796359
+          ],
+          [
+            15.295218,
+            36.792947
+          ],
+          [
+            15.288981,
+            36.789534
+          ],
+          [
+            15.285516,
+            36.786121
+          ],
+          [
+            15.283437,
+            36.781001
+          ],
+          [
+            15.282744,
+            36.777588
+          ],
+          [
+            15.282051,
+            36.772469
+          ],
+          [
+            15.280665,
+            36.76678
+          ],
+          [
+            15.279279,
+            36.76223
+          ],
+          [
+            15.279279,
+            36.757679
+          ],
+          [
+            15.282051,
+            36.753129
+          ],
+          [
+            15.284823,
+            36.749716
+          ],
+          [
+            15.288288,
+            36.746303
+          ],
+          [
+            15.295218,
+            36.744596
+          ],
+          [
+            15.301455,
+            36.741752
+          ],
+          [
+            15.30492,
+            36.740046
+          ],
+          [
+            15.310464,
+            36.738908
+          ],
+          [
+            15.316701,
+            36.739477
+          ],
+          [
+            15.323631,
+            36.73777
+          ],
+          [
+            15.329868,
+            36.736064
+          ],
+          [
+            15.33957,
+            36.734926
+          ],
+          [
+            15.356202,
+            36.734926
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Flow frame origin",
+        "role": "Registration choice",
+        "source": "10.1016/j.earscirev.2019.103061",
+        "registration": "modern lon/lat, uncertainty at least hundreds of m"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          15.280665,
+          36.76678
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "North rim eye",
+        "role": "Reconstruction choice",
+        "source": "10.1016/j.earscirev.2019.103061",
+        "registration": "modern lon/lat, uncertainty at least hundreds of m"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          15.295212,
+          36.792958
+        ]
+      }
+    }
+  ]
+}

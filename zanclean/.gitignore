@@ -1,0 +1,7 @@
+/flood
+*.rgb
+*.png
+*.jpg
+*.json
+!survey.json
+/footprint

@@ -1,0 +1,82 @@
+{
+  "model": "Bellvale analogue, 386 Ma. Hypothetical equinox evening, spherical Earth. No historical ephemeris.",
+  "width": 3840,
+  "height": 2560,
+  "lat": -32,
+  "hour": 89.5,
+  "lunar_longitude": 165.47,
+  "lunar_latitude": 4.142207407274422,
+  "node": 112.0,
+  "distance_km": 370000,
+  "range_km": 369545.18972689967,
+  "diameter": 0.5387490180792114,
+  "az": 76.00980793501544,
+  "geometric_el": 3.601200685180661,
+  "apparent_el": 3.80434618230768,
+  "vertical_diameter": 0.5188484645617297,
+  "sun_az": 270.26496446940325,
+  "sun_el": 0.4215825179106313,
+  "sun_app_el": 0.8478852784007236,
+  "phase": 14.76768381707034,
+  "fraction": 0.9834836561490121,
+  "pole_clockwise_from_up": -146.27533939296265,
+  "sun_clockwise_from_up": -74.51459451602109,
+  "airmass": 12.778572801086455,
+  "transmission": [
+    0.4140694675266221,
+    0.23598696075459596,
+    0.06920226294145587
+  ],
+  "camera": {
+    "az": 66.395,
+    "el": -1.38,
+    "hfov": 54.0
+  },
+  "frame": {
+    "state": "inside frame",
+    "center_px": [
+      2559.571501376786,
+      934.5202700596572
+    ],
+    "frame_margin_deg": 13.061387174083858,
+    "altitude_margin_deg": 3.5349716732680743,
+    "vertical_fov_deg": 37.52356690830666
+  },
+  "local_axes": "right, forward horizontal, up",
+  "sun": [
+    -0.4046179537708735,
+    -0.9143660837604324,
+    0.014797849670860135
+  ],
+  "apparent": [
+    0.1666555223235507,
+    0.983780295069811,
+    0.06634958863037517
+  ],
+  "moon": [
+    0.16669376640743325,
+    0.9840060528221021,
+    0.06281143407350621
+  ],
+  "light": [
+    -0.40409791248672217,
+    -0.9146875117113479,
+    0.007185613625606259
+  ],
+  "pole": [
+    -0.5175309582657268,
+    0.24963940796452538,
+    -0.8184386801878805
+  ],
+  "subearth": [
+    -0.1664888636035849,
+    -0.9827964958988146,
+    -0.07995314843706082
+  ],
+  "spp": 14,
+  "clearance_deg": 0.094,
+  "clearance_method": "129 lower limb bearings, +0.12 to -1 degree vertical search, step 0.002 degree",
+  "terrain": "synthetic, no recovered local DEM",
+  "eye_height_m": 1.6,
+  "sha256": "c25aa2d02fc811724bd86999bf5df6e823a096e45a886edebbeb7cf39e7d3d5d"
+}

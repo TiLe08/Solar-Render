@@ -1,0 +1,164 @@
+{
+  "model": "Hypothetical subaerial cataract during the Zanclean reflooding, circa 5.33 Ma",
+  "site": "Noto Canyon, north rim, present map registration",
+  "lon_lat_deg": [
+    15.295211572684778,
+    36.79295812538306
+  ],
+  "origin_lon_lat": [
+    15.280665280637214,
+    36.76678043230273
+  ],
+  "map_control": "survey.json, Fig. 4 picks. Horizontal uncertainty at least hundreds of metres",
+  "uv_m": [
+    2404.785068501457,
+    -2084.453092532959
+  ],
+  "eye_m": 1.65,
+  "azimuth_deg": 199.5,
+  "pitch_deg": -11.6,
+  "hfov_deg": 58,
+  "width": 3840,
+  "height": 2400,
+  "samples": 7,
+  "solar_hour": 8.5,
+  "solar_declination_deg": 9.0,
+  "solar_azimuth_deg": 106.68344053306222,
+  "solar_altitude_deg": 35.11292541799297,
+  "hydraulics": "Idealized central spillway, steady launch into air. Not CFD.",
+  "nominal_speed_m_s": 31.0,
+  "nominal_depth_m": 39.0,
+  "transverse_limits_m": [
+    -1160.0,
+    2630.0
+  ],
+  "gravity_m_s2": 9.81,
+  "terrain_sightlines": [
+    {
+      "flight_fraction": 0.0,
+      "samples": 381,
+      "in_frame": 381,
+      "clear_to_5m": 345,
+      "wet_in_frame": 339,
+      "wet_clear": 329,
+      "bounds_px": [
+        835.2,
+        552.31,
+        2917.56,
+        753.67
+      ]
+    },
+    {
+      "flight_fraction": 0.69,
+      "samples": 381,
+      "in_frame": 381,
+      "clear_to_5m": 381,
+      "wet_in_frame": 335,
+      "wet_clear": 335,
+      "bounds_px": [
+        735.75,
+        784.65,
+        2683.02,
+        1418.3
+      ]
+    },
+    {
+      "flight_fraction": 0.973,
+      "samples": 381,
+      "in_frame": 381,
+      "clear_to_5m": 350,
+      "wet_in_frame": 335,
+      "wet_clear": 319,
+      "bounds_px": [
+        702.8,
+        1007.59,
+        2567.55,
+        2050.92
+      ]
+    },
+    {
+      "flight_fraction": 1.0,
+      "samples": 381,
+      "in_frame": 381,
+      "clear_to_5m": 335,
+      "wet_in_frame": 336,
+      "wet_clear": 310,
+      "bounds_px": [
+        700.03,
+        1035.77,
+        2556.2,
+        2120.87
+      ]
+    }
+  ],
+  "eye_relative_to_crest_m": 136.611,
+  "triangles": 25427974,
+  "geometry": [
+    {
+      "flight_fraction": 0.0,
+      "samples": 381,
+      "in_frame": 381,
+      "clear_to_5m": 133,
+      "wet_in_frame": 339,
+      "wet_clear": 120,
+      "bounds_px": [
+        835.2,
+        552.31,
+        2917.56,
+        753.67
+      ]
+    },
+    {
+      "flight_fraction": 0.69,
+      "samples": 381,
+      "in_frame": 381,
+      "clear_to_5m": 329,
+      "wet_in_frame": 335,
+      "wet_clear": 283,
+      "bounds_px": [
+        735.75,
+        784.65,
+        2683.02,
+        1418.3
+      ]
+    },
+    {
+      "flight_fraction": 0.973,
+      "samples": 381,
+      "in_frame": 381,
+      "clear_to_5m": 279,
+      "wet_in_frame": 335,
+      "wet_clear": 248,
+      "bounds_px": [
+        702.8,
+        1007.59,
+        2567.55,
+        2050.92
+      ]
+    },
+    {
+      "flight_fraction": 1.0,
+      "samples": 381,
+      "in_frame": 381,
+      "clear_to_5m": 141,
+      "wet_in_frame": 336,
+      "wet_clear": 126,
+      "bounds_px": [
+        700.03,
+        1035.77,
+        2556.2,
+        2120.87
+      ]
+    }
+  ],
+  "Q_m3_s": 3714870.8,
+  "t_range_s": [
+    11.16,
+    11.86
+  ],
+  "speed_range_m_s": [
+    21.33,
+    33.06
+  ],
+  "sha256": "bbd24e397c594b8a7e2627557cc38f71be065fde7058c18ecb04302159c0f414"
+}

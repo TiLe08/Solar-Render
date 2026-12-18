@@ -60,3 +60,6 @@ For Jupiter above the mountain, [the two-profile comparison](dis_mons/README.md#
 ## Ancient Earth
 
 The optional [Givetian riverbank renderer](devonian/README.md) models one possible evening around 386 million years ago. It adds orbital scenarios beyond ephemeris coverage, atmospheric disk compression, a terrain clearance scan and a PNG contrast check. Rendering the 3D vegetation, gravel and water needs the Embree 4 CPU runtime. The catalog workflow and its dependencies are unchanged.
+
+
+[The Zanclean flood at Noto](zanclean/README.md) combines a published slope map and seismic transect with a hypothetical exposed canyon and a gravity-driven cascade. See the [rendered frames, technical report and geometry checks](reconstructions/README.md) for both ancient Earth scenes.

@@ -13,14 +13,14 @@ from epoch import scenario
 ROOT = Path(__file__).resolve().parent
 
 
-def optics(a, width):
+def optics(a, width, psf_scale=1.):
     """Approximate finite sensor resolution and mild off-axis falloff."""
     h, w, _ = a.shape
     y, x = np.ogrid[-h/2:h/2, -w/2:w/2]
     r2 = ((x*x + y*y) / (w*w/4)).astype("f")
     a *= (1 - 0.097*r2)[..., None]
-    # Separable Gaussian point spread, sigma 0.61 pixels at 4200 wide.
-    sigma = max(.26, .61 * width / 4200)
+    # Separable Gaussian point spread, sigma 0.72 pixels at 4200 wide.
+    sigma = max(.26, .72 * psf_scale * width / 4200)
     k = np.arange(-3, 4)
     weights = np.exp(-.5 * (k/sigma)**2)
     weights /= weights.sum()
@@ -41,9 +41,9 @@ def develop(name, w, h, output=None):
         raise ValueError("Non-finite radiance")
     np.maximum(a, 0, out=a)
     optics(a, w)
-    a *= 1.34
+    a *= 1.57
     # Channel shoulder followed by the sRGB transfer function.
-    a = a * (1.79*a + .087) / (a * (1.75*a + .75) + .18)
+    a = a * (1.77*a + .074) / (a * (1.75*a + .75) + .18)
     a = np.where(a <= .0031308, 12.92*a, 1.055*np.power(a, 1/2.4) - .055)
     a += np.random.default_rng(42).normal(0, .0037, (h, w, 1)).astype('f')
     im = Image.fromarray(np.uint8(np.clip(a*255 + .5, 0, 255)))

@@ -11,11 +11,11 @@ void proto(double x,double y,double h,double r,int arms,double lean=0){
  unsigned start=vv.size(),first=tt.size();
  for(int j=0;j<=n;j++){
   double t=double(j)/n;
-  double taper=(1-.4*t-.34*pow(t,4)+.57*exp(-14*t))*(1-.982*pow(range(.934,1,t),3));
+  double taper=(1-.4*t-.34*pow(t,4)+.57*exp(-14*t))*(sqrt(max(.0001,1-pow(range(.952,1,t),2))));
   V p=path(t);
   for(int i=0;i<k;i++){
    double q=2*PI*i/k;V e=xy(q);
-   double f=1+flutes*(.64*cos(5*q+3*t)+.31*cos(9*q-2*t)+.49*cos(3*q+t))+ .118*vol(e*2+Z*(t*6+w),4)+.036*vol(e*9+Z*(t*15+w),3);
+   double f=1+flutes*(.64*cos(5*q+3*t)+.31*cos(9*q-2*t)+.49*cos(3*q+t))+ .157*vol(e*2+Z*(t*6+w),4)+.064*vol(e*9+Z*(t*15+w),3)+.019*vol(e*22+Z*(t*37+w),3);
    add(p+e*(r*taper*f),{},c*(.86+.25*t),AXIS);
   }
   if(j)stitch(k,0);
@@ -24,13 +24,13 @@ void proto(double x,double y,double h,double r,int arms,double lean=0){
  for(int j=0;j<arms;j++){
   double t=.979-int(j/2)*u(.075,.098)-.022*(j%2),l=u(.73,1.198)*min(1.,h/5.6);
   V d=xy(a+(j%2)*PI+(j/2)*2.1+sg()*.35),p=path(t);
-  double angle=u(.24,.49),b=min(.05,r*u(.15,.26));
+  double angle=u(.21,.455),b=min(.05,r*u(.15,.26));
   V f=side(d);
   // Sweep one closed profile along the entire branch to avoid joint cracks.
   unsigned v0=vv.size(),t0=tt.size();
   for(int m=0;m<=64;m++){
-   double v=m/64.;V q=path(t)+Z*(l*v*cos(angle))+d*(sin(angle)*l*v*(1.23-.13*v))+f*(l*.054*sin(5*v+a)-l*.054*sin(a));
-   double r0=b*(1-.46*v)*(1-.99*pow(v,26));
+   double v=m/64.;V q=path(t)+Z*(l*v*cos(angle))+d*(sin(angle)*l*v*(1.59-.61*v)+.033*l*sin(9*v)*sin(j*26.))+f*(l*.054*sin(5*v+a)-l*.054*sin(a));
+   double r0=b*(1-.39*v)*(sqrt(max(.0001,1-pow(v,33))));
    for(int k=0;k<19;k++){
     V e=xy(k*2*PI/19);
     add(q+e*(r0*(1+.11*vol(q*14+e*1.6))),{},c,AXIS);
@@ -56,7 +56,7 @@ void spray(V p,V d,double l,double w,V col,int count,double droop){
     twig(p,tip,w*.52,w*.16,col);
     for(int m=0;m<6;m++){
      V start=mix(p,tip,.28+m*.122),e=(a*.64+A*((m%2?1:-1)*.84)+Z*.35).unit();
-     twig(start,start+e*(span*u(.24,.49)),w*.36,w*.09,col*u(.86,1.2));
+     twig(start,start+e*(span*u(.21,.455)),w*.36,w*.09,col*u(.86,1.2));
     }
    }
    p=end;
@@ -74,7 +74,7 @@ void crown(double x,double y,double h){
  for(int j=0;j<19;j++){
   double t=(j+U())/19;
   V d=xy(j*2.4+sg()*.3),e=(d*(.94-t*.7)+Z*(t*1.35-.26)).unit();
-  spray(p-Z*(.143*h*(1-t)),e,h*u(.20,.327),.0056*h,color*u(.7,1.14),y>110?6:11,.7);
+  spray(p-Z*(.123*h*(1-t)),e,h*u(.20,.327),.0056*h,color*u(.7,1.14),y>110?6:11,.7);
  }
 }
 void spire(V o,double l,V v,V c,int n){
