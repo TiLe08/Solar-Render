@@ -21,8 +21,8 @@ def vent(site):
     return float(theta*plume.R),float(np.degrees(az)%360)
 
 
-def prepare():
-    info=model.prepare('station.json')
+def prepare(station='station.json'):
+    info=model.prepare(station)
     site=info['site']
     dist,az=vent(site)
     sun=info['ephemeris']['sun']
@@ -44,10 +44,17 @@ def prepare():
         plume_azimuth_deg=az,initial_K=1650,emissivity=.94))
     info['observations'][1]='https://lasp.colorado.edu/mop/files/2018/07/Chapter-8.compressed.pdf'
     info['observations'].append('https://jcgt.org/published/0002/02/01/')
+    if station=='near.json':
+        info['adopted'].update(offset_right_m=390,offset_forward_m=1490,reference_az_deg=30,
+                               nominal_relief_m=440)
+        info['observations'][-1]='https://cie.co.at/datatable/cie-1931-colour-matching-functions-2-degree-observer'
+        with open('solar.txt','a') as f:
+            print(440,390,1490,site['camera']['az']-30,file=f)
     Path('geometry.json').write_text(json.dumps(info,indent=2))
     print(info['adopted'])
     print(spectrum([1050.,1200.,1350.,1500.],sun['diameter']))
 
 
 if __name__=='__main__':
-    prepare()
+    import sys
+    prepare('near.json' if '--near' in sys.argv else 'station.json')

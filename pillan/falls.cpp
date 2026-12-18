@@ -5,7 +5,10 @@
 #include <array>
 namespace pillan {
 constexpr double grav=1.796, lip=1230., eyeZ=54.;
-double focal,cp,sp;
+double focal,cp,sp,cy=1.,sy=0.;
+bool closeup=false;
+V world(V p){return {cy*p.x+sy*p.y,cy*p.y-sy*p.x,p.z};}
+V camera(V p){return {cy*p.x-sy*p.y,cy*p.y+sy*p.x,p.z};}
 V observer{0,0,eyeZ},S;
 struct RGB{float x,y,z;operator V()const{return {x,y,z};}};
 RGB spectrum[1601];float timeT[10001],mapSSI[256*512];
@@ -30,13 +33,13 @@ struct Pixel{float t=1e15f,u=0,v=0;int kind=0;};
 struct Point{double x,y,t,u,v;};
 vector<Pixel> film;
 Point project(V p,double u=0,double v=0){
- p=p-observer;
+ p=camera(p-observer);
  double t=p.y*cp+p.z*sp;
  return {W*.5+focal*p.x/t,H*.5-focal*(p.z*cp-p.y*sp)/t,t,u,v};
 }
 V ray(double i,double j){
  double x=(i+.5-W*.5)/focal,y=(H*.5-j-.5)/focal;
- return {x,cp-y*sp,sp+y*cp};
+ return world({x,cp-y*sp,sp+y*cp});
 }
 #include "dust.hpp"
 void triangle(Point a,Point b,Point c,int kind){
@@ -374,13 +377,24 @@ int render(int argc,char**argv){
  seed=73216;
  for(int i=0;i<1024*1024;i++)lut[i]=2*rnd(i)-1;
  load("tile.bin",mapSSI);load("color.bin",spectrum);load("cool.bin",timeT);
- bool ground=argc==5&&string(argv[4])=="surface";
+ closeup=argc==5 && string(argv[4])=="near";
+ bool ground=closeup || (argc==5&&string(argv[4])=="surface");
  if(ground){
    double dist=readnum(),az=readnum();
    surface::drop=readnum();
    if(surface::drop<140||surface::drop>680)return 3;
    observer.z=surface::bed(0,0)+1.6;
-   prepareVent(dist,az,surface::drop*.001);
+   if(closeup){
+     double x=readnum(),y=readnum(),yaw=readnum();
+     cy=cos(yaw*rad);sy=sin(yaw*rad);S=world(S);
+     surface::position(x,y);
+     double lipX=surface::feeds[2].x;
+     V delta=V{lipX,surface::edge(lipX),surface::crest(lipX)}-observer;
+     double range=hypot(delta.x,delta.y);
+     printf("%.3f %.3f %.3f\n",range,delta.z,atan2(delta.z,range)/rad);
+     prepareVent(dist,az+yaw,surface::drop*.001);
+     ventOrigin=ventOrigin+V{x*.001,y*.001,0};
+   }else prepareVent(dist,az,surface::drop*.001);
    halo.fill(.012);
  }else{prepareVent();halo.fill();}
  film.resize(W*H);
@@ -412,4 +426,6 @@ int render(int argc,char**argv){
  fclose(f);return 0;
 }
 }
+#ifndef PILLAN_NO_MAIN
 int main(int argc,char**argv){return pillan::render(argc,argv);}
+#endif

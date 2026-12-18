@@ -83,3 +83,76 @@ class PillanTests(unittest.TestCase):
         y=np.array([.2126,.7152,.0722])
         np.testing.assert_allclose(m.emission(t,180.)@y,.94*ratio@m.W@y)
         self.assertTrue(np.all(m.emission(t,.104)>=0))
+
+    def test_near_geometry(self):
+        from pillan import ground
+        root = Path(model.__file__).parent
+        site = json.loads((root/'near.json').read_text())
+        ref = json.loads((root/'station.json').read_text())
+        g = sky.custom(site, False)
+        self.assertAlmostEqual(g['sun']['el'], 28.42937, places=4)
+        self.assertAlmostEqual(g['sun']['az'], 276.98357, places=4)
+        self.assertLess(g['planet']['el'] + g['planet']['diameter']/2, 0)
+        # Compare geodetic coordinates to the offset in the original floor frame.
+        p,q = np.radians([site['lat'], ref['lat']])
+        dl = np.radians(site['east']-ref['east'])
+        north = np.sin(p)*np.cos(q)-np.cos(p)*np.sin(q)*np.cos(dl)
+        east = np.cos(p)*np.sin(dl)
+        a = np.radians(ref['camera']['az'])
+        offset = 1000*plume.R*np.array([east*np.cos(a)-north*np.sin(a),
+                                        east*np.sin(a)+north*np.cos(a)])
+        np.testing.assert_allclose(offset,[390,1490],atol=.2)
+        d, az = ground.vent(site)
+        self.assertAlmostEqual(d,79.796,places=2)
+        self.assertAlmostEqual(az,356.6224,places=2)
+        relative = (az-site['camera']['az']+180)%360-180
+        self.assertTrue(-site['camera']['hfov']/2 < relative < 0)
+
+    def test_near_dynamics(self):
+        import subprocess, tempfile, shutil
+        if not shutil.which('g++'):
+            self.skipTest('requires g++')
+        code = r"""
+#define PILLAN_NO_MAIN
+#include "pillan/falls.cpp"
+int main(){
+ using namespace pillan;
+ using namespace pillan::surface;
+ closeup=true;
+ cy=cos(-21*rad);sy=sin(-21*rad);
+ V pt={1.,3.,5.};
+ if((camera(world(pt))-pt).len()>1e-10)return 1;
+ for(int i=0;i<1024*1024;i++)lut[i]=2*rnd(i)-1;
+ position(390,1490);
+ if(abs(observer.z-floorH(390,1490)-1.6)>1e-8)return 2;
+ for(auto k:feeds){
+    Cascade curtain;curtain.prepare(k);
+    for(const auto& f:curtain.strands){
+       double last=0;
+       for(int i=1;i<=f.steps;i++){
+          double age;V p=f.at(i/double(f.steps),age);
+          if(!(age>last && p.y<face(p.x,p.z)))return 3;
+          if(age+1e-6<flight(f.z0-p.z))return 4;
+          last=age;
+       }
+       // The cascade grid stops at z=0. Fail on any end exposed above
+       // the local floor without a foreground ridge screening it.
+       double age; V end=f.at(1.,age);
+       if(floorH(end.x,end.y)<0){
+          double obstruction=-1e9;
+          for(int i=1;i<1000;i++){
+             V p=observer+(end-observer)*(.001*i);
+             obstruction=max(obstruction,floorH(p.x,p.y)-p.z);
+          }
+          if(obstruction<.5)return 5;
+       }
+    }
+ }
+ return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            exe=Path(folder)/'check'
+            subprocess.run(['g++','-std=c++17','-fopenmp','-I.', '-x','c++',
+                            '-', '-o',exe],input=code,text=True,cwd=model.ROOT,check=True)
+            subprocess.run([exe],check=True)
