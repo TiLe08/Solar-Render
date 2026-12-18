@@ -11,7 +11,7 @@ cp "$src/sources.json" .
 python3 "$src/fetch.py"
 python3 "$src/solve.py"
 python3 "$src/inputs.py"
-version=$(sha256sum "$src/highland.cpp" "$src"/../{render.cpp,fragments.hpp} geom.in profile.raw | sha256sum | cut -c1-20)
+version=$(sha256sum "$src/highland.cpp" "$src/relief.hpp" "$src"/../{render.cpp,fragments.hpp} geom.in profile.raw | sha256sum | cut -c1-20)
 mkdir -p "$version"
 cd "$version"
 for f in profile.raw juno.raw opal.raw; do ln -sf "../$f" "$f"; done

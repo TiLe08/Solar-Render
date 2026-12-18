@@ -71,8 +71,10 @@ double profile(double t){
  double u=clamp(t,0.,144.99999);int j=u;
  return mix(prof[j],prof[j+1],u-j);
 }
+#include "relief.hpp"
+bool separated=false,spire=false;
 double warp(double x,double y){return fb(x*.00055+2,y*.0009+3,5);}
-double mass(double x,double y){
+double mass(double x,double y,double D,double top){
  // Shadow-derived summit spine and unconstrained break-up of exposed flanks
  double X0=x,Y0=y-D;
  double mag=hypot(X0,Y0),blend=sat(mag/2400);
@@ -168,7 +170,7 @@ struct Tile{
  void make(int power,double size,double ycenter,Tile* outer,int id){
    n=1<<power;levels=power;step=size/n;x0=-size*.5;y0=ycenter-size*.5;
    z.resize((n+1)*(n+1));
-   string path=(id==4?"v6tile":"f7tile")+to_string(id)+".bin";
+   string path=(separated?string(spire && id==4?"spire":"wide")+to_string(n)+"-":(id==4?"v6tile":"f7tile"))+to_string(id)+".bin";
    FILE*f=fopen(path.c_str(),"rb");
    if(f){if(fread(z.data(),sizeof(float),z.size(),f)!=z.size())exit(23);fclose(f);}
    else{
@@ -179,8 +181,24 @@ struct Tile{
       double h=plain(x,y,step)-baseline-r*r/(2*earthR);
       if(!outer){
        double mag=hypot(x,y-D);
-       double M=mass(x,y);
+       if(separated){
+         double reliefM=0;
+         if(spire){
+           // Preserve the original ridge in summit-relative coordinates.
+           // V2 used tangent-plane heights and a 1,833 km local radius.
+           constexpr double oldD=19455.415,oldTop=4897.419386;
+           if(mag<38000.){
+             double val=mass(x,y-D+oldD,oldD,oldTop);
+             double fade=1-smooth((mag-26000)/12000.);
+             reliefM=(val+sq(oldD)/(2.*1833000.)*smooth(val/45.))*fade;
+             if(mag<.001)reliefM=5000.;
+           }
+         }else reliefM=wideRelief(x,y);
+         h=h*(1-smooth(reliefM/100.))+(reliefM-sag(r*r))*smooth(reliefM/100.);
+       }else{
+       double M=mass(x,y,D,top);
        h=mix(h,M+(D*D-r*r)/(2*earthR),smooth(M/45.));
+       }
       }else{
        double t=smooth(7*(max(abs(x),abs(y))/(.5*size)-.857));
        if(t>0 && outer->inside(x,y))h=mix(h,outer->get(x,y),t);
@@ -328,6 +346,13 @@ V geology(V d,double t){
 int main(int argc,char**argv){
  az=readnum();el=readnum();V offset=readv();
  D=hypot(offset.x,offset.y);top=offset.z+1.6;earthR=1833000.;
+ spire=argc>7 && string(argv[7])=="spire";
+ separated=spire || (argc>7 && string(argv[7])=="clear");
+ if(separated){
+   double drop=5000.-top;
+   if(drop<=0)return 5;
+   earthR=(D*D+drop*drop)/(2.*drop);
+ }
  sun=readv();L=readv();P=readv();Dist=readnum();longW=readnum();peakx=readnum();
  J=direction(az,el);X=direction(az+90,0);Y=direction(az,0);
  S=tolocal(sun);
@@ -339,10 +364,10 @@ int main(int argc,char**argv){
  double pitch=atof(argv[4]),fov=atof(argv[5]);seed=253;
  for(int i=0;i<1024*1024;i++)lut[i]=2*rnd(i)-1;
  baseline=plain(0,0,.0112);
- tiles[4].make(13,D*2,D,nullptr,4);
+ tiles[4].make(separated && argc>8 && string(argv[8])=="preview"?12:13,D*2,D,nullptr,4);
  for(int i=3;i>=0;i--)tiles[i].make(i==1?12:11,25.0*pow(4.9,i),0,&tiles[i+1],i);
  O={0,0,1.6};
- rocks.make([](double x,double y){return tiles[locate(x,y)].get(x,y);},1.85,4.65);
+ rocks.make([](double x,double y){return tiles[locate(x,y)].get(x,y);},1.85,separated?2.89:4.65);
  fprintf(stderr,"%zu fragments\n",rocks.stones.size());
  fprintf(stderr,"range %.3f top %.4f, eye %.3f, summit ray %.4f\n",D,tiles[4].get(0,D),tiles[0].get(0,0),trace2(O,tolocal(J),0));
  px=2*tan(fov*rad*.5)/W;V F=direction(az,pitch),up=direction(az,pitch+90);

@@ -52,3 +52,5 @@ Read [Science and data guide](SCIENCE.md) for source credits, coordinate systems
 The renderer now places solid boulders, gravel and chips on the near terrain, with shadows and varying dust coverage. Set `fragment_density` in scene JSON between 0 and 4. Set it to 0 for a comparison without these objects. Both the choice of density and all small-scale locations are model assumptions. See [science notes](SCIENCE.md) for the longitude fix and changes to the example scenes.
 
 For the 3840 × 2400 Dis Mons view of Jupiter, use [the dedicated Io reconstruction](dis_mons/README.md). It has a separate data preparation step. The general Io catalog preset is a different location.
+
+For Jupiter above the mountain, [the two-profile comparison](dis_mons/README.md#jupiter-just-above-the-summit) renders both a sharp illustrative summit and a wider reconstruction at the same camera. It saves the measured pixel gap and a height sensitivity table alongside each image. The general framing report now checks the projected body using its pole and both radii when available.

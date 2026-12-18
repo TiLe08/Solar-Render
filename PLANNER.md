@@ -23,3 +23,9 @@ Translate the request into one JSON object or a JSON array, without comments. Fo
   {"body":499,"lat":18.42,"east":77.45,"utc":"2025-01-02T09:00Z","pack":"auto","strict":true,"camera":{"az":45,"el":3,"hfov":70},"albedo":[0.28,0.134,0.068],"sky_rgb":[1,0.52,0.30],"exposure":2.4,"haze":1.8}
 ]
 ```
+
+## A planet above a landmark
+
+Use the [Dis Mons example](dis_mons/README.md) to solve for a station and to test how changing the landmark height alters the predicted gap. Distinguish the direction to the planet center from the lower geometric limb and the visible sunlit shape. Keep site and epoch in the evidence. Report unknown summit heights and elevations along the line of sight. A good ephemeris alone does not establish a clear view.
+
+For other targets, `--inspect-sky` reports additional oblate geometry when pole and radii are available. `central_lower_limb_elevation_deg` gives the vertical great-circle elevation directly under the center, undefined at zenith and nadir. `plane_clearance_km` measures signed distance from the modeled body to each camera plane and local horizontal. Positive numbers on every plane mean the complete spheroid fits. Terrain occultation still requires a rendered mask. Rings and atmospheric extensions are excluded.

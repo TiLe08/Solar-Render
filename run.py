@@ -121,7 +121,7 @@ def run(plan,out,online=False,strict=False,defaults=None,resolve=False):
     jobs=expand(plan,defaults or dict(width=960,height=768,spp=2))
     if resolve:print(json.dumps(jobs,indent=2));return
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
-    version={n:digest(ROOT/n) for n in ('run.py','view.py','render.cpp','fragments.hpp','sky.py','terrain.py','prepare.py','framing.py')}
+    version={n:digest(ROOT/n) for n in ('run.py','view.py','render.cpp','fragments.hpp','sky.py','terrain.py','prepare.py','framing.py','limb.py')}
     work=ROOT/'.build';work.mkdir(exist_ok=True)
     exe=build(work);paths=[];log=[]
     for i,p in enumerate(jobs,1):

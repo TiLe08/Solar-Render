@@ -2,6 +2,7 @@
 from math import asin, atan, degrees, radians, tan
 
 from sky import direction
+from limb import oblate_margins
 
 
 def disk(target, camera, width, height):
@@ -36,13 +37,17 @@ def disk(target, camera, width, height):
         state = 'possibly clipped'
     else:
         state = 'inside frame'
-    return {
+    result = {
         'state': state,
         'center_px': [width / 2 + focal * x / z, height / 2 - focal * y / z] if z > 1e-10 else None,
         'frame_margin_deg': margin,
         'altitude_margin_deg': target['el'] - half,
         'vertical_fov_deg': degrees(2 * atan(ty)),
     }
+
+    if all(key in target for key in ('radii_km','distance_km','pole_enu')):
+        result['oblate']=oblate_margins(target,camera,width,height)
+    return result
 
 
 def report(geometry, camera, width, height):
