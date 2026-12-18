@@ -23,11 +23,11 @@ def trajectories(speed,angle,dt=2.):
         x,z,u,v=(b[keep] for b in (x,z,u,v))
         yield x,z-R
 
-def density():
+def density(height=140.):
     from scipy.ndimage import gaussian_filter
     rng=np.random.default_rng(970628)
     n=28000
-    speed=vertical_speed(140)*np.clip(rng.normal(.973,.026,n),.82,1.012)
+    speed=vertical_speed(height)*np.clip(rng.normal(.973,.026,n),.82,1.012)
     angle=np.where(rng.random(n)<.34,rng.rayleigh(.052,n),rng.rayleigh(.265,n))
     angle=np.minimum(angle,1.15)
     data=np.zeros((400,704))

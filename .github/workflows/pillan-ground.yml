@@ -1,0 +1,53 @@
+name: Pillan ground view
+on:
+  workflow_dispatch:
+    inputs:
+      quality:
+        description: Ground view and relief comparison
+        type: choice
+        required: true
+        default: preview
+        options: [preview, final]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+      QUALITY: ${{ inputs.quality }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: -r requirements.txt scipy==1.17.0
+      - name: Check physics and render
+        run: |
+          python -m unittest discover -s tests -p test_pillan.py -v
+          bash pillan/floor.sh "$QUALITY"
+      - name: Standing view
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: results/pillan-floor-${{ inputs.quality }}/Pillan-Ground.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Relief comparison
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: results/pillan-floor-${{ inputs.quality }}/Pillan-Relief.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Camera, geometry and assumptions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: results/pillan-floor-${{ inputs.quality }}/Pillan-Ground.json
+          retention-days: 7
+          if-no-files-found: error

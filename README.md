@@ -4,7 +4,7 @@ A numerical CPU renderer for ground-level planetary reconstructions. Python reso
 
 ## Render in your browser
 
-For the 1997 lava falls and high eruption plume on Io, open [Pillan Patera](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan.yml). The [model guide](pillan/README.md) explains the Galileo observations, thermal model, ballistic dust and uncertain local relief.
+For an eye-level reconstruction of the 1997 lava falls on Io, open [Pillan ground view](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan-ground.yml). For the earlier June scenario with a high overlook, use [Pillan Patera](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan.yml). The [model guide](pillan/README.md) explains the Galileo observations, thermal model, ballistic dust and uncertain local relief.
 
 Open [Solar Render in GitHub Actions](https://github.com/TiLe08/Solar-Render/actions/workflows/render.yml). With repository write access and Actions enabled, choose **Run workflow**, select a scene and quality, and run it on `main`. Start with **Starter** and **Preview**. This produces two views of Hili on Triton and one of the Apollo 17 region on the Moon. The workflow uses a standard hosted Linux CPU, no keys and no Colab session.
 

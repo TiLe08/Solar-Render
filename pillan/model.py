@@ -24,9 +24,9 @@ def radiance(T,diameter):
     B=lambda temp:wl**-5/np.expm1(.01438777/(np.asarray(temp)[...,None]*wl))
     return .94*(B(T)@bands)/(B(5772.)@bands)/math.sin(math.radians(diameter/2))**2
 
-def prepare():
+def prepare(station='site.json'):
     from scipy.ndimage import gaussian_filter
-    site=json.loads((ROOT/'pillan/site.json').read_text())
+    site=json.loads((ROOT/'pillan'/station).read_text())
     g=sky.custom(site,False)
     p=Path('Galileo.jpg')
     raw=p.read_bytes() if p.exists() else urllib.request.urlopen(URL,timeout=60).read()
@@ -55,6 +55,7 @@ def prepare():
                       'https://science.nasa.gov/image-article/apod-2007-february-11-io-the-prometheus-plume/',
                       'https://www.jpl.nasa.gov/images/pia02536-1997-lava-flows-near-pillan-patera-io/',
                       'https://doi.org/10.1016/j.icarus.2007.07.008'])
+    if station!='site.json':return info
     Path('geometry.json').write_text(json.dumps(info,indent=2))
     print(info['cooling_K'])
     print(radiance([1000,1200,1400,1550,1650],S['diameter']))

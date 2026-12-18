@@ -1,4 +1,25 @@
-# Pillan Patera, Io · June 1997
+# Pillan Patera, Io · Eye-level reconstruction
+
+Open [Pillan ground view in Actions](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan-ground.yml). Select **Run workflow** and choose **preview** or **final**. The workflow produces the eye-level PNG, a three-panel comparison of different rim heights and a JSON evidence record. For local rendering use the dependencies below and run `bash pillan/floor.sh final` from the repository root. The scratch directory is `.build/ground` and the final files are in `results/pillan-floor-final`. Use `preview` in place of `final` for a faster run. The older overlook remains available separately.
+
+## Choosing the time and place
+
+The ground model uses a November 8, 1997 daylight scenario during Galileo's E11 encounter. [Keszthelyi et al., Tables 3a and 3b and section 3.2](https://rpif.asu.edu/daw_pdf/2001Keszthelyietal.pdf) report a plume and separate hot spots during E11. They associate the southern hot spot with lava cascading into the patera. The floor continued to change between C10 and E14. We do not know the exact arrangement of exposed rock and lava at 05:30 UTC.
+
+The assumed camera at 11.84° S, 117.415° E looks along azimuth 30° at zero pitch, 1.6 m above the local surface. The nominal rim is about 2.2 km away. The model puts the crossing in the vicinity of the published Pillan-S coordinates, within about 8 km of the reported hot spot. The [IAU feature outline](https://planetarynames.wr.usgs.gov/Feature/4729) is approximate. No local survey locates the depicted crossing, the landing site or a safe route. The dated JPL Horizons records put the Sun 28.46° up at azimuth 277.01° and Jupiter 27.42° below the horizontal.
+
+The [E11 plume measurements](https://lasp.colorado.edu/mop/files/2018/07/Chapter-8.compressed.pdf) give an E11 height corrected for viewing geometry of 118 ± 28 km. We adopt that reference height and place the vent at the nominal Pillan-N hot spot, 80.8 km away at azimuth 357.4°. Only the lower plume appears near the left edge. The exact apex, opacity, particle distribution and color remain uncertain.
+
+## Interpreting the image
+
+- The June 1997 eruption left a broad dark deposit. The floor scene models a dry patch of older flow overlaid with dust, broken rock and a low flow margin. It uses [PIA02536](https://www.jpl.nasa.gov/images/pia02536-1997-lava-flows-near-pillan-patera-io/) for variations in surface brightness at 19 m/pixel. This Galileo observation covers a separate part of the flow field in 1999. No terrain heights were derived from the image. Rock sizes, slopes, colors, layering and shadows depend on the assumed relief.
+- The 440 m nominal relief is one choice. The comparison varies it to 220 and 660 m using the same viewpoint and exposure. These values illustrate sensitivity and carry no observational confidence limits. High and low views also update the talus, path and cooling times. The wall model allows free flight until the slope intercepts the stream, then follows the wall. Time since release thereafter is a proxy. The model omits full fluid and gas dynamics.
+- The ground model integrates Planck radiance from 380 to 780 nm with [Wyman et al.'s CIE 1931 approximation](https://jcgt.org/published/0002/02/01/), converts to linear RGB and balances against a 5772 K solar spectrum. Negative RGB channels are clipped. Light reflected from the lava, surface reflectances, dust scattering, display exposure and tonal compression are estimates. This is a camera simulation without a visor model.
+- [McEwen et al., Table 2](https://www.researchgate.net/publication/252093057_Extreme_Volcanism_on_Jupiter%27s_Moon_IO) give a 1300 K single-temperature fit and 0.029 km² effective emitting area for Pillan-S during E11. This guided the choice of exposed fraction. The JSON reports area equivalents from the ground camera at 750 and 1000 nm. For each visible hot sample we multiply its projected area by its filling fraction, gray emissivity and the ratio of its Planck radiance to that at 1300 K. This scale check cannot reproduce the SSI bandpasses, orbital aspect or aggregate signal from all the rim crossings. Agreement cannot verify terrain or stream geometry.
+
+---
+
+## Earlier scenario · Pillan Patera, Io · June 1997
 
 Two views from the same modeled bench inside the patera. The wide frame follows the lava over the rim. The upright frame looks up into the dust above the distant vent.
 

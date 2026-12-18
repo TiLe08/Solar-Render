@@ -3,11 +3,11 @@
 // Adopt a vent relative to the rim from the approximate N/S hotspot offset.
 float distribution[400][704];
 V ventAxis,ventOrigin;
-void prepareVent(){
+void prepareVent(double distance=80.,double az=9.,double height=1.23){
  load("plume.bin",distribution);
- double theta=80./1821.6,bearing=9.*rad;
+ double theta=distance/1821.6,bearing=az*rad;
  ventAxis={sin(theta)*sin(bearing),sin(theta)*cos(bearing),cos(theta)};
- ventOrigin=ventAxis*1821.6-V{0.,0.,1821.6-1.23};
+ ventOrigin=ventAxis*1821.6-V{0.,0.,1821.6-height};
 }
 double column(double r,double z){
  double i=r*2,j=2*(z+40.);
@@ -42,12 +42,12 @@ V dustLight(V d){
 struct SkyTable{
  int nx,ny;
  vector<V> img;
- void fill(){
+ void fill(double limit=.19){
    nx=min(848,W);ny=int(ceil(nx*double(H)/W));img.resize((nx+1)*(ny+1));
    #pragma omp parallel for schedule(dynamic,2)
    for(int j=0;j<=ny;j++)for(int i=0;i<=nx;i++){
      V d=ray(double(i)*W/nx-.5,double(j)*H/ny-.5).unit();
-     if(d.z>.19)img[j*(nx+1)+i]=dustLight(d);
+     if(d.z>limit)img[j*(nx+1)+i]=dustLight(d);
    }
  }
  V at(int i,int j)const{

@@ -362,6 +362,7 @@ V shade(int i,int j){
  }
  return halo.at(i,j);
 }
+#include "surface.hpp"
 int render(int argc,char**argv){
  if(argc<4)return 1;
  W=atoi(argv[1]);H=atoi(argv[2]);
@@ -373,19 +374,39 @@ int render(int argc,char**argv){
  seed=73216;
  for(int i=0;i<1024*1024;i++)lut[i]=2*rnd(i)-1;
  load("tile.bin",mapSSI);load("color.bin",spectrum);load("cool.bin",timeT);
- prepareVent();halo.fill();
+ bool ground=argc==5&&string(argv[4])=="surface";
+ if(ground){
+   double dist=readnum(),az=readnum();
+   surface::drop=readnum();
+   if(surface::drop<140||surface::drop>680)return 3;
+   observer.z=surface::bed(0,0)+1.6;
+   prepareVent(dist,az,surface::drop*.001);
+   halo.fill(.012);
+ }else{prepareVent();halo.fill();}
  film.resize(W*H);
  double quality=clamp(W/2300.,.54,1.52);
- relief(quality);
- background=film;
- curtains(quality);
- spatter();
- vector<RGB> img(W*H);
- #pragma omp parallel for schedule(dynamic,2)
- for(int y=0;y<H;y++)for(int x=0;x<W;x++){
-   V c=shade(x,y);img[y*W+x]={float(c.x),float(c.y),float(c.z)};
+ if(ground)surface::geometry(quality);
+ else{
+   relief(quality);
+   background=film;
+   curtains(quality);
+   spatter();
  }
- fprintf(stderr,"Free fall %.2f s, vertical speed %.2f m/s, full-width flux %.2f m3/s\n",flight(lip),grav*flight(lip),sheetFlux());
+ vector<RGB> img(W*H);
+ double a750=0,a1000=0;
+ #pragma omp parallel for schedule(dynamic,2) reduction(+:a750,a1000)
+ for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+   double depth=0;
+   V c=ground?surface::sample(x,y,depth):shade(x,y);
+   if(ground&&surface::skinK>500){
+     double da=.94*surface::areaFraction*sq(depth/focal)/ray(x,y).len();
+     a750+=surface::effectiveArea(surface::skinK,.75,da);
+     a1000+=surface::effectiveArea(surface::skinK,1.,da);
+   }
+   img[y*W+x]={float(c.x),float(c.y),float(c.z)};
+ }
+ if(ground)printf("%.3f %.3f\n",a750,a1000);
+ if(!ground)fprintf(stderr,"Free fall %.2f s, vertical speed %.2f m/s, full-width flux %.2f m3/s\n",flight(lip),grav*flight(lip),sheetFlux());
  FILE*f=fopen(argv[3],"wb");
  if(!f || fwrite(img.data(),sizeof(RGB),img.size(),f)!=img.size())return 9;
  fclose(f);return 0;

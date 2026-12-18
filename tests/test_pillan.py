@@ -38,3 +38,30 @@ class PillanTests(unittest.TestCase):
         self.assertLess(planet['el']+planet['diameter']/2, 0)
         self.assertAlmostEqual(sun['el'], 65.09, places=2)
         self.assertEqual(scene['camera']['az'], 342)
+
+    def test_floor_site(self):
+        from pillan import ground
+        station=json.loads((Path(model.__file__).parent/'station.json').read_text())
+        g=sky.custom(station,False)
+        self.assertAlmostEqual(g['sun']['el'],28.46,places=2)
+        self.assertLess(g['planet']['el']+g['planet']['diameter']/2,0.)
+        distance,az=ground.vent(station)
+        self.assertAlmostEqual(distance,80.83,places=2)
+        self.assertAlmostEqual(az,357.44,places=2)
+        self.assertTrue(-38.<(az-station['camera']['az']+180)%360-180<0.)
+
+    def test_ground_spectrum(self):
+        from pillan import ground
+        rgb=ground.spectrum(np.arange(300,1901),.104)
+        self.assertTrue(np.all(np.isfinite(rgb)))
+        self.assertTrue(np.all(rgb>=0))
+        # Individual channels can lie outside the sRGB gamut at cool temperatures.
+        luminance=rgb@np.array([.2126,.7152,.0722])
+        self.assertTrue(np.all(np.diff(luminance)>0))
+        self.assertTrue(np.all(np.diff(rgb[600:,:2],axis=0)>0))
+        self.assertGreater(rgb[1000,0],rgb[1000,1])
+        np.testing.assert_allclose(ground.spectrum(5772,180),np.full(3,.94))
+
+    def test_e11_apex(self):
+        track=plume.trajectories(np.array([plume.vertical_speed(118.)]),np.zeros(1))
+        self.assertAlmostEqual(max(float(z[0]) for _,z in track),118.,delta=.01)
