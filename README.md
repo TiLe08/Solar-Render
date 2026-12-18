@@ -56,3 +56,7 @@ The renderer now places solid boulders, gravel and chips on the near terrain, wi
 For the 3840 × 2400 Dis Mons view of Jupiter, use [the dedicated Io reconstruction](dis_mons/README.md). It has a separate data preparation step. The general Io catalog preset is a different location.
 
 For Jupiter above the mountain, [the two-profile comparison](dis_mons/README.md#jupiter-just-above-the-summit) renders both a sharp illustrative summit and a wider reconstruction at the same camera. It saves the measured pixel gap and a height sensitivity table alongside each image. The general framing report now checks the projected body using its pole and both radii when available.
+
+## Ancient Earth
+
+The optional [Givetian riverbank renderer](devonian/README.md) models one possible evening around 386 million years ago. It adds orbital scenarios beyond ephemeris coverage, atmospheric disk compression, a terrain clearance scan and a PNG contrast check. Rendering the 3D vegetation, gravel and water needs the Embree 4 CPU runtime. The catalog workflow and its dependencies are unchanged.
