@@ -1,0 +1,37 @@
+# Pillan Patera, Io · June 1997
+
+Two views from the same modeled bench inside the patera. The wide frame follows the lava over the rim. The upright frame looks up into the dust above the distant vent.
+
+Open [Pillan Patera in Actions](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan.yml), select **Run workflow** and choose **preview** or **final**. The workflow offers the PNGs and a JSON record of the geometry and assumptions as individual downloads for seven days.
+
+For Linux with Python 3.12 and g++ with OpenMP, run these commands from the repository root.
+
+```bash
+python -m pip install -r requirements.txt scipy==1.17.0
+bash pillan/render.sh preview
+bash pillan/render.sh final
+```
+
+The two sizes use separate results directories and share a scratch directory. Run them sequentially. The first run downloads the public Galileo mosaic and checks its SHA-256. For offline use, put the original [PIA02536 JPEG](https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia02/pia02536/PIA02536.jpg) at `.build/pillan/Galileo.jpg`. The two Horizons records are included.
+
+| Output | Preview | Final | Horizontal field | Pitch |
+|---|---:|---:|---:|---:|
+| Pillan-Falls.png | 1200 × 800 | 3840 × 2560 | 76° | 10° |
+| Pillan-Plume.png | 896 × 1120 | 3072 × 3840 | 73° | 27° |
+
+## What constrains the reconstruction
+
+- [Keszthelyi et al. (2001)](https://rpif.asu.edu/daw_pdf/2001Keszthelyietal.pdf) identify three rim crossings and two distinct hot spots corresponding to the vent and cascades. The view depicts a possible split into multiple streams at one crossing.
+- [Galileo's June 28 composite](https://science.nasa.gov/image-article/apod-2007-february-11-io-the-prometheus-plume/) shows the bluish Pillan plume about 140 km above Io. The separate Prometheus plume lies elsewhere. [Williams et al.](https://ntrs.nasa.gov/citations/20030075730) place the temperature peak near that date. Whether the falls and high plume looked like this simultaneously is unknown.
+- [PIA02536](https://www.jpl.nasa.gov/images/pia02536-1997-lava-flows-near-pillan-patera-io/) shows the later surface at 19 m/pixel on October 11, 1999. Credit NASA/JPL/University of Arizona. A filtered interior crop supplies small albedo variations at that scale. No local elevation map or registered surface photograph is used.
+- [Revised temperature study](https://doi.org/10.1016/j.icarus.2007.07.008) estimates a lower bound near 1340 °C. The model adopts 1650 K (1377 °C) for fresh melt.
+- The assumed station is at 11.58° S, 116.35° E, facing azimuth 342° at 02:00 UTC on June 28, 1997. JPL Horizons gives the Sun at elevation 65.09° and Jupiter centered at −26.34°. The camera is about 1.6 m above a hypothetical bench 52.4 m above the flow. The rim is roughly 2.5 km away. These are illustrative local coordinates and relief. The model uses a vent 80 km away at azimuth 351° to approximate the northerly separation of the hot spots.
+
+## How to change the model
+
+1. In `falls.cpp`, edit the rim height and the channel table. Each entry sets offset, half-width, horizontal speed and exit thickness in SI units. The eight nominal channels total about 14,816 m³/s before gaps. This is a scenario parameter for one crossing. The assumed 1,230 m drop gives about 37 s in free fall and 66 m/s of vertical impact speed. Sheet thickness decreases with speed for fixed width. Procedural breakup, age resets, spatter, pool cracks, and impact heating are visual approximations. The model does not solve viscosity, mass redistribution after rupture, or the complete flow field.
+2. In `model.py`, change melt temperature or effective thermal properties. The gray surface radiates into vacuum with a growing conductive depth. Latent heat is omitted. Three broad Planck bands use the apparent solar diameter to set the reference white. Local bounce light and reflections are approximate. The exposure and point spread in `expose.py` give a tone-mapped display image. Pixel colors are unsuitable for temperature retrieval.
+3. In `plume.py`, the target apex sets a reference vertical launch speed of 683 m/s. A distribution of speeds and directions evolves in central gravity with a two-second step until reimpact. The model bins particle residence time by radius and height. In `dust.hpp`, sky rays integrate this density with single scattering. Changes in launch rate, filaments, optical depth, and blue tint are illustrative. No gas dynamics, plume shadows or multiple scattering are solved. The field extends beyond the frame because the camera sits under the canopy.
+4. This is a dedicated fixed-site model. To relocate it, update the Horizons records, scene orientation, relative vent bearing, local relief, and projection limits together. The sky integrator assumes the Sun and Jupiter are outside both frames. Check `tests/test_pillan.py` and update its scene assertions if changing the setup.
+
+Use `python -m unittest discover -s tests -p test_pillan.py -v` for the offline numerical checks.
