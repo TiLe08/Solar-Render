@@ -1,0 +1,72 @@
+name: Solar Render
+on:
+  workflow_dispatch:
+    inputs:
+      scene:
+        description: Public scene or batch
+        type: choice
+        required: true
+        default: Hili
+        options: [Hili, Hili-6, Hili-24, Mahilani, Apollo-17, Mars, Starter, Worlds, Europa, Enceladus, Io, Pluto]
+      quality:
+        description: Resolution and sampling
+        type: choice
+        required: true
+        default: Preview
+        options: [Preview, Standard, Final]
+  push:
+    branches: [main]
+    paths: ['*.py', '*.cpp', 'requirements.txt', 'tests/**', 'examples/**', 'data/**', '.github/workflows/render.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --only-binary=:all: -r requirements.txt'
+      - name: Check geometry, renderer and cache
+        run: python -m unittest discover -s tests -v
+      - name: Render public scenes
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SCENE: ${{ inputs.scene }}
+          QUALITY: ${{ inputs.quality }}
+        run: python cloud.py --scene "$SCENE" --quality "$QUALITY" --summary "$GITHUB_STEP_SUMMARY"
+      - name: First image
+        if: github.event_name == 'workflow_dispatch' && success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          archive: false
+          path: results/first.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Contact sheet
+        if: github.event_name == 'workflow_dispatch' && success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          archive: false
+          path: results/contact.jpg
+          retention-days: 7
+          if-no-files-found: error
+      - name: Batch and source metadata
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: solar-render-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            results/
+            !results/first.png
+          retention-days: 7
+          if-no-files-found: warn
