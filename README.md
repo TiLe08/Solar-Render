@@ -1,0 +1,48 @@
+# Solar Render
+
+A numerical CPU renderer for ground-level planetary reconstructions. Python resolves ephemerides and projects orbital data. A C++ renderer traces the surface, sky disks and plumes. Each image has a JSON file with its sources, camera, geometry and assumptions.
+
+## Render in your browser
+
+Open [Solar Render in GitHub Actions](https://github.com/TiLe08/Solar-Render/actions/workflows/render.yml). With repository write access and Actions enabled, choose **Run workflow**, select a scene and quality, and run it on `main`. Start with **Starter** and **Preview**. This produces two views of Hili on Triton and one of the Apollo 17 region on the Moon. The workflow uses a standard hosted Linux CPU, no keys and no Colab session.
+
+Open the completed run to see its geometry summary. Download **first.png** or **contact.jpg** individually under Artifacts. The batch archive contains all PNGs, JSON evidence files, framing predictions, the job list and the report. Artifacts expire after seven days. The source and built-in scientific inputs stay in Git.
+
+The public workflow accepts fixed examples only. Do not include private prompts, credentials, personal photos or private results in commits, issues or workflow logs. Pushes changing the renderer, data, tests or workflow run tests only. Catalog renders start manually.
+
+| Scene | Output |
+|---|---|
+| Hili, Hili-6, Hili-24 | One view, six stations or four framings from each station |
+| Mahilani | A second Triton plume using a different Voyager crop |
+| Apollo-17, Mars | Orbital elevations from LOLA or MOLA with modeled detail |
+| Europa, Io, Enceladus, Pluto | Experimental synthetic surfaces with computed sky geometry |
+| Worlds | Five examples including Mars and the four experimental surfaces |
+
+Preview is 640 × 512 at one sample per pixel. Standard is 960 × 768 at two samples. Final is 1600 × 1280 at four samples. Quality is constant across the selected batch. Runtime depends on geometry and CPU availability.
+
+## A new scene from natural language
+
+Give the brief to a coding assistant with this repository. It can use [the scene guide](PLANNER.md) and [the development workflow](AGENTS.md) to check data coverage, write scene JSON in its workspace, inspect the framing and render. The command-line text matcher only recognizes named presets and a few controls. For detailed requests use explicit JSON. A GitHub connection does not give the renderer a language model.
+
+## Run in a Linux environment
+
+Use Python 3.12 and g++ with OpenMP. From the repository root run
+
+```bash
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python cloud.py --scene Starter --quality Preview
+python run.py --file examples/starter.json --inspect-sky
+python run.py --prompt "Hili count=24" --width 640 --spp 1 --out proofs
+python run.py --prompt "Apollo 17" --width 1600 --spp 4 --strict --out finals
+```
+
+All examples use cached scientific inputs. To use a new location or epoch, write a scene JSON and pass `--file requests/scene.json --online` to run.py. This sends target IDs, locations and times to JPL Horizons and may retrieve regional height data from NASA or PDS when requested. Use `--resolve` for syntax and job expansion or `--inspect-sky` for a geometry check without compiling or rendering. Frame margins describe the enclosing angular disk before terrain or atmospheric effects. A negative margin indicates possible cropping. The sky check does not validate terrain availability.
+
+Rerun an identical job in the same output directory to reuse completed, hash-verified PNGs. Read batch.json for failures. Use a fresh directory for a different batch.
+
+## What the images can establish
+
+Hili and Mahilani use Voyager-derived relative surface colors. Their local relief and plume appearance are simulated. The Moon and Mars examples include measured elevation products with interpolation and modeled sub-grid relief. The other examples have illustrative ground. Use `--strict` to require an elevation raster. It cannot certify subpixel details, atmosphere, colors, radiometry or the visibility of objects behind local terrain.
+
+Read [Science and data guide](SCIENCE.md) for source credits, coordinate systems, limitations and extending coverage. These images are reconstructions.

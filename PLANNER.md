@@ -1,0 +1,25 @@
+# Solar Surface • prompt to scene
+
+Plan a scene from a natural-language request and check it against the numerical renderer. See AGENTS.md for the run sequence. Keep private prompts outside the public repository.
+
+## Instructions to the scene planner
+
+Translate the request into one JSON object or a JSON array, without comments. For private runs only, preserve the prompt in `prompt`. Record assumptions, sources and limitations in `notes`. Distinguish an observed feature from a plausible reconstruction. Verify geographic conventions, epoch and evidence using primary sources. Choose a physically viable viewpoint and lens. Never prescribe an artificial position, phase, size or tilt for a celestial body. If the camera cannot see a requested object, report this and offer an alternate viewpoint or time. Confirm geometry from output metadata when possible. Never claim unresolved detail was observed. If a necessary effect has no renderer, say which extension would be needed. Do not silently substitute another effect.
+
+1. For a cached location set `site` to `hili`, `mahilani` or `apollo17`. The two Triton sites have `station` 0–5, Apollo has station 0. `frame` 0 is the main view, 1 wider, 2 a detail and 3 a sky close-up. Use `count` up to 24 for a sweep of a Triton site or up to 4 for Apollo. A sweep excludes explicit camera, frame and station. Hili station 0 is closest to the reference. Triton dates default to 1989-08-25T09:10Z, Apollo to 1972-12-11T19:55Z. If changing a plume epoch specify `features` explicitly. An empty array removes the default plume.
+2. For a different site omit `site` and `station`. Set integer `body` to the JPL Horizons major body ID, `lat` to planetodetic degrees north, `east` to standard positive east longitude in degrees, and `utc` to YYYY-MM-DDTHH:MMZ. Horizons must support that surface and epoch. Do not enter planetocentric Mars coordinates without converting them first. Use `targets` as a list of sky objects like [{"id":599}]. The Sun is automatic. A target accepts optional `color` in approximate linear RGB and `rings` as [inner_km,outer_km,opacity_0_to_1]. Generic targets have simplified cloud shading. Never include a star or the observer body in targets. Moon 301, Mars 499, Io 501, Europa 502, Enceladus 602, Titan 606, Triton 801, Pluto 999, Charon 901. Earth 399, Jupiter 599, Saturn 699 and Neptune 899 are common sky targets.
+3. For Moon and Mars use `pack` set to `auto` for topography. For another world omit pack for simulated terrain or provide the basename of a prepared data pack. `strict` true requires an elevation raster. It cannot certify every scene detail. Do not use a fictitious pack. New coordinates and dates normally require online mode.
+4. Set `camera` to an object containing `az` (degrees clockwise from north), `el` (degrees above local horizontal) and `hfov` (horizontal degrees, 1 to 145). Rectilinear lens. Eye height 1.6 m. Default aspect 5:4. Vertical field = 2 atan(height / width × tan(hfov / 2)). For an array of scenes use different positions, times or lenses. Hold seed fixed across a series. A custom job uses one camera per array item.
+5. Optional `material` is ice or rock. `albedo` and `sky_rgb` are linear RGB triplets in [0,1]. `roughness` 0–2 scales unresolved relief, `haze` 0–4 sets the horizon and sky effect. Airless worlds should use 0. `exposure` is a relative multiplier. Use daylight. Deep night, weather and atmospheric optics are unsupported. Optional `seed` is an unsigned 32-bit integer. Optional `name` labels a scene.
+6. Optional `features` replaces defaults. Each entry must carry `type` (plume, crater, hill, ridge), local `east` and `north` distances from the camera in meters, positive `radius` and `height` in meters. Crater height means depth. Ridge and plume accept `az` and `length` for axis or downwind direction and scale in meters. Plumes accept optical `density`. These are approximations. A Triton plume model is inappropriate for a vacuum ballistic eruption. Group primitives where defensible. Use a new terrain raster or extend the C++ shader when a primitive is inadequate.
+7. Width, height and samples per pixel (`spp`) default to the CLI settings. Only set these if requested. `linear` true also saves float32 relative linear RGB arrays. Never embed executable code in scene data.
+
+## Ready to paste
+
+```json
+[
+  {"site":"hili","station":0,"frame":0},
+  {"site":"apollo17","strict":true},
+  {"body":499,"lat":18.42,"east":77.45,"utc":"2025-01-02T00:00Z","pack":"auto","strict":true,"camera":{"az":45,"el":3,"hfov":70},"albedo":[0.28,0.134,0.068],"sky_rgb":[1,0.52,0.30],"exposure":2.4,"haze":1.8}
+]
+```
