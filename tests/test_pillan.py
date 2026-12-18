@@ -65,3 +65,21 @@ class PillanTests(unittest.TestCase):
     def test_e11_apex(self):
         track=plume.trajectories(np.array([plume.vertical_speed(118.)]),np.zeros(1))
         self.assertAlmostEqual(max(float(z[0]) for _,z in track),118.,delta=.01)
+
+    def test_reflected_color(self):
+        from pillan import materials as m
+        np.testing.assert_allclose(m.W.sum(axis=0),np.ones(3),atol=1.e-9)
+        np.testing.assert_allclose(np.full(len(m.NM),.18)@m.W,[.18]*3,atol=1.e-9)
+        palette=m.palette()
+        self.assertEqual(list(palette),['basalt','ash','dust','bedrock','stain'])
+        self.assertTrue(all(np.all((v>0)&(v<1)) for v in palette.values()))
+        self.assertLess(palette['ash'][2],palette['ash'][1])
+        self.assertGreater(palette['dust'][0],palette['basalt'][0])
+
+    def test_photopic_energy(self):
+        from pillan import materials as m
+        t=np.array([950.,1300.,1650.])
+        ratio=np.expm1(14387770./(5772*m.NM))/np.expm1(14387770./(t[:,None]*m.NM))
+        y=np.array([.2126,.7152,.0722])
+        np.testing.assert_allclose(m.emission(t,180.)@y,.94*ratio@m.W@y)
+        self.assertTrue(np.all(m.emission(t,.104)>=0))

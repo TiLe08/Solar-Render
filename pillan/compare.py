@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 def compare(out):
     evidence=json.loads(Path('geometry.json').read_text())
-    evidence['adopted'].update(nominal_scarp_m=440,range_to_rim_m_approx=2200,exposure=2.45)
+    evidence['adopted'].update(nominal_scarp_m=440,range_to_rim_m_approx=2200,exposure=2.75)
     evidence['observations'].append('https://www.researchgate.net/publication/252093057_Extreme_Volcanism_on_Jupiter%27s_Moon_IO')
     evidence['diagnostic']='Projected Planck-equivalent areas at 1300 K seen from the station. These single wavelengths and viewing direction differ from Galileo SSI passbands and viewing geometry.'
     evidence['sensitivity']=[]

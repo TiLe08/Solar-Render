@@ -16,7 +16,7 @@ g++ -std=c++17 -O3 -march=native -ffast-math -fopenmp "$src/falls.cpp" -o falls
 render() {
   local name="$1" drop="$2" width="$3" height="$4" final="$5"
   { cat solar.txt; echo "$drop"; } | ./falls "$width" "$height" "$name.raw" surface > "$drop.area"
-  python3 "$src/expose.py" "$width" "$name.raw" 2.45 "$out/$name.png" "$final"
+  python3 "$src/expose.py" "$width" "$name.raw" 2.75 "$out/$name.png" "$final" photopic
   rm "$name.raw"
   echo "Saved $name.png at $drop m" "$(cat "$drop.area")"
 }

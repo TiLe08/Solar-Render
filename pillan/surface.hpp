@@ -2,8 +2,18 @@
 // Late-eruption reconstruction. Coordinates are camera right, forward, up in metres.
 namespace surface {
 double drop=440.;
+RGB palette[5];
+V basalt,ash,dust,outcrop,reddish;
+double broken(double x,double y){
+ double f=0.,scale=.53;
+ for(int k=0;k<5;k++){
+    double u=abs(noise(x,y))-.35;
+    f+=u*scale;double t=x;x=1.89*x-.87*y+14;y=.87*t+1.89*y-61;scale*=.52;
+ }
+ return f;
+}
 double edge(double x){
- return 2230-.48*x+95*fb(x/1000.,.31,4)+31*fb(x/204.,15.,5)+6*fb(x/36.,19.,4);
+ return 2230-.48*x+155*fb(x/840.,.31,4)+57*fb(x/171.,15.,5)+17*fb(x/36.,19.,4);
 }
 double crest(double x){
  double h=87*fb(x/856.,1.4,5)+25*fb(x/142.,6.1,5)+5*fb(x/24.,8.3,4);
@@ -12,37 +22,48 @@ double crest(double x){
 // An upper break in slope above a stepped, partly buried scarp.
 double face(double x,double z){
  double d=max(0.,crest(x)-z),u=x+.049*d;
- double joints=abs(fb(u/68.,z/201.,4)+.48*noise(x/167,z/400.));
+ double warp=fb(x/183,z/214,4);
+ double joints=broken((u+warp*51)/61.,z/119.+warp);
+ double fault=atan(7*fb(x/228+.08*warp,z/329.,4));
  double bands=fb(x/154.,(z+4.8*fb(x/261.,z/300.,4)+.014*x)/10.,4);
  double slump=fb(x/344.,z/320.,5)+.37*fb((x+.2*z)/145.,z/98.,4);
- double rough=60*slump+31*(joints-.24)+1.65*bands+7*fb(x/16.,z/37.,5);
- return edge(x)-d*(.11+.38*smooth(d/drop)) + smooth(d/84)*rough;
+ double rough=89*slump+39*joints+1.4*bands+22*fault+11*fb(x/21.,z/27.,5);
+ return edge(x)-d*(.21+.34*smooth(d/drop)) + smooth(d/68)*rough;
 }
 double bed(double x,double y){
  double range=hypot(x,y);
  double s=fb(x*.068,y*.095,4),m=fb(x*.49,y*.38,4);
  double ridge=abs(s+.22*m);
- double h=.23*s+.093*m+.095*ridge;
- h+=.054*fb(x*2.7,y*2.2,4)+.016*fb(x*11.,y*14.,3);
- h+=smooth((range-4)/21)*(.63*fb(x/27,y/37,4)+.27*ridge+.12*m);
+ double plates=broken(x*.86+.48*s,y*1.1+.53*m);
+ double h=.31*s+.09*m+.10*ridge+.083*plates;
+ h+=.017*atan(9.*fb(x*1.7,y*2.35,3))+.011*broken(x*12.,y*18.);
+ h+=.032*fb(x*2.7,y*2.2,4)+.008*fb(x*11.,y*14.,3);
+ h+=smooth((range-4)/21)*(.94*fb(x/27,y/37,4)+.56*ridge+.32*m+.23*plates);
  // Low, old flow margin. No requirement for a raised observation platform.
  return h+7.7*(1-smooth((y-.33*x+15*s-23)/97));
 }
 double apron(double x,double y){
  double dist=edge(x)-y;
  double a=fb(x/167.,y/145.,5),b=fb(x/42.,y/27.,4);
- double reach=.97*drop+drop*(.18*a+.052*b+.011*fb(x/11.,y/9.,4));
+ double tongue=broken(x/171.,y/267.);
+ double reach=1.02*drop+drop*(.26*a+.049*b+.14*tongue+.015*fb(x/11.,y/9.,4));
  double extent=max(0.,reach-dist);
  // End the talus inside the wall. Extending it behind the rim causes a false skyline.
- double mound=min(extent,max(0.,dist-.14*drop));
- mound*=1-.31*exp(-sq((x-153)/173.));
- return mound*(.49+.018*b)+smooth(mound/30.)*(2.*b+.6*fb(x/4.,y/6.,4));
+ double mound=min(extent,max(0.,dist-.19*drop));
+ mound*=1-.35*exp(-sq((x-153)/173.));
+ return mound*(.43+.024*b)+smooth(mound/24.)*(4.*b+1.15*broken(x/6.,y/7.));
 }
 double floorH(double x,double y){
  if(y<110)return bed(x,y);
  double w=fb(x/145.,y/106.,5),g=fb(x/43.,y/23.,5);
- double h=1.4+1.9*w+1.16*g+.61*fb(x/9.,y/8.,4)+.28*fb(x/1.3,y/1.6,4);
+ double h=1.4+4.3*w+2.7*g+1.14*fb(x/9.,y/8.,4)+.36*fb(x/1.3,y/1.6,4);
+ h+=4.5*smooth(.28+1.82*w+.64*g)*smooth((y-220)/135);
  if(y>700)h+=apron(x,y);
+ // Overlapping cooling fronts below the scarps.
+ if(y>175&&y<1200){
+    double front=fb(x/161.,y/211.,4)+.44*w+.23*g;
+    h+=7.6*smooth((front-.18)*4.3)*smooth((y-175)/160)*smooth((1200-y)/240);
+ }
  return (y<155?mix(bed(x,y),h,smooth((y-110)/45)):h)-sq(y)/3643200.;
 }
 struct Run{double x,halfWidth,speed,thickness;};
@@ -50,12 +71,21 @@ struct Run{double x,halfWidth,speed,thickness;};
 const Run feeds[]={{-216,8,4.2,.51},{17,14,5.6,.82},{143,62,6.17,1.3},{248,12,4.6,.67}};
 V path(double x,double t,Run k){
  double z=crest(x)-.5*grav*t*t,f=sat(1-z/drop),v=k.speed*(1+.18*fb(x/29.,5.,4));
- double u=x+f*(12*fb(x*.03,t*.04,4)+31*noise(x/123,4.4)+14*f);
+ double u=x+f*(17*fb(x*.03,t*.04,4)+31*noise(x/123,4.4)+14*f+11*fb(x/13,t/3.,4));
  double y=edge(x)-v*t;
  // Once the trajectory meets the rock, follow its surface as a thin runnel.
  return {u,min(y,face(u,z)-1.4),z};
 }
+struct Emitter{ V p; double area; };
+vector<Emitter> emitters;
 void geometry(double q){
+ emitters.clear();
+ for(auto k:feeds)for(int j=0;j<6;j++){
+    double h=drop*(j+.5)/6,reach=max(0.,crest(k.x)-h);
+    emitters.push_back({path(k.x,flight(reach),k),k.halfWidth*drop*.22});
+ }
+ load("materials.bin",palette);
+ basalt=palette[0];ash=palette[1];dust=palette[2];outcrop=palette[3];reddish=palette[4];
  observer={0,0,bed(0,0)+1.6};
  mesh(int(3750*q),int(480*q),1,[](double u,double v){
    double x=mix(-3750.,1980.,u),z=mix(-20.,crest(x),v);
@@ -65,7 +95,17 @@ void geometry(double q){
    double y=1.05*exp(v*8.46),x=(u-.5)*1.76*y;
    return project({x,y,floorH(x,y)},x,y);
  });
- rocks.make(bed,3.8,1.27);
+ rocks.make(bed,4.9,1.27);
+ // Add larger clasts around the flow front in scattered groups. Keep partially buried.
+ for(auto &r:rocks.stones){
+   double scale=1.+.42*smooth((r.scale-.04)/.28)*smooth((r.center.y-3.)/3.);
+   if(r.scale>.19)scale*=1.13;
+   r.half=r.half*scale;r.scale*=scale;
+   for(auto &axis:r.axis)axis=axis*(1./scale);
+   r.center.z-=.072*r.half.z;
+ }
+ rocks.nodes.clear();
+ if(!rocks.stones.empty())rocks.partition(0,rocks.stones.size());
  background=film;
  int kind=3;
  for(auto k:feeds){
@@ -74,8 +114,25 @@ void geometry(double q){
      return project(path(x,t,k),x,t);
    });
  }
+ // Locate impact on the talus separately along each stream.
  uint32_t seq=1775;
  auto r=[&](){return rnd(seq++);};
+ for(auto k:feeds)for(int j=0;j<k.halfWidth*2;j++){
+    double x=k.x+k.halfWidth*(2*r()-1);
+    double start=.42*flight(crest(x)),end=flight(crest(x));
+    for(int k0=0;k0<13;k0++){
+       double t=.5*(start+end);
+       V contact=path(x,t,k);
+       if(contact.z>floorH(contact.x,contact.y))start=t;else end=t;
+    }
+    V p=path(x,start,k);
+    if(j%12==0)emitters.push_back({p+V{0,-5,2},156.});
+    for(int l=0;l<58;l++){
+       double u=(r()-.5)*17,v=-r()*18,w=4+12*sq(r()),t=r()*2*w/grav;
+       V q=p+V{u*t,v*t,w*t-.5*grav*t*t};
+       bead(q,.06+.5*pow(r(),4),cool(11+2*t+25*r())-108*r());
+    }
+ }
  for(auto k:feeds)for(int j=0;j<k.halfWidth*100;j++){
    double x=k.x+k.halfWidth*(2*r()-1),t=flight(crest(x))*r();
    V p=path(x,t,k);
@@ -96,27 +153,32 @@ V spill(double x,double t,Run k,bool &missing){
  double tear=fb(x/18.,t/5.3,5)+.46*jets+.42*span;
  missing=ed>.82+.42*jets+.28*span || tear+.36*crust+.17*noise(x/6.,5.)>.46-.15*f+.06*d;
  double exposure=smooth(.38+.81*jets+.93*span+.61*crust+.32*noise(x/38.,5.8)+.33*f);
- double age=18+88*sq(1.-exposure)+t*(1.-.39*exposure);
- double T=cool(age)-165*sq(1.-exposure)-56*ed-146*sat(.42-jets)+52*crust;
- if(!missing)skinK=T;return emission(T)+V{.018,.016,.014}*(1.-exposure);
+ double age=17+97*sq(1.-exposure)+t*(1.-.39*exposure);
+ double rag=fb(.8*x+.83*span,t*2.5+.96*jets,4);
+ double T=cool(age)-156*sq(1.-exposure)-54*ed-136*sat(.42-jets)+60*crust+108*rag;
+ T+=54*sat(fb(x/13+crust,t*.58,4)+.12)-17;
+ if(!missing)skinK=T;
+ return emission(T)+basalt*(.085+.49*(1.-exposure));
 }
 V incident(V p,V n){
  V light{};
- for(auto k:feeds){
-   V source={k.x,edge(k.x),drop*.57};
-   V v=source-p;
-   double area=k.halfWidth*drop*1.2;
-   double f=area/(area+PI*max(1.,v.dot(v)));
-   light=light+V{1.,.139,.017}*(.69*f*sat(n.dot(v.unit())));
+ if(p.y<260)return light;
+ for(auto &em:emitters){
+    V v=em.p-p;
+    double f=em.area/(em.area+PI*max(1.,v.dot(v)));
+    light=light+emission(1290.)*(.46*f*sat(n.dot(v.unit())));
  }
  return light;
 }
 V cliffside(V p){
- double x=p.x,z=p.z,e=1.2;
+ double x=p.x,z=p.z,e=.68;
  V n=V{face(x+e,z)-face(x-e,z),-2*e,face(x,z+e)-face(x,z-e)}.unit();
  double grit=vol(p*.59,4),slate=fb(x/24,z/87,4);
- double layers=fb(x/137,(z+.014*x+4.8*fb(x/261.,z/300.,4))/9,4);
- n=(n+V{.41*slate+.49*grit,0,.51*layers+.43*grit}).unit();
+ double tilt=fb(x/454.,z/255.,4);
+ double stratum=z+22*fb(x/152.,z/88.,5)+62*tilt;
+ double layers=fb(x/42.,stratum/8.,4);
+ double joint=broken(x/8.+tilt,z/10.);
+ n=(n+V{.68*slate+.77*grit,0,.36*layers+.51*grit+.78*joint}).unit();
  double mu=sat(n.dot(S));
  // A finite curtain blocks some direct sunlight behind the outflow.
  if(mu>0&&z<drop)for(auto k:feeds){
@@ -132,9 +194,27 @@ V cliffside(V p){
    if(q.z>=crest(q.x)+14)break;
    if(q.y>face(q.x,q.z)+.6){mu=0;break;}
  }
- double c=clamp(1+.15*layers+.53*slate+.45*grit+.37*fb(x/360,z/300,4),.35,1.72);
- V rho=mix(V{.057,.054,.052},V{.145,.129,.102},smooth(n.z*.53+.21*layers+.69*slate+.18+.52*fb(x/343,z/303,5)));
- return rho*c*(white*(.044+.86*mu)+incident(p,n));
+ double c=clamp(1+.21*layers+.48*slate+.59*grit+.51*tilt+.55*joint,.19,1.76);
+ double fresh=smooth(.19+.52*slate-.27*n.z+.46*tilt+.58*fb(x/56.,z/67.,5));
+ double pale=smooth(.28+.33*layers+.58*tilt+.56*fb(x/130.,stratum/84.,5)+.53*n.z);
+ V rho=mix(mix(ash,reddish,.6),outcrop,pale*.73);
+ rho=mix(rho,basalt,fresh*.80);
+ double cap=fb(x/128.,z/181.,5);
+ double channel=smooth(.68+.9*cap-.74*tilt+.5*joint);
+ rho=mix(rho,basalt,channel*.68);
+ double rubble=fb(x/177.,z/102.,4);
+ double oldflow=smooth((.51*drop-z)/(.31*drop)+.69*rubble+.56*joint);
+ rho=mix(rho,basalt*.83,.77*oldflow);
+ rho=rho*clamp(.85+.3*cap+.29*rubble,.46,1.3);
+ rho=mix(rho,reddish,smooth(.06+.86*cap+.3*layers)*.33);
+ double depth=abs(z-crest(x));
+ double fillet=smooth(depth/19.);
+ rho=mix(ash,rho,fillet);
+ for(auto k:feeds){
+    double dx=abs(x-k.x-12.*fb(x/38.,z/115.,3));
+    rho=mix(rho,basalt*.69,1-smooth((dx-k.halfWidth*.83)/(24.+depth*.074)));
+ }
+ return rho*c*(V{1.,.952,.832}*(.028+.014*n.z)+white*(.89*mu)+incident(p,n));
 }
 bool shadow(V p){
  for(double t=.046;t<44;t*=1.62){
@@ -147,29 +227,47 @@ V surfaceLight(V p,V d,double dist){
  double x=p.x,y=p.y,e=clamp(.65*dist/focal,.0035,2.);
  V n=V{floorH(x-e,y)-floorH(x+e,y),floorH(x,y-e)-floorH(x,y+e),2*e}.unit();
  double a=fb(x/27.,y/18.,5),b=fb(x*.57,y*.72,5),c=fb(x*4.8,y*5.2,4);
- double grain=fb(x*118,y*106,3),chips=fb(x*22,y*25,4);
+ double grain=fb(x*166,y*116,3),chips=fb(x*31,y*35,4);
+ double grit=broken(x*62+y*8,y*78);
+ double clast=fb(x*8.6+.7*chips,y*11.+c,3);
  double beds=fb(x/3.,y/7.,4);
- double cover=smooth(.31+.39*a+.52*beds+.21*b+.26*c+.082*mottling(x,y));
- double relief=.46-.19*cover;
- V N=(n+V{relief*(chips+grain+.51*b),relief*(c+noise(x*32,y*35)+.67*grain),0}).unit();
+ double cover=smooth(.26+.36*a+.43*beds+.17*b+.13*c+.11*mottling(x,y)+.25*clast);
+ double cleft=smooth(.63+.55*chips+.53*clast+.48*b-.9*grit-.59*c);
+ double relief=.49-.23*cover;
+ V N=(n+V{relief*(chips+grain+.51*b+grit),relief*(c+noise(x*32,y*35)+.72*grain+clast),0}).unit();
  double mu=sat(N.dot(S));
  if(n.dot(S)<.01 || (mu>0&&dist<145&&(rocks.blocks(p+n*.004,S)||shadow(p))))mu=0;
- double v=clamp(1+.24*a+.25*b+.36*c+.36*chips+.42*grain+.106*mottling(x,y),.25,1.74);
- V rho=mix(V{.068,.064,.061},V{.167,.149,.124},cover);
- if(y>145)rho=rho*(.73+.16*fb(x/112.,y/116.,5));
+ double v=clamp(1+.16*a+.15*b+.27*c+.34*chips+.66*grain+.43*grit+.106*mottling(x,y),.13,1.71);
+ double weathering=fb(x/8.+.16*c,y/13.,5);
+ V rho=mix(basalt*1.19,mix(ash,reddish,smooth(.43+1.29*beds+.44*a)),.19+.81*cover);
+ rho=mix(rho,ash,smooth(.35+.98*weathering+.51*b)*.39);
+ rho=mix(rho,dust,smooth(cover+.18*a+clast*.33+.19*n.z+.47*weathering-.48)*cleft*.68);
+ if(y>145){
+    double patch=fb(x/160.,y/218.,4);
+    rho=mix(basalt,rho,smooth(.46+patch*1.36+.36*a+.19*b));
+    if(y>700 && p.z>7){
+       rho=mix(rho,reddish,sat(.33+.32*n.z+.48*patch+.46*a));
+       if(mu>0)for(double step=1;step<245;step*=1.72){
+          V sq=p+S*step;
+          if(floorH(sq.x,sq.y)>sq.z+.24){mu=0;break;}
+       }
+    }
+ }
  double light=.72*mu+.28*mu/(mu+.17+sat(-N.dot(d)));
- V out=rho*v*(white*(light+.041)+incident(p,n));
+ V out=rho*v*(white*light+V{.032,.030,.023}*(.53+.47*cleft)+incident(p,n));
  if(y>850){
    double channel=0;
    for(auto k:feeds){
-     double dx=x-k.x-17-35*fb(x/185.,y/183.,4)-11*a;
+     double lateral=k.x+sat(1-p.z/drop)*(31*noise(k.x/123.,4.4)+14*sat(1-p.z/drop));
+     double dx=x-lateral-24*fb(x/185.,y/183.,4)-6.*a;
      double dy=edge(x)-y;
-     double w=k.halfWidth*.86+sat(dy/drop)*32;
-     channel=max(channel,sat(1.-sq(dx/w))*smooth((drop*1.62-dy)/(.68*drop)));
+     double w=k.halfWidth*.94+sat(dy/drop)*36;
+     channel=max(channel,sat(1.-sq(dx/w))*smooth((drop*1.91-dy)/(.68*drop)));
    }
-   double open=smooth(channel+.57*a+.49*b+.32*c-.28)*channel;
-   areaFraction=channel;skinK=channel>.04?800+open*489+69*b:0.;
-   out=out*(1-.64*channel)+emission(skinK)*channel;
+   double thin=fb(x/13.+b,y/61.+.71*a,4);
+   double open=smooth(channel+.31*a+.29*b+.29*c-.27+.62*thin)*channel;
+   areaFraction=channel;skinK=channel>.04?738+open*478+51*b+76*thin:0.;
+   out=out*(1-.72*sqrt(channel))+emission(skinK)*channel;
  }
  return out;
 }
@@ -187,11 +285,16 @@ V sample(int i,int j,double &depth){
  V p=observer+r*pix.t;
  auto hit=rocks.trace(observer,dir,min(162.,pix.t*r.len()));
  if(hit.index>=0){
-    return rocks.shade(hit,observer,dir,S,{.063,.058,.055},{.143,.127,.106},
-                       {.051,.048,.045},shadow);
+    V q=observer+dir*hit.t;
+    auto &rock=rocks.stones[hit.index];
+    double buried=smooth((q.z-bed(q.x,q.y))/(.53*rock.scale+.006));
+    double shale=vol(q*24.,3),grit=vol(q*134.,3);
+    V c=rocks.shade(hit,observer,dir,S,basalt,mix(ash,reddish,rock.dust),
+                       {.033,.029,.021},shadow);
+    return c*clamp((.59+.41*buried)*(1.+.45*shale+.88*grit+.18*vol(q*381.,2)),.21,1.55);
  }
  if(pix.kind==1)return cliffside(p);
  if(pix.kind==2)return surfaceLight(p,dir,r.len()*pix.t);
- return halo.at(i,j)*.15;
+ return halo.at(i,j)*.115;
 }
 }
