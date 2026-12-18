@@ -27,9 +27,11 @@ def site(key,station):
 
 def horizons_longitude(body,east):
     # JPL Horizons Manual, Entering Observer Site Coordinates.
-    return east%360 if body in (10,299,301,399,799,801) or 701<=body<=715 else -((-east)%360)
+    # For Pluto the service accepts negative values but reports native east longitude.
+    return east%360 if body in (10,299,301,399,799,801) or 701<=body<=715 else (-((-east)%360) if body==999 else -(east%360))
 
 def table(body,target,lat,lon,height,utc,online):
+    requested_east=lon
     lon=horizons_longitude(body,lon)
     dt=datetime.strptime(utc,'%Y-%m-%dT%H:%MZ')
     fmt=lambda t:t.strftime("'%Y-%m-%d %H:%M'")
@@ -55,6 +57,12 @@ def table(body,target,lat,lon,height,utc,online):
     s=res['result']
     if (res['url']!=url or not re.search(r'Target body name: .*?\('+str(target)+r'\)',s)
         or not re.search(r'Center body name: .*?\('+str(body)+r'\)',s)):raise ValueError('Unexpected Horizons response')
+    # Verify the native site header before combining a sky with the ground map.
+    m=re.search(r'Center geodetic\s*:\s*([-.0-9]+),\s*([-.0-9]+),.*?\{([WE])-lon',s)
+    if not m:raise ValueError("Missing or unsupported Horizons observer coordinates")
+    east=float(m[1])*(-1 if m[3]=='W' else 1)
+    if abs((east-requested_east+180)%360-180)>1e-5 or abs(float(m[2])-lat)>1e-5:
+        raise ValueError("Horizons observer and requested site disagree")
     line=s.split('$$SOE')[1].strip().splitlines()[0]
     row=[v.strip() for v in next(csv.reader([line]))]
     if row[0]!=dt.strftime('%Y-%b-%d %H:%M') or len(row)<18:raise ValueError(line)

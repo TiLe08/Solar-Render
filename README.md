@@ -46,3 +46,9 @@ Rerun an identical job in the same output directory to reuse completed, hash-ver
 Hili and Mahilani use Voyager-derived relative surface colors. Their local relief and plume appearance are simulated. The Moon and Mars examples include measured elevation products with interpolation and modeled sub-grid relief. The other examples have illustrative ground. Use `--strict` to require an elevation raster. It cannot certify subpixel details, atmosphere, colors, radiometry or the visibility of objects behind local terrain.
 
 Read [Science and data guide](SCIENCE.md) for source credits, coordinate systems, limitations and extending coverage. These images are reconstructions.
+
+## Surface detail
+
+The renderer now places solid boulders, gravel and chips on the near terrain, with shadows and varying dust coverage. Set `fragment_density` in scene JSON between 0 and 4. Set it to 0 for a comparison without these objects. Both the choice of density and all small-scale locations are model assumptions. See [science notes](SCIENCE.md) for the longitude fix and changes to the example scenes.
+
+For the 3840 × 2400 Dis Mons view of Jupiter, use [the dedicated Io reconstruction](dis_mons/README.md). It has a separate data preparation step. The general Io catalog preset is a different location.

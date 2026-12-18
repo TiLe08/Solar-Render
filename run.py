@@ -36,7 +36,7 @@ def rgb(v):
     for x in v:number(x,0,1)
 
 def validate(p):
-    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness albedo haze sky_rgb exposure strict linear notes')
+    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes')
     if 'site' in p:
         if p['site'] not in SITES or any(k in p for k in ('lat','east','body','targets')):raise ValueError('Use a preset site OR explicit location.')
     else:
@@ -57,7 +57,7 @@ def validate(p):
     if p.get('material','rock') not in ('rock','ice'):raise ValueError('Supported materials are rock and ice')
     for key in ('sky_rgb','albedo'):
         if key in p:rgb(p[key])
-    for key,lo,hi in [('roughness',0,2),('exposure',.0001,2000),('haze',0,4)]:
+    for key,lo,hi in [('roughness',0,2),('fragment_density',0,4),('exposure',.0001,2000),('haze',0,4)]:
         if key in p:number(p[key],lo,hi)
     cam=p.get('camera',{});checked(cam,'az el hfov')
     for key,lo,hi in [('az',-360,360),('el',-90,90),('hfov',1,145)]:
@@ -121,7 +121,7 @@ def run(plan,out,online=False,strict=False,defaults=None,resolve=False):
     jobs=expand(plan,defaults or dict(width=960,height=768,spp=2))
     if resolve:print(json.dumps(jobs,indent=2));return
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
-    version={n:digest(ROOT/n) for n in ('run.py','view.py','render.cpp','sky.py','terrain.py','prepare.py','framing.py')}
+    version={n:digest(ROOT/n) for n in ('run.py','view.py','render.cpp','fragments.hpp','sky.py','terrain.py','prepare.py','framing.py')}
     work=ROOT/'.build';work.mkdir(exist_ok=True)
     exe=build(work);paths=[];log=[]
     for i,p in enumerate(jobs,1):

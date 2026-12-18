@@ -51,6 +51,8 @@ double vol(V p,int oct=4){
 }
 int W,H,spp,N,material;bool relief;double R,spacing,eye,rough,haze,expos,px,offx,offy,solarRad;
 V sun,base,hue;
+#include "fragments.hpp"
+fragments::Field clasts;
 struct SkyBody{int kind;V dir,light,pole,color;double d,a,b,r1,r2,strength;};
 struct Feature{int kind;double x,y,r,h,angle,extent,density;};
 vector<SkyBody> planets;
@@ -146,7 +148,8 @@ V surface(V d,double t){
  }
  if(light>0){
    double maxr=spacing*(N/2-1);
-   for(double s=e*2;s<maxr;s*=1.47){
+   if(t<350 && clasts.blocks({x,y,z+.00015},sun))light=0;
+   for(double s=e*2;light>0 && s<maxr;s*=1.47){
      if(s>42 && sun.z>.65 && material==0 && !relief && features.size()==1 && features[0].kind==0)break;
      double xx=x+sun.x*s,yy=y+sun.y*s;
      if(abs(xx)>maxr||abs(yy)>maxr)break;
@@ -162,7 +165,11 @@ V surface(V d,double t){
  double frost=fb((.83*u+.56*v)*1.5,(.83*v-.56*u)*4.3+.64*dust,5);
  double spots=smooth((dust+patch*.47+.33*grit-.23)*3.);
  double albedo=clamp(1.+(material==1?.69:1.)*rough*(.28*dust+.44*grit*fine+.28*patch+.39*frost+.39*silt*fine-.36*spots-.47*sat(rock*13)*fine),.23,1.26);
- V col=base*tint*albedo;
+ // Dust coats low-slope surfaces more readily than exposed chips.
+ double coating=smooth(.38+.65*dust+.46*patch+.22*silt-.89*(1-n.z));
+ double contrast=(material==1?.36:.18)*sat(rough);
+ V col=base*tint*albedo*mix(white,V{1.16,1.08,.96},coating*contrast)
+       *mix(1.-contrast*.48,1.+contrast*.3,coating);
  double fill=(material==0?.122:.036)*(.65+.35*n.z)*smooth(sun.z*8);
  double response=material==1?(.53*light+.47*light/(max(.0,-n.dot(d))+light+.001)):light;
  double sparkle=pow(sat(n.dot((sun-d).unit())),50)*.065;
@@ -272,7 +279,24 @@ V plume(V col,V d,double limit,const Feature& f){
 }
 V pixel(V d){
  double t=trace(d);
- V col=t<0?sky(d):surface(d,t);
+ auto hit=clasts.trace({0,0,eye},d,t>0?t:1.e20);
+ V col;
+ if(hit.index>=0){
+   t=hit.t;
+   V point=V{0,0,eye}+d*t;
+   V local=base*mix(white,sampleGrid<true>(point.x,point.y),.36);
+   V fill=local*(material==0?.14:.18)*smooth(sun.z*8);
+   col=clasts.shade(hit,{0,0,eye},d,sun,local*(material==0?.77:.52),local*1.14,fill,
+     [](V p){
+       double maxr=spacing*(N/2-1);
+       for(double s=.012;s<maxr;s*=1.55){
+         V q=p+sun*s;
+         if(abs(q.x)>=maxr || abs(q.y)>=maxr)break;
+         if(q.z+.001<height(q.x,q.y,s*.00035))return true;
+       }
+       return false;
+     });
+ }else col=t<0?sky(d):surface(d,t);
  if(haze>0){
    double path=t>0?min(1.,t/32000):1.;
    double m=max(.0,d.z);
@@ -309,6 +333,8 @@ int main(int argc,char**argv){
  relief=any_of(grid.begin(),grid.end(),[](Cell c){return c.z!=0;});
  for(int i=0;i<1024*1024;i++)lut[i]=2*rnd(i)-1;
  eye=height(0,0,0)+1.6;
+ double abundance=readnum();
+ clasts.make([](double x,double y){return height(x,y,0.);},abundance);
  px=2*tan(hfov*rad*.5)/W;
  V F=direction(az,el),right=direction(az+90,0),up=direction(az,el+90);
  vector<float> out(W*H*3);

@@ -63,7 +63,7 @@ def camera(g,frame):
 
 def build(work):
     src=ROOT/'render.cpp'
-    digest=hashlib.sha256(src.read_bytes()).hexdigest()[:16]
+    digest=hashlib.sha256(src.read_bytes()+(ROOT/'fragments.hpp').read_bytes()).hexdigest()[:16]
     exe=work/('renderer-'+digest)
     if not exe.exists():
         subprocess.run(['g++','-std=c++17','-O3','-fopenmp',str(src),'-o',str(exe)],check=True)
@@ -107,6 +107,8 @@ def draw(g,params,exe,out):
     for f in feats:
         values.extend([['plume','crater','hill','ridge'].index(f['type']),f['east'],f['north'],f['radius'],f['height'],
                        f.get('az',270),f.get('length',10000),f.get('density',1)])
+    density=params.get('fragment_density',(.27 if material=='ice' else 1.)*min(rough,1.))
+    values.append(density)
     with tempfile.TemporaryDirectory() as d:
         path=Path(d)/'ground';tile.tofile(path);raw=Path(d)/'rgb'
         subprocess.run([str(exe),str(path),str(raw)],input=' '.join(map(str,values)),text=True,check=True)
@@ -124,8 +126,9 @@ def draw(g,params,exe,out):
     return dict(geometry=g,camera=cam,settings=params,features=feats,source_files=sources,measured_dem=dem,
                 framing=framing.report(g,cam,w,h),sky_models=models,pack=name,grid_center_height_m=float(tile[len(tile)//2,len(tile)//2,0]),
                 terrain_sources={'hili':'https://planetarynames.wr.usgs.gov/Feature/2504','mahilani':'https://planetarynames.wr.usgs.gov/Feature/3590','apollo17':'https://svs.gsfc.nasa.gov/4720/'}.get(k),
-                grid_spacing_m=sp,albedo=base,haze=haze,roughness=rough,exposure=exposure,seed=seed,
-                caveats=['Simulated camera, colors, scattering, clouds, ring visibility and subpixel surface.',
+                grid_spacing_m=sp,fragment_density=density,albedo=base,haze=haze,roughness=rough,exposure=exposure,seed=seed,
+                caveats=['Fragment sizes, shapes, locations and deposits are synthetic.',
+                         'Simulated camera, colors, scattering, clouds, ring visibility and subpixel surface.',
                          'DEM plus synthetic detail' if dem else 'No measured elevations. Synthetic relief.',
                          'Surface map only modulates relative color.' if np.ptp(tile[:,:,1:])>0 else 'No surface image map.',
                          'Feature morphologies are illustrative. No confirmation of activity at other epochs.'])

@@ -37,7 +37,7 @@ class Regression(unittest.TestCase):
             self.assertTrue(dem)
             self.assertTrue(-3600<a[256,256,0]<-1000)
  def test_sites(self):
-    self.assertAlmostEqual(r.horizons_longitude(499,77.45),-282.55)
+    self.assertAlmostEqual(r.horizons_longitude(499,77.45),-77.45)
     self.assertEqual(r.horizons_longitude(801,-7),353)
     self.assertEqual(r.horizons_longitude(301,-7),353)
  def test_commands(self):

@@ -36,3 +36,11 @@ Either raster may be omitted with its grid. DEM uses meters and RGB uses 3 chann
 - Neptune color https://www.ox.ac.uk/news/2024-01-05-new-images-reveal-what-neptune-and-uranus-really-look-0 and ring context https://science.nasa.gov/photojournal/rings-of-neptune/ .
 - NASA Goddard Scientific Visualization Studio, LRO LOLA and LROC, https://svs.gsfc.nasa.gov/4720/ . Apollo site https://nssdc.gsfc.nasa.gov/planetary/lunar/apolloland.html .
 - NASA Planetary Data System, MGS MOLA MEGDR, https://pds-geosciences.wustl.edu/missions/mgs/megdr.html . Regional elevations include interpolated cells. Product labels are adjacent to the source files.
+
+## Local fragments
+
+The near field uses tilted, partially buried rock and ice fragments at seven overlapping scales, with smaller chips around parent stones. A binary bounding volume hierarchy prunes ray tests. Clipped ellipsoids provide a conservative bound for additional three-dimensional fracture and roughness detail on larger stones. Shadow queries stop at the first blocker. The ground and the raised bodies shade one another. The geometry is deterministic for the same seed, site and settings. The general renderer uses local coordinates and regenerates the population after moving a station. Intersections between neighbouring fragments can occur. The contact geometry, angularity, size distribution, deposits, albedo and scattering are assumptions. Even the measured DEM mode extrapolates below map resolution. The separate [Io study](dis_mons/README.md) shares this geometry and uses its own surface grid and camera response.
+
+## Longitude correction
+
+Scene inputs are positive east. The native Horizons site header is checked against that input before using the observer table. This fixes earlier mirrored longitudes for west-positive targets. The Enceladus, Europa and Io catalog entries keep the physical locations previously returned by JPL, with corrected east labels. The Mars example keeps the MOLA footprint at 77.45° E and uses 09:00 UTC for daylight at that site. Recheck custom scenes created with earlier versions, especially cached observer data. See the [JPL site conventions](https://ssd.jpl.nasa.gov/horizons/manual.html).

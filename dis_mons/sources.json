@@ -1,0 +1,18 @@
+{
+  "26484.jpg": {
+    "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia26/pia26484/PIA26484.jpg",
+    "sha256": "62a1c6e941bb4f41fd9a85fcff3151f97a1a58913448c755a97b2094eb9fa806"
+  },
+  "a_f467m_v1_globalmap.fits": {
+    "url": "https://archive.stsci.edu/hlsps/opal/cycle30/jupiter/hlsp_opal_hst_wfc3-uvis_jupiter-2024a_f467m_v1_globalmap.fits",
+    "sha256": "1cbecb5e4cc2b394148a01ff1bf2c4e9e5fdd216a79796c928c3e037fcc6b58a"
+  },
+  "a_f502n_v1_globalmap.fits": {
+    "url": "https://archive.stsci.edu/hlsps/opal/cycle30/jupiter/hlsp_opal_hst_wfc3-uvis_jupiter-2024a_f502n_v1_globalmap.fits",
+    "sha256": "e1d5c5c949f0d779eb7cf0852cd9717f9eeae2fa583269b93b46d755883f4f3b"
+  },
+  "a_f631n_v1_globalmap.fits": {
+    "url": "https://archive.stsci.edu/hlsps/opal/cycle30/jupiter/hlsp_opal_hst_wfc3-uvis_jupiter-2024a_f631n_v1_globalmap.fits",
+    "sha256": "3eb4c38f9027f8eaaf90cfa0d48fa76f63bd063371804d8a5a442271bc25044c"
+  }
+}

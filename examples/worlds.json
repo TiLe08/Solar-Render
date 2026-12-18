@@ -3,7 +3,7 @@
     "name": "enceladus",
     "body": 602,
     "lat": 27,
-    "east": 6,
+    "east": 354,
     "utc": "2025-01-02T00:00Z",
     "targets": [
       {
@@ -33,7 +33,7 @@
     "name": "europa",
     "body": 502,
     "lat": -18,
-    "east": 14,
+    "east": 346,
     "utc": "2025-01-01T12:00Z",
     "targets": [
       {
@@ -78,7 +78,7 @@
     "body": 499,
     "lat": 18.42,
     "east": 77.45,
-    "utc": "2025-01-02T00:00Z",
+    "utc": "2025-01-02T09:00Z",
     "material": "rock",
     "albedo": [
       0.28,
@@ -105,7 +105,7 @@
     "name": "io",
     "body": 501,
     "lat": 1,
-    "east": 20,
+    "east": 340,
     "utc": "2025-01-02T00:00Z",
     "targets": [
       {
