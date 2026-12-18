@@ -1,0 +1,64 @@
+name: Dis Mons
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Mountain reconstruction
+        type: choice
+        required: true
+        default: both
+        options: [both, spire, clear]
+      quality:
+        description: Preview 1280 × 960 or final 3840 × 2880
+        type: choice
+        required: true
+        default: preview
+        options: [preview, final]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+      PROFILE: ${{ inputs.profile }}
+      QUALITY: ${{ inputs.quality }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --only-binary=:all: -r requirements.txt scipy==1.17.0'
+      - name: Test geometry and reconstruct selected profile
+        run: |
+          python -m unittest discover -s tests -p test_limb.py -v
+          bash dis_mons/above.sh "$PROFILE" "$QUALITY"
+      - name: Illustrated spire
+        if: inputs.profile != 'clear'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: results/above-0.85-${{ inputs.quality }}/Io-Jupiter-spire.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Wider reconstruction
+        if: inputs.profile != 'spire'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: results/above-0.85-${{ inputs.quality }}/Io-Jupiter-clear.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Geometry, sensitivity and provenance
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dis-mons-evidence
+          path: |
+            results/above-*/*.json
+            results/above-*/*.csv
+          retention-days: 7
+          if-no-files-found: error
