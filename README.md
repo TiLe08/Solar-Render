@@ -65,3 +65,7 @@ The optional [Givetian riverbank renderer](devonian/README.md) models one possib
 [The Zanclean flood at Noto](zanclean/README.md) combines a published slope map and seismic transect with a hypothetical exposed canyon and a gravity-driven cascade. See the [rendered frames, technical report and geometry checks](reconstructions/README.md) for both ancient Earth scenes.
 
 [Hadean summit and cloud sea](hadean/README.md) compares a thick post-impact atmosphere with an explicitly speculative lower column. The optional renderer solves a station against a refracted lunar limb, integrates a cloud layer and checks the developed images.
+
+## Black hole optics
+
+[The Last Sky](last-sky/README.md) traces light to a camera falling through the event horizon of a nonrotating black hole. Run `bash last-sky/make.sh preview` to check the ring geometry and render a still from inside the horizon. The optional film follows the descent and turns the camera sideways as the sky narrows to a band. The background galaxy and score are synthetic.
