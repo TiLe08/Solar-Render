@@ -69,3 +69,7 @@ The optional [Givetian riverbank renderer](devonian/README.md) models one possib
 ## Black hole optics
 
 [The Last Sky](last-sky/README.md) traces light to a camera falling through the event horizon of a nonrotating black hole. Run `bash last-sky/make.sh preview` to check the ring geometry and render a still from inside the horizon. The optional film follows the descent and turns the camera sideways as the sky narrows to a band. The background galaxy and score are synthetic.
+
+## Galaxies and strong gravitational lensing
+
+The [cluster lens toolkit](toolkit/cluster_lens/README.md) traces extended galaxies, solves for multiple quasar images and predicts their magnifications and relative arrival times. Its [supercluster example](projects/supercluster/scene.json) uses a synthetic cluster core with an observationally motivated angular scale. It runs offline as an optional module.
