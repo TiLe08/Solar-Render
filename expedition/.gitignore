@@ -1,0 +1,6 @@
+build/
+proofs/
+finals/
+__pycache__/
+*.npy
+*.png

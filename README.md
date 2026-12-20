@@ -69,3 +69,7 @@ The optional [Givetian riverbank renderer](devonian/README.md) models one possib
 ## Black hole optics
 
 [The Last Sky](last-sky/README.md) traces light to a camera falling through the event horizon of a nonrotating black hole. Run `bash last-sky/make.sh preview` to check the ring geometry and render a still from inside the horizon. The optional film follows the descent and turns the camera sideways as the sky narrows to a band. The background galaxy and score are synthetic.
+
+## Expedition
+
+The [Expedition extension](expedition/README.md) adds five offline views, including Enceladus with four emitting fractures, Titan in backlight, Uranus over Miranda, glacial terrain on Pluto and a false-color solar arcade. See the [viewpoint notes](expedition/Viewpoints.md) for sources and assumptions. Install `expedition/requirements.txt` and run `python expedition/render.py Enceladus --width 800` to preview the south polar plumes.
