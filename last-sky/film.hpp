@@ -1,13 +1,4 @@
 // Scene-linear veiling glare pyramid and Solar Render's Hadean shoulder.
-struct Level{
- int w,h;
- vector<RGB> p;
- V at(int i,int j)const{return p[clamp(i,0,w-1)+clamp(j,0,h-1)*w];}
- V sample(double x,double y)const{
-  int i=floor(x),j=floor(y);
-  return mix(mix(at(i,j),at(i+1,j),x-i),mix(at(i,j+1),at(i+1,j+1),x-i),y-j);
- }
-};
 void develop(double e){
  vector<Level> levels;
  vector<unsigned char> data(3*W*H);

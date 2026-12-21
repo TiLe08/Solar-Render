@@ -2,6 +2,10 @@
 
 Plan a scene from a natural-language request and check it against the numerical renderer. See AGENTS.md for the run sequence. Keep private prompts outside the public repository.
 
+## Stellar lensing
+
+For a resolved star behind a nonrotating compact lens, use the [finite-source renderer](lensing/README.md). Start with `python -m lensing.render preview` and inspect the companion JSON files. Separate the inferred stellar properties and orbital fit from the chosen local camera position. The example assumes a single black hole. Its source remains a candidate.
+
 ## Instructions to the scene planner
 
 Translate the request into one JSON object or a JSON array, without comments. For private runs only, preserve the prompt in `prompt`. Record assumptions, sources and limitations in `notes`. Distinguish an observed feature from a plausible reconstruction. Verify geographic conventions, epoch and evidence using primary sources. Choose a physically viable viewpoint and lens. Never prescribe an artificial position, phase, size or tilt for a celestial body. If the camera cannot see a requested object, report this and offer an alternate viewpoint or time. Confirm geometry from output metadata when possible. Never claim unresolved detail was observed. If a necessary effect has no renderer, say which extension would be needed. Do not silently substitute another effect.

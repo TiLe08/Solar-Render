@@ -4,11 +4,8 @@
 #include <random>
 #include <string>
 #include <array>
+#include "optics.hpp"
 namespace fall {
-struct RGB{float x,y,z;
- operator V() const{return {x,y,z};}
- RGB(V a={}):x(a.x),y(a.y),z(a.z){}
-};
 double bell(double x){return exp(-x*x);}
 V colors[4097];
 V temp(double T){return colors[clamp(int(4096*log(T/600)/log(500.)+.5),0,4096)];}
@@ -64,28 +61,6 @@ V sample(double b,double a){
  int ix=x,iy=y,k=iy*(2*L+1)+ix;
  const RGB *p=&tex[k],*q=p+2*L+1;
  return mix(mix(p[0],p[1],x-ix),mix(q[0],q[1],x-ix),y-iy);
-}
-// Past directed null orbit. u = 1/r, u'' + u = 3u^2; phi=0 here.
-double orbit(double r,double a){
- double u=1/r,v=(cos(a)-sqrt(2/r))/(r*sin(a));
- double phi=0;
- auto accel=[](double x){return x*(3*x-1);};
- for(int i=0;i<4500;i++){
-  double h=.012/sqrt(max(1.,u*3));
-  double k1=accel(u),k2=accel(u+.5*h*v),k3=accel(u+.5*h*v+.25*h*h*k1);
-  double un=u+h*v+h*h*(k1+k2+k3)/6;
-  double vn=v+h*(k1+2*k2+2*k3+accel(u+h*v+.5*h*h*k2))/6;
-  if(un<=0){
-   double t=u/(u-un);
-   for(int j=0;j<3;j++){
-    double s=1-t;
-    t-=(s*s*((1+2*t)*u+t*h*v)+t*t*((3-2*t)*un-s*h*vn))/(h*vn);
-   }
-   return phi+h*t;
-  }
-  u=un;v=vn;phi+=h;
- }
- return 50;
 }
 constexpr int Nray=4096;
 double crit,speed,scale,ray[Nray+1],A[Nray+1];
