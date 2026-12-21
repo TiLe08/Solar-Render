@@ -73,3 +73,7 @@ The optional [Givetian riverbank renderer](devonian/README.md) models one possib
 ## Expedition
 
 The [Expedition extension](expedition/README.md) adds five offline views, including Enceladus with four emitting fractures, Titan in backlight, Uranus over Miranda, glacial terrain on Pluto and a false-color solar arcade. See the [viewpoint notes](expedition/Viewpoints.md) for sources and assumptions. Install `expedition/requirements.txt` and run `python expedition/render.py Enceladus --width 800` to preview the south polar plumes.
+
+## Galaxies and strong gravitational lensing
+
+The [cluster lens toolkit](toolkit/cluster_lens/README.md) traces extended galaxies, solves for multiple quasar images and predicts their magnifications and relative arrival times. Its [supercluster example](projects/supercluster/scene.json) uses a synthetic cluster core with an observationally motivated angular scale. It runs offline as an optional module.
