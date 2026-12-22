@@ -1,0 +1,64 @@
+{
+ "title": "Bode's Galaxy (M81)",
+ "magnitude": 6.72,
+ "center": {
+  "ra": 148.8882,
+  "dec": 69.0653,
+  "distance_kpc": 3630
+ },
+ "tilt": {
+  "inclination_deg": 59,
+  "position_angle_deg": 157,
+  "near_side_deg": 247
+ },
+ "images": {
+  "radius_kpc": 13.5,
+  "pixel_arcsec": 0.5,
+  "faintest": 25.0,
+  "bulge_kpc": 2.0,
+  "survey": "photographs",
+  "clean_kpc": 12.5,
+  "profile": {
+   "disk_Lsun": 15000000000.0,
+   "length_kpc": 2.9,
+   "disk_BV": 0.7,
+   "bulge_Lsun": 9000000000.0,
+   "bulge_half_light_kpc": 1.1,
+   "bulge_BV": 0.95
+  }
+ },
+ "disk": {
+  "length_kpc": 2.59,
+  "old_Lsun_pc2": 379.9,
+  "young_Lsun_pc2": 204.6,
+  "thick_Lsun_pc2": 0
+ },
+ "bulge_Lsun": 0,
+ "halo_Lsun": 0,
+ "dust_mag_kpc": 5,
+ "maps": {
+  "radius_kpc": 13.5,
+  "top_Lsun_pc2": 6032.913,
+  "soft_Lsun_pc2": 2.010971,
+  "dust_top": 3.5,
+  "balls": [
+   {
+    "at_kpc": [
+     0,
+     0
+    ],
+    "radius_kpc": 2.0
+   }
+  ]
+ },
+ "source": "https://arxiv.org/abs/0810.2100",
+ "credit": "Images: Digitized Sky Survey (STScI, Palomar and UK Schmidt plates). Tilt: THINGS, de Blok et al. 2008. Distance: Freedman et al. 2001. Total light: RC3",
+ "assumptions": [
+  "Depth is modeled: old stars 280 pc thick, young stars, gas and dust in thin layers with random relief, and a round bulge.",
+  "The dust comes from reddening, on top of a smooth layer that is typical for spirals.",
+  "Which side is nearer follows from the rotation and from arms that trail.",
+  "Places hidden behind foreground stars are filled from the same distance to the center.",
+  "Brightness on the photographic plates is scaled to the published profile."
+ ],
+ "license": "Maps: CC BY-NC-SA 4.0, because they contain Digitized Sky Survey plates. No commercial use"
+}

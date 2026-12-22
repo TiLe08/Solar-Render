@@ -29,7 +29,7 @@ On Earth the recorded weather of the hour is the default. A preset replaces it, 
 |---|---|
 | `clouds` | up to six layers. Each names a `type` from `library/clouds/` and may change the settings below |
 | `cover` | share of the sky, 0.01 to 1 |
-| `at` | [azimuth in degrees, distance in km] of the first cloud of the layer. A storm with a place stands alone |
+| `at` | [azimuth in degrees, distance in km] of the first cloud of the layer. A storm with a place stands alone. 30 to 45 km away it fits into the frame with its anvil. Let `wind_from` cross the view, then the anvil spreads to one side and young towers step down on the other |
 | `base_m`, `thickness_m`, `cell_m` | height above the ground, depth, width of one cloud or cell |
 | `optical_depth` or `extinction_per_m` | how thick the cloud is for light |
 | `bumps` | 0 is smooth, 1 normal, 2 ragged |

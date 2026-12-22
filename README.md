@@ -24,8 +24,9 @@ python solar.py find curiosity rover                                    # what i
 | [`library/`](library/README.md) | 3D models such as the Apollo Lunar Module and five Mars missions, planets around other stars such as TRAPPIST-1, nebulas, and [tested shots](library/shots.json) to start from |
 | [`observations/`](observations/README.md) | Sky geometry, elevation, mosaics and shape models from public archives, and how to adopt more |
 | `engine/` | The renderers and camera |
-| `black_holes/`, `galaxies/` | Light bending near black holes, gravitational lensing by clusters |
-| `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
+| [`galaxies/`](galaxies/README.md) | Real galaxies in 3D from telescope images, for pictures from any side. Gravitational lensing by clusters |
+| `black_holes/` | Light bending near black holes |
+| `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [weather](guides/weather.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
 | `gallery/` | Archived finished pictures |
 
 ## Quick start

@@ -24,6 +24,8 @@
  {"name": "galaxy-from-above", "title": "The whole Milky Way from above its disk, from an invented planet", "words": "spiral galaxy outside view", "run": "above-the-disk-b --look milky-way"},
  {"name": "orion-close", "title": "The Orion Nebula from an invented planet beside it", "words": "nebula stars", "run": "orion-neighbor-b --look orion"},
  {"name": "alpine-lake", "title": "Lake Eibsee below the Zugspitze with the clouds of that morning", "words": "earth alps mountain bavaria landscape forest", "run": "earth --file bodies/earth/scenes/alpine-lake.json --online"},
+ {"name": "monument-valley", "title": "West and East Mitten Butte under fair-weather clouds", "words": "earth desert butte sandstone cliff cumulus utah arizona", "run": "earth --file bodies/earth/scenes/monument-valley.json --online"},
+ {"name": "merrick-butte", "title": "Merrick Butte in clear spring air", "words": "earth desert sandstone cliff monument valley sagebrush arizona", "run": "earth --file bodies/earth/scenes/merrick-butte.json --online"},
  {"name": "desert-storm", "title": "Thunderstorm with its anvil behind Monument Valley at sunset", "words": "earth desert cumulonimbus cloud weather utah arizona", "run": "earth --file bodies/earth/scenes/desert-thunderstorm.json --online"},
  {"name": "autumn-rainbow", "title": "Double rainbow in front of a shower over autumn woods in Vermont", "words": "earth rain forest trees fall weather", "run": "earth --file bodies/earth/scenes/vermont-rainbow.json --online"},
  {"name": "mars-blue-sunset", "title": "Blue sunset in the dusty air of Mars", "words": "gale crater dust sky evening", "run": "surface --file bodies/mars/scenes/blue-sunset.json --online"}

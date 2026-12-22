@@ -362,7 +362,7 @@ def plan(p, online=False):
                 roughness=p.get('roughness', 1.), snowfall=p.get('snowfall', round(fresh, 3)), needle=p.get('needle', needle),
                 leafless=p.get('leafless', float(bare)), clearing=p.get('clearing', 4.), bare_earth=int(land['bare_earth_product']), massive=p.get('massive', 1. if arid else .35),
                 # Desert plants too small for the cover map show up in the leaf area of the climate record.
-                scrub=p.get('scrub', float(np.clip(2*(w.get('low_leaf_area') or 0), 0, 1)) if arid else 0.), stone_share=p.get('stone_share', .05 if arid else 0.), fetch=1. if sea else .4)
+                scrub=p.get('scrub', float(np.clip(2*(w.get('low_leaf_area') or 0), 0, 1))*min(1, p.get('grass', 1)) if arid else 0.), stone_share=p.get('stone_share', .05*min(1, p.get('stones', 1)) if arid else 0.), fetch=1. if sea else .4)
     here = near['trees'][near['trees'] > 3]
     set_['tree_height'] = p.get('tree_height', float(np.clip(np.median(here), 6, 40)) if len(here) > 400 else 14. if abs(p['lat']) < 60 else 9.)
     wet = atmosphere(w, elevation, p['lat'], notes)

@@ -1,13 +1,58 @@
 {
  "title": "Milky Way",
- "center": {"ra": 266.405, "dec": -28.936, "distance_kpc": 8.178},
- "disk": {"length_kpc": 2.6, "old_Lsun_pc2": 395, "young_Lsun_pc2": 128, "thick_Lsun_pc2": 97},
- "bulge_Lsun": 5.0e9,
- "halo_Lsun": 1.0e9,
+ "center": {
+  "ra": 266.405,
+  "dec": -28.936,
+  "distance_kpc": 8.178
+ },
+ "disk": {
+  "length_kpc": 2.6,
+  "old_Lsun_pc2": 395,
+  "young_Lsun_pc2": 128,
+  "thick_Lsun_pc2": 97
+ },
+ "bulge_Lsun": 5000000000.0,
+ "halo_Lsun": 1000000000.0,
  "dust_mag_kpc": 27,
- "arms": {"pitch_deg": 12.4, "phase_deg": -49, "ring_kpc": 0},
- "color_BV": {"old": 0.85, "young": 0.05, "thick": 0.8, "bulge": 1.0, "halo": 0.65},
+ "arms": {
+  "pitch_deg": 12.4,
+  "phase_deg": -49,
+  "ring_kpc": 0
+ },
+ "color_BV": {
+  "old": 0.85,
+  "young": 0.05,
+  "thick": 0.8,
+  "bulge": 1.0,
+  "halo": 0.65
+ },
  "source": "https://arxiv.org/abs/astro-ph/0608193",
  "credit": "Column of 24.4 solar luminosities per square parsec at the Sun: Flynn et al. 2006. Total light and color: Licquia et al. 2015. Bar: Dwek et al. 1995. Distance: GRAVITY 2019",
- "assumptions": ["Four regular arms with one pitch angle. Their course behind the center is unknown.", "Clouds, star-forming knots and dust lanes are random, with the measured average."]
+ "assumptions": [
+  "From inside: four regular arms with one pitch angle. Their course behind the center is unknown.",
+  "From inside: clouds, star-forming knots and dust lanes are random, with the measured average.",
+  "From outside: arms, clouds and clusters are those of M83, a similar barred spiral, turned so that its bar lies like ours and one large arm passes 9.9 kpc from the center on our side, where the Perseus arm is. Light profile, bar and color are our Galaxy's."
+ ],
+ "images": {
+  "twin": "m83",
+  "radius_kpc": 15.5,
+  "scale": 2.1,
+  "turn_deg": 35
+ },
+ "maps": {
+  "radius_kpc": 15.5,
+  "top_Lsun_pc2": 2030.78,
+  "soft_Lsun_pc2": 0.676927,
+  "dust_top": 3.5,
+  "balls": [
+   {
+    "at_kpc": [
+     0,
+     0
+    ],
+    "radius_kpc": 2.2
+   }
+  ]
+ },
+ "license": "Maps: CC BY-NC-SA 4.0, because they contain Digitized Sky Survey plates. No commercial use"
 }
