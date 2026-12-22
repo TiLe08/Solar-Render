@@ -36,7 +36,23 @@ def rgb(v):
     for x in v:number(x,0,1)
 
 def validate(p):
-    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes')
+    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m')
+    if p.get('profile','classic') not in ('classic','photo'):
+        raise ValueError('Choose classic or photo profile')
+    if 'compose' in p:
+        c=p['compose']
+        checked(c,'target view')
+        if type(c.get('target'))!=int or c['target']<=0 or c.get('view') not in ('landscape','detail'):
+            raise ValueError('compose requires target ID and landscape or detail view')
+        if 'camera' in p or 'frame' in p:
+            raise ValueError('Use compose or a manual camera/frame, never both')
+    if 'survey_m' in p:
+        number(p['survey_m'],10,20000)
+        if ('compose' in p or 'frame' in p or p.get('targets') or p.get('features')
+                or p.get('roughness',0) or p.get('fragment_density',0)):
+            raise ValueError('Survey mode requires DEM only, no sky targets or added relief.')
+        if p.get('camera',{}).get('el',0)>=0:
+            raise ValueError('Survey camera must point down into the mapped terrain.')
     if 'site' in p:
         if p['site'] not in SITES or any(k in p for k in ('lat','east','body','targets')):raise ValueError('Use a preset site OR explicit location.')
     else:
@@ -44,7 +60,12 @@ def validate(p):
         number(p['lat'],-90,90);number(p['east'],-360,360)
         if type(p['body'])!=int or p['body']<=0:raise ValueError('Use a numeric Horizons body ID')
         if 'utc' not in p:raise ValueError('Custom sites require utc')
-    if 'pack' in p and not isinstance(p['pack'],str):raise ValueError('Expected pack name')
+    if 'pack' in p and (not isinstance(p['pack'],str) or not re.fullmatch('[a-zA-Z0-9_-]+',p['pack'])):
+        raise ValueError('Use a data pack basename.')
+    for field in ('name','prompt','notes'):
+        if field in p and not isinstance(p[field],str):raise ValueError('Expected text for '+field)
+    for field in ('features','targets'):
+        if field in p and not isinstance(p[field],list):raise ValueError('Expected list for '+field)
     if 'utc' in p:datetime.strptime(p['utc'],'%Y-%m-%dT%H:%MZ')
     if p.get('site') in ('hili','mahilani') and p.get('utc',SITES[p['site']][-1])!=SITES[p['site']][-1] and 'features' not in p:
         raise ValueError('Activity outside the preset epoch is uncertain. Set features to [] or explicitly specify a hypothetical plume.')
@@ -62,9 +83,14 @@ def validate(p):
     cam=p.get('camera',{});checked(cam,'az el hfov')
     for key,lo,hi in [('az',-360,360),('el',-90,90),('hfov',1,145)]:
         if key in cam:number(cam[key],lo,hi)
+    if p.get('site')=='apollo17' and p.get('station',0)!=0:
+        raise ValueError('Apollo 17 supports station 0')
+    ids=set()
     for t in p.get('targets',[]):
         checked(t,'id color rings')
         if type(t['id'])!=int or t['id']<=0 or t['id'] in [10,p.get('body')]:raise ValueError('Invalid sky target')
+        if t['id'] in ids:raise ValueError('Duplicate target ID')
+        ids.add(t['id'])
         if 'color' in t:rgb(t['color'])
         if 'rings' in t:
             a,b,c=t['rings'];number(a,0,1e7);number(b,a,1e7);number(c,0,1)
@@ -104,7 +130,11 @@ def sheet(paths,out):
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def geometry(p, online):
-    return solution(p['site'],p.get('station',0),p.get('utc'),online) if 'site' in p else custom(p,online)
+    g=solution(p['site'],p.get('station',0),p.get('utc'),online) if 'site' in p else custom(p,online)
+    if 'survey_m' in p:
+        # Keep the solar ephemeris origin explicit. No distant body is drawn.
+        g.update(planet=None, targets=[], survey_height_above_ground_m=p['survey_m'])
+    return g
 
 
 def inspect_sky(plan, defaults, online=False):
@@ -121,11 +151,11 @@ def run(plan,out,online=False,strict=False,defaults=None,resolve=False):
     jobs=expand(plan,defaults or dict(width=960,height=768,spp=2))
     if resolve:print(json.dumps(jobs,indent=2));return
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
-    version={n:digest(ROOT/n) for n in ('run.py','view.py','render.cpp','fragments.hpp','sky.py','terrain.py','prepare.py','framing.py','limb.py')}
+    version={n:digest(ROOT/n) for n in ('run.py','view.py','render.cpp','fragments.hpp','sky.py','terrain.py','prepare.py','framing.py','limb.py','imaging.py')}
     work=ROOT/'.build';work.mkdir(exist_ok=True)
     exe=build(work);paths=[];log=[]
     for i,p in enumerate(jobs,1):
-        p['strict']=strict or p.get('strict',False)
+        p['strict']=strict or 'survey_m' in p or p.get('strict',False)
         start=time.monotonic()
         try:
             g=geometry(p, online)
@@ -145,11 +175,15 @@ def run(plan,out,online=False,strict=False,defaults=None,resolve=False):
             if meta.exists():
                 try:previous=json.loads(meta.read_text())
                 except ValueError:pass
-            if file.exists() and (not p.get('linear') or file.with_suffix('.npy').exists()) and previous.get('png_sha256')==digest(file):
+            linear_file=file.with_suffix('.npy')
+            linear_ok=not p.get('linear') or (linear_file.exists() and previous.get('linear_sha256')==digest(linear_file))
+            if file.exists() and linear_ok and previous.get('png_sha256')==digest(file) and previous.get('settings')==p and 'audit' in previous:
                 state='cached'
             else:
                 print(f'[{i}/{len(jobs)}] {name}  {g["utc"]}   Sun {g["sun"]["el"]:.2f} deg',flush=True)
                 info=draw(g,p,exe,file)
+                if p.get('linear'):info['linear_sha256']=digest(linear_file)
+                if fp.exists():info['pack_sha256']=digest(fp)
                 info.update(png_sha256=digest(file),code_sha256=version)
                 tmp=meta.with_suffix('.tmp');tmp.write_text(json.dumps(info,indent=2));tmp.replace(meta)
                 state='rendered'

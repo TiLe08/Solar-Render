@@ -2,6 +2,7 @@
 from sky import *
 import terrain
 import framing
+import imaging
 import subprocess,os,tempfile,shutil
 from PIL import Image,ImageFilter,PngImagePlugin
 
@@ -22,7 +23,12 @@ def grid(g,path):
         for key in ('rgb','dem'):
             if key not in pack: continue
             data=pack[key].astype('d')
+            if (data.ndim!=(3 if key=='rgb' else 2) or min(data.shape[:2])<2
+                    or (key=='rgb' and data.shape[2]!=3)):
+                raise ValueError('Check raster dimensions')
             west,north,ppd=pack[key+'_grid']
+            if not np.isfinite([west,north,ppd]).all() or ppd<=0:
+                raise ValueError('Invalid raster georeferencing')
             i=((b-west+180)%360-180)*ppd-.5
             if data.shape[1]/ppd>=359.999:
                 i=(b-west)%360*ppd-.5
@@ -33,7 +39,7 @@ def grid(g,path):
             u,v=i.astype(int),j.astype(int);a=i-u;c=j-v
             if key=='rgb':a=a[...,None];c=c[...,None]
             vals=(data[v,u]*(1-a)+data[v,u+1]*a)*(1-c)+(data[v+1,u]*(1-a)+data[v+1,u+1]*a)*c
-            if not np.all(np.isfinite(vals)):raise ValueError('Nodata inside patch')
+            if not np.all(np.isfinite(data)):raise ValueError('Nodata inside patch')
             if key=='rgb':
                 if vals.min()<=0 or vals.max()>255:raise ValueError('Check RGB tile range / nodata')
                 tile[:,:,1:]=vals/np.mean(data)
@@ -70,9 +76,27 @@ def build(work):
     return exe
 
 def resolved_camera(g, params):
+    if 'compose' in params:
+        return framing.compose(g, params['compose'], params['width'], params['height'])
     cam = camera(g, params.get('frame', 0))
     cam.update(params.get('camera', {}))
     return cam
+
+
+def survey_check(g, p, tile, spacing):
+    """Bound the most oblique corner against the lowest terrain in the patch."""
+    cam=resolved_camera(g,p)
+    tx=tan(radians(cam['hfov']/2))
+    ty=tx*p['height']/p['width']
+    angle=radians(cam['el'])
+    down=(-sin(angle)-ty*cos(angle))/sqrt(1+tx*tx+ty*ty)
+    extent=spacing*(len(tile)//2-2)
+    drop=float(tile[len(tile)//2,len(tile)//2,0])-float(tile[:,:,0].min())
+    depth=p['survey_m']+drop+extent**2/(2*g['radius'])
+    if down<=0 or depth/down>=extent*.94:
+        raise ValueError('Survey rays may leave the DEM patch. Look down more, narrow hfov or fly lower.')
+    return dict(max_range_bound_m=depth/down, patch_radius_m=extent,
+                local_sun_parallax_bound_arcsec=degrees(asin(p['survey_m']/(g['sun']['au']*149597870700.)))*3600)
 
 
 def draw(g,params,exe,out):
@@ -91,6 +115,12 @@ def draw(g,params,exe,out):
     vent=g['vent_xy_m']
     extras=[dict(type='plume',east=vent[0],north=vent[1],radius=445,height=8000,az=270,length=110000,density=.51)] if vent else []
     feats=params.get('features',extras)
+    survey=None
+    if 'survey_m' in params:
+        if not dem:raise ValueError('Survey requires DEM')
+        survey=survey_check(g,params,tile,sp)
+        feats=[]
+        rough=0
     def vec(p):return direction(p['az'],p['el']).tolist()
     values=[w,h,spp,seed,cam['az'],cam['el'],cam['hfov'],len(tile),sp,g['radius'],rough,haze,exposure,int(material=='rock'),
           *([-v for v in vent] if vent else [0,0]),*base,*params.get('sky_rgb',[.56,.69,.89]),*vec(g['sun']),g['sun']['diameter']]
@@ -108,27 +138,29 @@ def draw(g,params,exe,out):
         values.extend([['plume','crater','hill','ridge'].index(f['type']),f['east'],f['north'],f['radius'],f['height'],
                        f.get('az',270),f.get('length',10000),f.get('density',1)])
     density=params.get('fragment_density',(.27 if material=='ice' else 1.)*min(rough,1.))
-    values.append(density)
+    values.extend([density,params.get('survey_m',1.6)])
     with tempfile.TemporaryDirectory() as d:
         path=Path(d)/'ground';tile.tofile(path);raw=Path(d)/'rgb'
-        subprocess.run([str(exe),str(path),str(raw)],input=' '.join(map(str,values)),text=True,check=True)
+        subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats')],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
-    if not np.isfinite(a).all():raise ValueError('Non-finite output')
+        if not np.isfinite(a).all():raise ValueError('Non-finite output')
+        profile=params.get('profile','classic')
+        rgb=imaging.develop(a, seed, profile)
+        audit=imaging.audit(path.parent/'stats',w*h,spp)
+    if survey is not None and audit['ground_fraction']!=1:
+        raise ValueError('Incomplete terrain coverage in survey render')
     if params.get('linear'):np.save(out.with_suffix('.npy'),a)
-    # Shoulder followed by sRGB transfer.
-    a=np.maximum(0,a)
-    a=np.where(a<.45,a,.45+.55*(1-np.exp(-np.maximum(0,a-.45)/.55)))
-    a=np.where(a<.0031308,12.92*a,1.055*np.power(a,1/2.4)-.055)
-    a+=np.random.default_rng(seed).normal(0,.002,(h,w,1)).astype('f')
-    im=Image.fromarray(np.uint8(np.clip(255*a+.5,0,255)))
-    info=PngImagePlugin.PngInfo();info.add_text('Description','Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
+    im=Image.fromarray(rgb)
+    info=PngImagePlugin.PngInfo();info.add(b'sRGB',b'\x00');info.add_text('Description','Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
     im.save(out,pnginfo=info)
-    return dict(geometry=g,camera=cam,settings=params,features=feats,source_files=sources,measured_dem=dem,
+    return dict(geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
+                lighting='Uniform solar disk samples' if spp>1 else 'Central solar ray',
+                settings=params,features=feats,source_files=sources,measured_dem=dem,
                 framing=framing.report(g,cam,w,h),sky_models=models,pack=name,grid_center_height_m=float(tile[len(tile)//2,len(tile)//2,0]),
                 terrain_sources={'hili':'https://planetarynames.wr.usgs.gov/Feature/2504','mahilani':'https://planetarynames.wr.usgs.gov/Feature/3590','apollo17':'https://svs.gsfc.nasa.gov/4720/'}.get(k),
                 grid_spacing_m=sp,fragment_density=density,albedo=base,haze=haze,roughness=rough,exposure=exposure,seed=seed,
                 caveats=['Fragment sizes, shapes, locations and deposits are synthetic.',
                          'Simulated camera, colors, scattering, clouds, ring visibility and subpixel surface.',
-                         'DEM plus synthetic detail' if dem else 'No measured elevations. Synthetic relief.',
+                         'Raster relief only. Ground-site solar direction used at camera height.' if survey else ('DEM plus synthetic detail' if dem else 'No measured elevations. Synthetic relief.'),
                          'Surface map only modulates relative color.' if np.ptp(tile[:,:,1:])>0 else 'No surface image map.',
                          'Feature morphologies are illustrative. No confirmation of activity at other epochs.'])

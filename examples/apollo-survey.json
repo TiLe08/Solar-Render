@@ -1,0 +1,6 @@
+{
+  "site":"apollo17",
+  "survey_m":15500,
+  "camera":{"az":8,"el":-83,"hfov":92},
+  "notes":"Hypothetical elevated camera, local LOLA heights and ground-site solar direction. No invented boulders or hills."
+}

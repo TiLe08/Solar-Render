@@ -44,3 +44,11 @@ The near field uses tilted, partially buried rock and ice fragments at seven ove
 ## Longitude correction
 
 Scene inputs are positive east. The native Horizons site header is checked against that input before using the observer table. This fixes earlier mirrored longitudes for west-positive targets. The Enceladus, Europa and Io catalog entries keep the physical locations previously returned by JPL, with corrected east labels. The Mars example keeps the MOLA footprint at 77.45° E and uses 09:00 UTC for daylight at that site. Recheck custom scenes created with earlier versions, especially cached observer data. See the [JPL site conventions](https://ssd.jpl.nasa.gov/horizons/manual.html).
+
+## Visibility and camera checks
+
+For multiple samples, the surface renderer stratifies the solar disk in solid angle. Direct illumination, terrain shadows and stone shadows use the same incident ray. One sample uses the central ray. Square sample counts also stratify the pixel into square cells. The photo profile applies a separable [0.12, 0.76, 0.12] point spread in linear RGB and a common highlight shoulder based on the peak channel. These are illustrative optics.
+
+In the surface evidence, disk_samples counts in-frame rays that hit the spheroid, clear_samples excludes terrain, fragments and nearer opaque disks, and sunlit_samples requires positive incidence too. Dividing by the sample count per pixel gives sunlit_pixel_equivalent. A clipped disk can still have zero blocked fraction. Haze, plumes, rings and optical response affect final visibility beyond this geometric measurement.
+
+Automatic composition flags obstruction, fewer than four equivalent sunlit pixels or less than 2% foreground for landscape mode. Image checks flag more than 2% of pixels reaching a channel maximum and more than 99.5% near black. Inspect the PNG to interpret these heuristics. Neither the checksum report nor the absence of warnings establishes photorealism.

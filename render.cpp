@@ -117,7 +117,7 @@ double trace(V d){
  if(d.z>.95 && !relief && features.empty())return -1;
  if(material==0 && d.z>.42 && rough<=1 && !relief && (features.empty()||(features.size()==1&&features[0].kind==0)))return -1;
  double t=.0001,t0=0,limit=spacing*(N/2-2);
- for(int i=0;i<550 && t<limit;i++){
+ for(int i=0;i<900 && t<limit;i++){
    double dz=eye+d.z*t-height(d.x*t,d.y*t,t*px*.33);
    if(dz<0){
     for(int k=0;k<8;k++){
@@ -127,13 +127,15 @@ double trace(V d){
    }
    t0=t;
    double slope=(t<40?.39:.12)*rough+max(.0,-d.z)+.05;
-   t+=max(max(.004,t*px*1.34),min(max(2.,t*.24),dz*.76/slope));
+   double step=max(max(.004,t*px*1.34),min(max(2.,t*.24),dz*.76/slope));
+   if(relief && rough==0)step=min(step,spacing*.4);
+   t+=step;
    if(d.z>0 && dz>40 && features.size()<=1 && (features.empty()||features[0].kind==0) && material==0 && !relief)return -1;
  }return -1;
 }
-V surface(V d,double t){
+V surface(V d,double t,V sun){
  double x=d.x*t,y=d.y*t,z=eye+t*d.z,fp=max(.001,px*t*.42);
- double e=max(.001,fp*.77);
+ double e=max(relief && rough==0 ? spacing*.83 : .001,fp*.77);
  auto h=[&](double a,double b){return height(a,b,t*px*.33);};
  V n=V{h(x-e,y)-h(x+e,y),h(x,y-e)-h(x,y+e),2*e}.unit();
  double u=x+offx+27.1,v=y+offy+3.7;
@@ -176,7 +178,12 @@ V surface(V d,double t){
  return (col*(response+fill)+white*(sparkle*min(light*4,1.)))*(1-occ);
 }
 // Intersect an oblate spheroid with a ray. Pole and Sun are in the same frame.
-V sky(V d){
+struct DiskCount { unsigned long long all=0, clear=0, lit=0; };
+// Count the actual subpixel rays, including those blocked by solid foreground.
+// Objects are serialized far to near. Only the last opaque hit is visible.
+V sky(V d,DiskCount *counts,bool foreground){
+ int owner=-1;
+ bool illuminated=false;
  double ca=sun.dot(d);
  V col=hue*(smooth(sun.z*8)*haze*(.003+.040*exp(-abs(d.z)*15)+.014*pow(max(0.,ca),12)));
  if(haze>.6){
@@ -184,7 +191,8 @@ V sky(V d){
    col=col+hue*(smooth(8*sun.z)*optical*(.135+.11*exp(-abs(d.z)*4)+.29*pow(max(0.,ca),12)));
  }
  if(ca>cos(max(solarRad,px*.62)))col=white*(80*min(1.,sq(solarRad/(px*.62))));
- for(auto &p:planets){
+ for(size_t index=0;index<planets.size();index++){
+   const auto &p=planets[index];
    double cone=d.dot(p.dir);
    if(cone<0 || (1-cone*cone)*p.d*p.d>sq(max(p.r2,p.a)*1.01))continue;
    V o=p.dir*(-p.d); double f=sq(p.a/p.b)-1;
@@ -192,10 +200,14 @@ V sky(V d){
    double C=o.dot(o)+f*sq(o.dot(p.pole))-sq(p.a),disc=B*B-A*C;
    double t=1e30;
    if(disc>=0){
+    counts[index].all++;
+    if(foreground)continue;
+    owner=int(index);
     t=(-B-sqrt(disc))/A;
     V pos=o+d*t;
     V n=(pos+p.pole*(f*pos.dot(p.pole))).unit();
     double mu=sat(-n.dot(d)),mu0=n.dot(p.light),lat=asin(clamp(pos.unit().dot(p.pole),-1.,1.));
+    illuminated=mu0>0;
     double band=.038*sin(lat*25)+.025*sin(lat*52)+.033*fb(lat*96,pos.x/p.a*2);
     double ll=max(.0,mu0);
     V c=p.color*(1+band);
@@ -207,7 +219,7 @@ V sky(V d){
     double shade=(.58*ll+.42*ll/(ll+mu+.001))*(.74+.26*mu);
     col=c*shade+V{.51,.77,.94}*(.08*pow(1-mu,3)*smooth((mu0+.045)*8));
    }
-   if(p.r2>0 && abs(d.dot(p.pole))>1.e-9){
+   if(!foreground && p.r2>0 && abs(d.dot(p.pole))>1.e-9){
      double tr=-o.dot(p.pole)/d.dot(p.pole);
      if(tr>0 && tr<t){
       V v=o+d*tr; double r=v.len();
@@ -219,7 +231,12 @@ V sky(V d){
       }
      }
    }
- }return col;
+ }
+ if(owner>=0){
+   counts[owner].clear++;
+   if(illuminated)counts[owner].lit++;
+ }
+ return col;
 }
 V plume(V col,V d,double limit,const Feature& f){
  V wind{sin(f.angle),cos(f.angle),0},side{wind.y,-wind.x,0};
@@ -277,17 +294,28 @@ V plume(V col,V d,double limit,const Feature& f){
  if(integ<1e-7)return col;
  return mix(col,V{1.,.945,.907}*(scatter/integ*smooth(sun.z*8)),1-exp(-f.density*integ));
 }
-V pixel(V d){
+// Stratified uniform solid angle on the observed solar disk. Use a single
+// incident direction per subpixel for direct lighting and both shadow paths.
+V solarSample(V x,V y,int q,uint32_t index){
+ if(spp==1)return sun;
+ double z=1-(1-cos(solarRad))*(q+rnd(index^0x7affbb81u))/spp;
+ double a=2*PI*(q*.61803398875+rnd(index^0x83a44c63u));
+ return sun*z+(x*cos(a)+y*sin(a))*sqrt(max(0.,1-z*z));
+}
+V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground){
  double t=trace(d);
  auto hit=clasts.trace({0,0,eye},d,t>0?t:1.e20);
- V col;
+ bool foreground=t>=0||hit.index>=0;
+ ground+=foreground;
+ V col{};
+ if(!foreground||!planets.empty())col=sky(d,counts,foreground);
  if(hit.index>=0){
    t=hit.t;
    V point=V{0,0,eye}+d*t;
    V local=base*mix(white,sampleGrid<true>(point.x,point.y),.36);
    V fill=local*(material==0?.14:.18)*smooth(sun.z*8);
    col=clasts.shade(hit,{0,0,eye},d,sun,local*(material==0?.77:.52),local*1.14,fill,
-     [](V p){
+     [sun](V p){
        double maxr=spacing*(N/2-1);
        for(double s=.012;s<maxr;s*=1.55){
          V q=p+sun*s;
@@ -296,7 +324,7 @@ V pixel(V d){
        }
        return false;
      });
- }else col=t<0?sky(d):surface(d,t);
+ }else if(t>=0)col=surface(d,t,sun);
  if(haze>0){
    double path=t>0?min(1.,t/32000):1.;
    double m=max(.0,d.z);
@@ -310,7 +338,7 @@ V pixel(V d){
 double readnum(){double a;if(scanf("%lf",&a)!=1)exit(4);return a;}
 V readv(){return {readnum(),readnum(),readnum()};}
 int main(int argc,char**argv){
- if(argc!=3)return 1;
+ if(argc!=3 && argc!=4)return 1;
  W=readnum();H=readnum();spp=readnum();seed=readnum();
  double az=readnum(),el=readnum(),hfov=readnum();
  N=readnum();spacing=readnum();R=readnum();rough=readnum();haze=readnum();
@@ -332,23 +360,51 @@ int main(int argc,char**argv){
  fclose(file);
  relief=any_of(grid.begin(),grid.end(),[](Cell c){return c.z!=0;});
  for(int i=0;i<1024*1024;i++)lut[i]=2*rnd(i)-1;
- eye=height(0,0,0)+1.6;
  double abundance=readnum();
+ double sensorHeight=1.6;
+ if(argc==4)sensorHeight=readnum();
+ eye=height(0,0,0)+sensorHeight;
  clasts.make([](double x,double y){return height(x,y,0.);},abundance);
  px=2*tan(hfov*rad*.5)/W;
  V F=direction(az,el),right=direction(az+90,0),up=direction(az,el+90);
  vector<float> out(W*H*3);
+ // One writer per scanline avoids atomics and thread-count dependence.
+ vector<DiskCount> rows(H*planets.size());
+ vector<unsigned long long> ground(H);
+ V axisX=hypot(sun.x,sun.y)>1e-12 ? V{sun.y,-sun.x,0}.unit() : V{1,0,0};
+ V axisY={-sun.z*axisX.y,sun.z*axisX.x,sun.x*axisX.y-sun.y*axisX.x};
+ int side=int(sqrt(spp));
  #pragma omp parallel for schedule(dynamic,2)
  for(int j=0;j<H;j++)for(int i=0;i<W;i++){
    V col{};
    for(int q=0;q<spp;q++){
      double u=(q+.5)/spp,v=fmod(.5+q*.61803398875,1.);
-     if(spp>1){u=fmod(u+rnd(j*W+i),1.);v=fmod(v+rnd((j*W+i)^0xcd12a13),1.);}
+     if(spp>1 && side*side==spp){
+       uint32_t seq=uint32_t(j*W+i)*spp+q;
+       u=(q%side+rnd(seq^0xba13e55u))/side;
+       v=(q/side+rnd(seq^0x11a5c1fu))/side;
+     }else if(spp>1){u=fmod(u+rnd(j*W+i),1.);v=fmod(v+rnd((j*W+i)^0xcd12a13),1.);}
      V d=(F+right*((i+u-.5*W)*px)+up*((.5*H-j-v)*px)).unit();
-     col=col+pixel(d);
+     auto counts=planets.empty()? nullptr : &rows[j*planets.size()];
+     col=col+pixel(d,solarSample(axisX,axisY,q,j*W+i),counts,ground[j]);
    }
    col=col*(expos/spp);
    int k=(j*W+i)*3;out[k]=col.x;out[k+1]=col.y;out[k+2]=col.z;
+ }
+ if(argc==4){
+   FILE* stats=fopen(argv[3],"w");if(!stats)return 5;
+   unsigned long long total=0;
+   for(auto n:ground)total+=n;
+   fprintf(stats,"%llu\n",total);
+   for(size_t i=0;i<planets.size();i++){
+     DiskCount sum;
+     for(int j=0;j<H;j++){
+       auto c=rows[j*planets.size()+i];
+       sum.all+=c.all;sum.clear+=c.clear;sum.lit+=c.lit;
+     }
+     fprintf(stats,"%d %llu %llu %llu\n",planets[i].kind,sum.all,sum.clear,sum.lit);
+   }
+   if(fclose(stats))return 5;
  }
  file=fopen(argv[2],"wb");if(!file)return 3;
  return fwrite(out.data(),sizeof(float),out.size(),file)==out.size() ? 0:4;

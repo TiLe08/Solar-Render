@@ -17,3 +17,4 @@ scene*.json
 *.zip
 data/horizons/*.json
 data/patch_*.npz
+data/user_*.npz

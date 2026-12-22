@@ -1,8 +1,80 @@
 # Solar Render
 
-A numerical CPU renderer for ground-level planetary reconstructions. Python resolves ephemerides and projects orbital data. A C++ renderer traces the surface, sky disks and plumes. Each image has a JSON file with its sources, camera, geometry and assumptions.
+Give a coding agent [this repository](https://github.com/TiLe08/Solar-Render) or the compact ZIP and describe the view. Start with a prompt like this.
 
-## Render in your browser
+> Use Solar Render and follow AGENTS.md. Show the Moon from Artemis I on November 25, 2022 at 12:00 UTC. Use real topography, check the lighting and send the finished image with its evidence.
+
+The agent needs a Linux environment with Python 3.12, g++ and OpenMP. The software runs on a CPU. No API key, GPU or model service is required. The agent interprets the request. The toolkit computes the scene, renders it and checks the files.
+
+**Start with [AGENTS.md](AGENTS.md).** One command selects a renderer, plans the shot, creates a preview and checks it. An identical request reuses verified results. Normal output fits in a few lines. The evidence, numerical checks and engine logs stay in the result directory.
+
+## Quick start
+
+From the repository or extracted toolkit root, use an existing compatible environment or install the dependencies locally.
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python solar.py doctor
+python solar.py hili --target neptune --size 640 400
+python solar.py hili --target neptune --size 1920 1200 --final
+```
+
+To get a small checkout with Git, omit the archived gallery while keeping the reference fixture.
+
+```sh
+git clone --filter=blob:none --depth 1 --sparse https://github.com/TiLe08/Solar-Render.git
+cd Solar-Render
+git sparse-checkout set --no-cone '/*' '!/reconstructions/*' '/reconstructions/footprint-results.txt'
+```
+
+## Choose a scene
+
+Run `python solar.py NAME` with a name below. Append `--plan` for a check without rendering. Add `--final` once the preview works. The first call to a recipe marked with † needs `--online` to download public, checksum-pinned products. Keep the same workspace to reuse them. The original scripts remain available for films, batch jobs and specialized camera controls.
+
+| Names | What you get | Limits and dependencies |
+|---|---|---|
+| `hili`, `mahilani` | Voyager-era Triton and Neptune | Relative image map, modeled plumes and relief |
+| `apollo17`, `mars`, `survey` | Lunar and Martian terrain, elevated lunar survey | LOLA or MOLA with finite map resolution |
+| `io`, `europa`, `enceladus`, `pluto` | Ground-level daylight | Computed sky, synthetic terrain |
+| `artemis` † | [Artemis I perspective](OBSERVATIONS.md) with LROC and LOLA | 46 MB on first use, assumed camera |
+| `voyager`, `flyby` | Triton from Voyager 2, Neptune from Triton | Geometry demonstrations with uniform reflectance. Custom maps supported |
+| `jets`, `titan`, `miranda`, `glacier`, `solar-euv` | [Expedition](expedition/Viewpoints.md) | SciPy, illustrative scenes, false-color Sun |
+| `pillan`, `pillan-wide`, `pillan-near` † | [Io lava and dust](pillan/README.md) | SciPy, assumed flow and cliff |
+| `dis-mons` † | [Jupiter over Io](dis_mons/README.md) | SciPy, JunoCam and HST, inferred mountain |
+| `devonian`, `hadean`, `zanclean` | Ancient Earth scenarios | Embree 4 runtime. Hadean also needs SciPy |
+| `last-sky` | [Black hole infall](last-sky/README.md) | SciPy, ImageMagick convert, synthetic sky |
+| `stellar` | [Gaia candidate stellar lens](lensing/README.md) | Hypothetical alignment based on one fit |
+| `cluster` | [Lensed quasar](toolkit/cluster_lens/README.md) | SciPy, synthetic cluster, numerical image checks |
+
+For SciPy use `python -m pip install scipy==1.17.0`. Install optional system libraries only for the selected study. The Earth scenes require libembree4.so.4 and roughly 6 GiB or more of available RAM. Use `python solar.py list` to see the study names at the command line.
+
+## Custom work
+
+- [Ground scenes](PLANNER.md) use JPL Horizons and local data packs. The local agent command adds automatic landscape and detail framing, optional linear RGB and obstruction counts.
+- [Mission data and flybys](OBSERVATIONS.md) covers spacecraft IDs, map import, coverage limits, numerical checks and local reuse.
+- [Science notes](SCIENCE.md) distinguish measurements, inferred properties and illustrative detail. An ephemeris cannot supply missing geology, evolving clouds or weather. The built-in studies cover particular physical regimes. A new one may need new data and a new solver.
+
+The default location is `results/NAME-KEY`. Each directory contains PNGs, a plan, a report, engine notes and any native metadata. Use `python solar.py verify DIRECTORY` to check a saved job. Status 2 with REVIEW means the files exist but merit inspection. A diagnostic on stderr indicates an input or execution error. Use a fresh destination with `--out` for a separate copy. Keep private prompts out of shared metadata.
+
+## Build and test
+
+```sh
+python -m unittest discover -s tests -v
+python cloud.py --scene Starter --quality Preview --out results-check
+# With SciPy installed, enable the compiled lens checks and Expedition tests
+bash toolkit/cluster_lens/build.sh
+python -m unittest discover -s tests -p test_cluster_lens.py -v
+(cd expedition && python -m unittest discover -s tests -v)
+python bundle.py
+```
+
+Build a distribution only from a reviewed clean copy. The packer reads exactly the public paths in bundle.txt plus the inventory itself. It writes Solar-Render.zip with checksums and omits the large gallery, personal requests, generated outputs and build caches. A ZIP can be unpacked without Git. Keep a pristine copy to share.
+
+## GitHub catalog and legacy tools
+
+The following workflows and batch commands have their own quality settings. For the unified local command use the examples above.
 
 For an eye-level reconstruction of the 1997 lava falls on Io, open [Pillan ground view](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan-ground.yml). For the earlier June scenario with a high overlook, use [Pillan Patera](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan.yml). The [model guide](pillan/README.md) explains the Galileo observations, thermal model, ballistic dust and uncertain local relief.
 
@@ -22,11 +94,7 @@ The public workflow accepts fixed examples only. Do not include private prompts,
 
 Preview is 640 × 512 at one sample per pixel. Standard is 960 × 768 at two samples. Final is 1600 × 1280 at four samples. Quality is constant across the selected batch. Runtime depends on geometry and CPU availability.
 
-## A new scene from natural language
-
-Give the brief to a coding assistant with this repository. It can use [the scene guide](PLANNER.md) and [the development workflow](AGENTS.md) to check data coverage, write scene JSON in its workspace, inspect the framing and render. The command-line text matcher only recognizes named presets and a few controls. For detailed requests use explicit JSON. A GitHub connection does not give the renderer a language model.
-
-## Run in a Linux environment
+### Batch examples
 
 Use Python 3.12 and g++ with OpenMP. From the repository root run
 
@@ -62,7 +130,7 @@ For Jupiter above the mountain, [the two-profile comparison](dis_mons/README.md#
 The optional [Givetian riverbank renderer](devonian/README.md) models one possible evening around 386 million years ago. It adds orbital scenarios beyond ephemeris coverage, atmospheric disk compression, a terrain clearance scan and a PNG contrast check. Rendering the 3D vegetation, gravel and water needs the Embree 4 CPU runtime. The catalog workflow and its dependencies are unchanged.
 
 
-[The Zanclean flood at Noto](zanclean/README.md) combines a published slope map and seismic transect with a hypothetical exposed canyon and a gravity-driven cascade. See the [rendered frames, technical report and geometry checks](reconstructions/README.md) for both ancient Earth scenes.
+[The Zanclean flood at Noto](zanclean/README.md) combines a published slope map and seismic transect with a hypothetical exposed canyon and a gravity-driven cascade. See the [rendered frames, technical report and geometry checks](https://github.com/TiLe08/Solar-Render/tree/main/reconstructions) for both ancient Earth scenes.
 
 [Hadean summit and cloud sea](hadean/README.md) compares a thick post-impact atmosphere with an explicitly speculative lower column. The optional renderer solves a station against a refracted lunar limb, integrates a cloud layer and checks the developed images.
 

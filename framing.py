@@ -58,3 +58,28 @@ def report(geometry, camera, width, height):
     ]
     return dict(sun=disk(geometry['sun'], camera, width, height), targets=checks,
                 note='Angular disk and horizontal only. Terrain, rings and occultations excluded.')
+
+
+def compose(geometry, request, width, height):
+    """Fit the enclosing disk by changing only the lens and camera attitude."""
+    targets = geometry.get('targets', [geometry['planet']] if geometry['planet'] else [])
+    target = next((p for p in targets if p.get('id', geometry['parent']) == request['target']), None)
+    if target is None:
+        raise ValueError(f"Target {request['target']} absent from this scene")
+    radius = target['diameter'] / 2
+    pitch = target['el']
+    if pitch <= radius:
+        raise ValueError('Full disk cannot clear local horizontal. Check site and epoch.')
+    if request['view'] == 'detail':
+        tx = tan(radians(radius)) / .60 * max(1, width / height)
+    else:
+        top = pitch + radius
+        limit = 2 * degrees(atan(.84 * tan(radians(72.5)) * height / width))
+        bottom = min(-5., max(-max(10., top * .46), top - limit + .01))
+        pitch = (top + bottom) / 2
+        ty = tan(radians((top - bottom) / 2)) / .84
+        tx = max(ty * width / height, tan(radians(radius)) / .75)
+    cam = dict(az=target['az'] % 360, el=pitch, hfov=max(1., degrees(2 * atan(tx))))
+    if cam['hfov'] > 145 or disk(target, cam, width, height)['frame_margin_deg'] < 0:
+        raise ValueError('Cannot fit this aspect ratio. Use a less extreme ratio or a detail view.')
+    return cam

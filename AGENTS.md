@@ -1,9 +1,10 @@
-# Working on Solar Render
+# Solar Render
 
-Use the repository as the source of the renderer. Start with README.md, PLANNER.md and SCIENCE.md. The operator supplies a natural-language brief. Translate it into a scene and do the rendering in a compatible workspace when available.
+Run from the root with Linux, Python 3.12, g++ and OpenMP. Try `python solar.py doctor` once. For missing Python packages install requirements.txt in a venv, plus SciPy for most studies.
 
-1. Verify body, time, longitude convention, available measurements and assumptions. Store jobs locally in requests/. Keep prompts, private data and outputs out of public commits and logs. The public catalog is for bundled examples only.
-2. Run `python run.py --file requests/scene.json --resolve`, then repeat with `--inspect-sky` in place of `--resolve`. Use `--online` if fresh public observer tables are needed. Check disk margins, sun elevation and whether the target clears the horizontal. Do not move a celestial target by hand. Test camera choices before changing requested coordinates or time.
-3. Render a preview using `--width 640 --spp 1 --out proofs`. Width, height and samples in the JSON override CLI defaults. Check each image, metadata and source coverage. State what is reconstructed. A DEM requirement calls for `--strict`. When data are missing, report that limitation.
-4. Render approved settings at the requested quality. Return PNGs with evidence where useful. Avoid requiring a ZIP for single images. Do not publish private outputs.
-5. For engine improvements add tests, run `python -m unittest discover -s tests -v` and verify a fresh catalog run. Preserve code and reproducible public science inputs in Git. Review any new data for attribution and redistribution conditions. Keep generated binaries and caches out of commits.
+1. Translate the brief into a recipe with `python solar.py list`. Keep explicit place, time and physics fixed. Use `python solar.py hili --target neptune` for example. Preview is the default. One command plans, renders, checks and caches. Read only the relevant guide for variations.
+2. Custom ground view → `python solar.py surface --file requests/job.json` ([format](PLANNER.md)). Spacecraft or disk → `python solar.py flyby --file requests/job.json` ([format](OBSERVATIONS.md)). Use `--strict` for terrain requiring elevations. Use `--online` for appropriate public lookups. Keep prompts and private work out of Git.
+3. Inspect the PNG and any REVIEW flags. Check scale, phase, shadows, terrain, clipping, texture repetition, source coverage and requested subjects. Adjust optics before changing a flexible site or time. Never move a sky object by hand. Recheck after changes.
+4. Repeat with `--final` and inspect again. Deliver the PNG, evidence JSON, viewpoint and key assumptions. Label synthetic detail, hypothetical alignments and false color. If evidence or physics is missing, explain the gap or extend and test the engine. Never invent observations.
+
+Keep logs on disk. Use `--plan` for a geometry check and `--json` only for machine input. Run the tests in [README.md](README.md) after code changes. Keep bundle.txt limited to public runtime files and tests.
