@@ -2,8 +2,8 @@
 // Reads settings as "name numbers" lines on standard input, arrays from the folder in argument 1,
 // writes linear RGB to argument 2 and a short record to argument 3. See engine/landscape.py.
 #include "land.hpp"
-#include "air.hpp"
-#include "clouds.hpp"
+#include "../weather/air.hpp"
+#include "../weather/low.hpp"
 #include "plants.hpp"
 #include <iostream>
 #include <unistd.h>
@@ -18,7 +18,7 @@ template<class T> vector<T> load(const string &path,size_t n){
  vector<T> a(n);FILE *f=fopen(path.c_str(),"rb");size_t got=f?fread(a.data(),sizeof(T),n,f):0;if(f)fclose(f);
  if(got!=n){fprintf(stderr,"Cannot read %s\n",path.c_str());exit(2);}return a;
 }
-Noise noise;land::Ground ground;air::Air atmosphere;clouds::Sky deck;bvh::Forest forest;
+Noise noise;land::Ground ground;air::Air atmosphere;clouds::Sky deck;low::Air damp;bvh::Forest forest;
 vector<air::Source> sources;
 int W,H,spp;float px,far_=0;uint32_t seed;V eye;float wind=4;V blow{0,1,0};float glassy=1;
 constexpr int ROCKS=4,TUFTS=4,CONIFERS=3,BROAD=3,SHRUBS=3;
@@ -115,7 +115,7 @@ V waveSlope(float x,float y,float foot,float &rest){
 float fresnel(float c){c=1-sat(c);return .02f+.98f*c*c*c*c*c;}
 struct Seen{float t=-1;V normal,albedo,soft;float ao=1;int kind=0;bool water=false;float gloss=0,rest=0,snow=0;}; // kind as in bvh::Tri, 4 ground.
 bool look(V o,V d,float far,Seen &s,bool detail){
- float g=ground.trace(o,d,far);if(g==0&&!detail)g=1e-3f; // A mirrored ray that starts right in front of a bank.
+ float g=ground.find(o,d,far,detail?.004f:.3f,px*(detail?.8f:3));if(g==0&&!detail)g=1e-3f; // A mirrored ray that starts right in front of a bank.
  float t=g>0?g:far;
  bvh::Hit h=forest.hit(o,d,t);
  if(h.copy>=0){
@@ -136,18 +136,20 @@ bool look(V o,V d,float far,Seen &s,bool detail){
    s.water=true;s.normal=waveSlope(p.x,p.y,max(foot/max(.02f,-d.z)*.5f,foot),s.rest);s.normal=V{-s.normal.x,-s.normal.y,1}.unit();
    return true;
  }
- V n=ground.normal(p.x,p.y,foot);s.normal=n;
+ V n=ground.normal(p.x,p.y,foot);
+ land::Ground::Wall wall=ground.wall(p.x,p.y);if(!wall.plain())n=mix(n,ground.wallNormal(p,max(.004f,g*px*.8f),wall),sat(max(wall.steep,wall.apron)*4)).unit();
+ s.normal=n;s.soft=n;
  V wide=foot<4?ground.normal(p.x,p.y,4):n;float slope=sqrt(1-wide.z*wide.z)/max(.05f,wide.z),high=p.z+(p.x*p.x+p.y*p.y)*(.5f/float(ground.R));
  V bend{};float hang=step(.45f,.95f,slope),rock=max(m.bare+.5f*m.moss,s.snow*hang);
  if(detail){
    // Relief between the size of a pixel and the finest baked grid, as a tilt of the surface.
-   float k=(.05f*(1-s.snow)+.02f*s.snow+rock*(.10f+.42f*min(1.3f,slope))+.16f*m.forest)*ground.rough,cell=ground.around(p.x,p.y).step;int i=0;
-   for(float l=ground.fine*3.2f;l>foot*4.f&&i<10;l*=.5f,i++){
+   float k=(.05f*(1-s.snow)+.02f*s.snow+rock*(.10f+.10f*min(1.3f,slope))+.16f*m.forest)*ground.rough,cell=ground.around(p.x,p.y).step;int i=0;
+   for(float l=ground.fine*3.2f;l>foot*mix(4.f,9.f,hang)&&i<10;l*=.5f,i++){
      if(l>cell*2.4f&&l<ground.fine*1.1f)continue;
      // On cliffs, thin beds and long upright joints take turns.
      float tall=mix(1.6f,i&1?.35f:l>40?1.4f:2.8f,hang),flat=mix(1,i&1||l>40?1:.45f,hang);
-     V q{p.x/l*flat+7.3f*i,p.y/l*flat+3.1f*i,high/l*tall};float fade=sat(l/(foot*4.f)-1);
-     bend+=V{noise.at(q),noise.at(q+V{31.7f,5.3f,2.1f}),.7f*noise.at(q+V{3.7f,55.3f,9.1f})}*(k*fade*(l>ground.fine*1.1f?.6f:1.f));
+     V q{p.x/l*flat+7.3f*i,p.y/l*flat+3.1f*i,high/l*tall};float fade=sat(l/(foot*mix(4.f,9.f,hang))-1);
+     bend+=V{noise.at(q),noise.at(q+V{31.7f,5.3f,2.1f}),.7f*noise.at(q+V{3.7f,55.3f,9.1f})}*(k*fade*(1-wall.steep)*(l>ground.fine*1.1f?.6f:1.f));
    }
  }
  // Snow stays on ledges and slides off steep rock, also where a satellite pixel blends both.
@@ -157,11 +159,17 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  if(!detail)return true;
  n=(n+bend).unit();if(n.dot(d)>-.02f)n=(n-d*(n.dot(d)+.02f)).unit();
  {
-   auto octaves=[&](float l,int most){return clamp(int(log2(l/(3*foot))+1),0,most);}; // None finer than a pixel.
-   float strata=1-2.6f*abs(noise.fractal(p.x/90+high/19,p.y/90-high/23,max(1,octaves(20,5)),.62f));
-   float level=high+.03f*p.x-.02f*p.y+5*noise(p.x/160,p.y/160),beds=noise(level/27,p.x/1400)+.6f*noise(level/9+7,p.y/700)*sat(3/foot-1)+.4f*noise(level/3.1f,p.x/300)*sat(1/foot-1);
-   float streak=noise.fractal((p.x+p.y)/14,(p.x-p.y)/14+high/90,max(1,octaves(14,5)))*sat(5/foot-1);
-   c=c*max(.3f,1+rock*(1-s.snow)*(mix(.26f,.12f,hang)*strata*sat(12/foot)+hang*(.13f*beds+.17f*streak)));
+   float bare=sat(max(rock,hang)*(1-s.snow))*mix(.12f,1.f,step(.12f,.4f,slope));
+   float stony=step(.10f,.38f,slope)*sat(1.2f*max(rock,1-m.forest-.5f*m.grass));
+   if(stony>0&&s.snow<.5f){
+     // From above a wall is a few pixels, often in shadow and lit by blue sky. Its rock has the hue of the sunlit ground around it.
+     V m{};float all=0;for(int k=0;k<10;k++){float a=k*2.4f,q=40+16*k;V v=ground.color(p.x+q*cos(a),p.y+q*sin(a));float w=sq(luma(v)*max(0.f,1-v.z/max(.01f,v.x)))+1e-9f;m+=v*w;all+=w;}
+     m=m*(1/all);c=mix(c,m*(mix(luma(m),luma(c),.4f*sat(luma(c)/max(.01f,luma(m))))/max(.01f,luma(m))),.85f*stony);
+   }
+   if(bare>.05f){
+     auto q=rock::tone(p.x,p.y,high,hang,max(foot,.004f),ground.stone);float w=.16f*bare*q.warm;
+     c=c*mix(1.f,q.light,bare)*V{1+w,1+.15f*w,1-1.1f*w};
+   }
    // Crowns too far away to be drawn one by one still catch the light one by one.
    if(m.forest>.3f&&g>2500)c=c*max(.25f,1+m.forest*(.75f*noise.fractal(p.x/9,p.y/9,2)*sat(9/foot)+.35f*noise.fractal(p.x/70,p.y/70,3)));
    s.albedo=c;
@@ -182,10 +190,10 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  return true;
 }
 float shadowBias(float t){return .0015f+t*2.0f*px*.5f+t*2e-6f;}
-bool blocked(V p,V d){
+bool blocked(V p,V d,float foot=.05f){
  if(d.z<=-.02f)return true;
  float far=min(d.z>.001f?9500/d.z:3e5f,3e5f);
- if(ground.trace(p,d,far)>0)return true;
+ if(ground.find(p,d,far,foot)>0)return true;
  float t=min(far,5000.f);return forest.hit(p,d,t,true).copy>=0;
 }
 V sunSample(const air::Source &s,Rng &r){V a,b;basis(s.dir,a,b);float q=sqrt(r())*sunSize,p=6.2832f*r();return (s.dir+a*(q*cos(p))+b*(q*sin(p))).unit();}
@@ -233,7 +241,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
  float open=s.kind==4?1:s.ao;
  for(size_t k=0;k<sources.size();k++){
    V l=sunSample(sources[k],r);float a=n.dot(l);if(a<=0)continue;
-   V b=beamAt(p,sources[k],tau[k]);if(b.top()<=0||blocked(out,l))continue;
+   V b=beamAt(p,sources[k],tau[k]);if(b.top()<=0||blocked(out,l,max(.03f,s.t*px*1.5f)))continue;
    float back=1;
    if(s.kind==4||s.kind==3){float c=-d.dot(l);back=1+.25f*pow(sat(c),6)*(1-s.snow);} // Shadows hide behind their grains.
    col+=s.albedo*b*(a*back);
@@ -246,7 +254,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
    const float most=2.5f*dome.on(n).top();auto lost=[&](V v){float m=v.top();return m>most?v*(most/m):v;};
    for(int i=0;i<rays;i++){
      V q=cosine(n,(i+r())/rays,r());float t=400;
-     float g=ground.trace(out,q,3000);auto h=forest.hit(out,q,t,false);
+     float g=ground.find(out,q,3000,max(.08f,s.t*px*3));auto h=forest.hit(out,q,t,false);
      // Open sky is known exactly. Only what hides it needs sampling, so open ground has no noise.
      if(g>0||h.copy>=0)sum+=(h.copy>=0?forest.copies[h.copy].tint*.7f:mix(s.albedo,ground.color(p.x,p.y),.5f))*light-lost(dome.at(q));
    }
@@ -387,9 +395,11 @@ int main(int argc,char**argv){
  }
  plant();
  // Clouds: base and thickness in m above sea level.
- deck.R=ground.R;deck.src=sources;deck.a=&atmosphere;deck.pixel=px;deck.wind=blow;
- {auto &q=conf["clouds"];for(size_t i=0;i+5<q.size();i+=6)deck.layers.push_back({float(q[i]),float(q[i+1]),float(q[i+2]),float(q[i+3]),float(q[i+4]),int(q[i+5])});}
- if(!deck.layers.empty())deck.init(noise,scramble(seed,9));
+ deck.R=ground.R;deck.src=sources;deck.a=&atmosphere;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;
+ deck.read(conf["clouds"]);
+ {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
+ bool weather=!deck.layers.empty()||damp.fog.ext>0,falling=false;
+ if(weather)deck.init(noise,scramble(seed,9));
  for(int k=0;k<Dome::w*Dome::h;k++)scattered+=space(Dome::dir(k%Dome::w,k/Dome::w),false)*(.5f*(2*(k/Dome::w)+1)/float(sq(Dome::h))/Dome::w);
  // The sky dome twice: first clear, to light the clouds, then with them.
  vector<double> end{1e7};
@@ -399,18 +409,22 @@ int main(int argc,char**argv){
  dome.a=clear;V soil=a.soil,level{};
  auto below=[&](float dim){V l=dome.on({0,0,1});for(auto &s:sources)l+=atmosphere.beam(eye.z,s.dir,s.power)*(max(0.f,s.dir.z)*dim);return l*soil;};
  dome.gather();dome.under=below(1);dome.gather();
- if(!deck.layers.empty()){
-   deck.ambient=dome.on({0,0,1});deck.floor=dome.under;
+ if(weather){
+   falling=damp.any();deck.ambient=dome.on({0,0,1});deck.floor=dome.under;
    vector<double> stops{3000,8000,15000,30000,60000,120000,1e7};
    #pragma omp parallel for schedule(dynamic)
    for(int k=0;k<Dome::w*Dome::h;k++){
-     V d=Dome::dir(k%Dome::w,k/Dome::w);auto c=deck.march(eye,d,1e9,.5f,0);if(c.through>.999f)continue;
+     V d=Dome::dir(k%Dome::w,k/Dome::w);auto c=deck.march(eye,d,1e9,.5f,0);
+     if(falling){auto f=damp.march(eye,d,1e9,.5f);c.light=f.light+c.light*f.through;c.far=mix(f.far,min(c.far,9e5f),f.through);c.through*=f.through;}
+     if(c.through>.999f)continue;
      V l,t;stops[0]=max(1.f,min(c.far,9e5f));vector<double> two{stops[0],1e7};atmosphere.march(eye.z,d,sources,two,[&](int i,V a,V b){if(!i){l=a;t=b;}});
-     dome.a[k]=l+t*c.light+(clear[k]-l)*c.through;
+     dome.a[k]=l*(1-.7f*(1-c.through))+t*c.light+(clear[k]-l)*c.through;
    }
-   float open=0;for(auto &s:sources){open=exp(-.5f*deck.shade(eye,&s-&sources[0]));break;}
+   float open=0;for(auto &s:sources){open=exp(-.5f*deck.shade(eye,&s-&sources[0])-(falling?.5f*damp.toward(eye,s.dir):0));break;}
    dome.gather();dome.under=below(open);dome.gather();
  }
+ // Air in the shade of clouds scatters less light toward the camera.
+ float gloom=1;if(weather&&!sources.empty()){float sum=0;for(int k=0;k<144;k++){V p{(k%12-5.5f)*1500,(k/12-5.5f)*1500,eye.z};float t=deck.shade(p,0)+(falling?damp.toward(p,sources[0].dir):0),g=exp(-t);sum+=g+(1-g)*.6f/(1+.11f*t);}gloom=sum/144;}
  level=dome.on({0,0,1});float cap=5*level.top();for(auto &s:sources)cap+=5*atmosphere.beam(eye.z,s.dir,s.power).top();
  // Frame.
  V F{sin(az)*cos(el),cos(az)*cos(el),sin(el)},right{cos(az),-sin(az),0},up=right.cross(F);
@@ -425,9 +439,9 @@ int main(int argc,char**argv){
  #pragma omp parallel for schedule(dynamic,2) reduction(+:solid,wet,leafy,moonSeen,moonAll,sunSeen,cloudy) reduction(min:nearest)
  for(int j=0;j<H;j++)for(int i=0;i<W;i++){
    V sum{};Rng r{scramble(j*W+i,seed)};float jx=r(),jy=r();
-   clouds::Result open,behind;bool haveOpen=false,haveBehind=false;float behindAt=0;vector<float> tau(sources.size(),-1);
+   clouds::Result open,behind,thin;float thinAt=-1;bool haveOpen=false,haveBehind=false;float behindAt=0;vector<float> tau(sources.size(),-1);
    for(int q=0;q<spp;q++){
-     if(q%max(1,spp/4)==0)haveOpen=haveBehind=false; // Clouds: four rays per pixel are enough.
+     if(q%max(1,spp/4)==0)haveOpen=haveBehind=false,thinAt=-1; // Clouds: four rays per pixel are enough.
      float u=jx+q*.7548776662f,v=jy+q*.5698402910f;u-=floor(u);v-=floor(v);
      V d=aim(i+u,j+v);Seen s;bool hit=look(eye,d,far_,s,true);V L,T,c;
      float t=hit?s.t:1e7f;veil.find(i+u,j+v,t,L,T);
@@ -439,14 +453,19 @@ int main(int argc,char**argv){
      if(hit){
        solid++;wet+=s.water;leafy+=s.kind==1;nearest=min(nearest,s.t);
        V p=eye+d*s.t;
-       for(size_t k=0;k<sources.size();k++)if(tau[k]<0)tau[k]=deck.layers.empty()?0:deck.shade(p,k);
-       c=L+T*shade(eye,d,s,r,tau,true);
+       for(size_t k=0;k<sources.size();k++)if(tau[k]<0)tau[k]=weather?deck.shade(p,k)+(falling?damp.toward(p,sources[k].dir):0):0;
+       c=L*gloom+T*shade(eye,d,s,r,tau,true);
      }else c=L+T*space(d,true)+scattered*(V{1,1,1}-T);
      if(!hit&&sunUp&&d.dot(sunDir)>cos(sunSize)&&(!cloud||cloud->through>.02f))sunSeen++;
      if(moon.on&&d.dot(moon.dir)>cos(moon.size)){moonAll++;moonSeen+=!hit;}
+     float shady=hit?gloom:1; // Air in front of clouds is dimmed as far as the cloud hides the open sky.
      if(cloud&&cloud->through<.9999f){
-       V l,k;veil.find(i+u,j+v,cloud->far,l,k);V rest=c-l;rest={max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)};
+       V l,k;veil.find(i+u,j+v,cloud->far,l,k);V rest=c-l*shady;if(!hit)shady=mix(gloom,1.f,cloud->through);l=l*shady;rest={max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)};
        c=l+k*cloud->light+rest*cloud->through;if(!hit)cloudy+=1-cloud->through;
+     }
+     if(falling){
+       float end=hit?s.t:1e9f;if(thinAt<0||abs(end-thinAt)>.12f*thinAt){thin=damp.march(eye,d,end,r());thinAt=end;}
+       if(thin.through<.9999f){V l,k;veil.find(i+u,j+v,thin.far,l,k);V rest=c-l*shady;l=l*mix(gloom,shady,thin.through);rest={max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)};c=l+k*thin.light+rest*thin.through;}
      }
      // Keep single sparkles from burning holes. The solar disk itself may be as bright as it is.
      if(hit){float m=c.top();if(m>cap)c=c*(cap/m);}
@@ -463,7 +482,7 @@ int main(int argc,char**argv){
      V d=stars[i].dir;float c=d.dot(F);if(c<.05f||d.z<-.01f)continue;
      x[i]=.5f*W+d.dot(right)/c/px;y[i]=.5f*H-d.dot(up)/c/px;if(x[i]<-4||y[i]<-4||x[i]>W+4||y[i]>H+4)continue;
      Seen s;if(look(eye,d,far_,s,false))continue;
-     float t=1;if(!deck.layers.empty())t=deck.march(eye,d,1e9,.5f,1).through;
+     float t=1;if(!deck.layers.empty())t=deck.march(eye,d,1e9,.5f,1).through;if(falling)t*=damp.march(eye,d,1e9,.5f).through;
      V L,T;veil.find(x[i],y[i],1e7,L,T);seen[i]=stars[i].light*T*(t/(px*px*c*c*c));shown++;
    }
    for(size_t i=0;i<stars.size();i++){
@@ -473,8 +492,34 @@ int main(int argc,char**argv){
      for(int b=max(0,cy-2);b<=min(H-1,cy+2);b++)for(int a=max(0,cx-2);a<=min(W-1,cx+2);a++){V c=seen[i]*(w(a,b)/all);size_t k=(size_t(b)*W+a)*3;out[k]+=c.x;out[k+1]+=c.y;out[k+2]+=c.z;}
    }
  }
+ // Drops and flakes near the lens. Each one is a streak as long as it falls in 1/125 s.
+ {
+   auto &q=conf["drops"]; // Rate in mm/h, 1 for snow.
+   if(q.size()==2&&q[0]>0){
+     bool snow=q[1]>0;float rr,ss,most=0;damp.fall(eye,eye.z,rr,ss);for(auto &l:deck.layers)most=max(most,l.rain); // The camera may stand beside the shower.
+     float rate=q[0]*sat((rr+ss)/max(1e-9f,most)),near=.8f,reach=snow?14.f:9.f,fov=2*atan(.5f*W*px*1.05f),tall=2*atan(.5f*H*px*1.1f);
+     float slope=snow?2.55f*pow(max(.01f,rate),-.48f):4.1f*pow(max(.01f,rate),-.21f),least=snow?1.f:.8f; // Marshall and Palmer 1948, Gunn and Marshall 1958.
+     double each=(snow?3800*pow(max(.01f,rate),-.87):8000.)/slope*exp(-slope*least),space=fov*tall*(reach*reach*reach-near*near*near)/3;
+     int many=rate>.02f?min(3e6,each*space):0;Rng r{scramble(seed,4242)};V side=blow*(wind*.7f);
+     V light=dome.on({0,0,1})*.5f+dome.on(-F)*.5f;for(size_t k=0;k<sources.size();k++)light+=atmosphere.beam(eye.z,sources[k].dir,sources[k].power)*(exp(-deck.shade(eye,k)-damp.toward(eye,sources[k].dir))*(snow?.5f:.15f));
+     vector<float> depth(size_t(W/4+1)*(H/4+1));
+     #pragma omp parallel for
+     for(int j=0;j<=H/4;j++)for(int i=0;i<=W/4;i++){Seen s;depth[size_t(j)*(W/4+1)+i]=look(eye,aim(min(W-1,i*4)+.5f,min(H-1,j*4)+.5f),reach,s,false)?s.t:1e9f;}
+     for(int i=0;i<many;i++){
+       float D=min(least-log(max(1e-6f,r()))/slope,snow?6.f:5.5f)*(snow?1.8f:1.f),t=cbrt(mix(near*near*near,reach*reach*reach,r())),x=W*(1.05f*r()-.025f),y=H*(1.1f*r()-.05f);
+       int at=clamp(int(y)/4,0,H/4)*(W/4+1)+clamp(int(x)/4,0,W/4);if(depth[at]<t)continue;
+       float fast=snow?1.1f:9.65f-10.3f*exp(-.6f*D);V v=(side+V{(r()-.5f)*(snow?.8f:.1f),(r()-.5f)*(snow?.8f:.1f),-fast})*.008f; // Atlas et al. 1973.
+       float dx=v.dot(right)/(t*px),dy=-v.dot(up)/(t*px),length=hypot(dx,dy),wide=D*.001f/(t*px),draw=max(1.f,wide+.0015f/px*.35f/t);
+       float alpha=sat(wide/(length+wide))*min(1.f,wide/draw)*(snow?.85f:.75f);if(alpha<.002f)continue;
+       int n=max(1,int(ceil(length/max(1.f,.5f*draw))));V glow=light*(snow?.95f:.9f+.5f*r());
+       for(int c=0;c<n;c++){float cx=x+dx*(c+.5f)/n,cy=y+dy*(c+.5f)/n,R=.5f*draw+.5f;float share=min(1.f,alpha*(length+draw)/(n*draw));
+         for(int b=floor(cy-R);b<=cy+R;b++)for(int a=floor(cx-R);a<=cx+R;a++){if(a<0||b<0||a>=W||b>=H)continue;
+           float k=sat(R-hypot(a+.5f-cx,b+.5f-cy)+.3f)*share;size_t q=(size_t(b)*W+a)*3;out[q]=mix(out[q],glow.x,k);out[q+1]=mix(out[q+1],glow.y,k);out[q+2]=mix(out[q+2],glow.z,k);}}
+     }
+   }
+ }
  double n=double(W)*H*spp;V sky=dome.on({0,0,1});
- for(auto &l:deck.layers)if(l.found>=0)printf("cover_%s %.4f\n",l.kind?"sheet":"heaps",l.found);
+ for(size_t i=0;i<deck.layers.size();i++)printf("cover_%zu %.4f\n",i,deck.layers[i].found);
  printf("ground_elevation %.2f\nground_fraction %.6f\nwater_fraction %.6f\nleaf_fraction %.6f\nsun_pixels %.2f\nmoon_visible %.4f\nstars_traced %d\ncloud_in_sky %.4f\nnearest_m %.3f\n",
    base,solid/n,wet/n,leafy/n,sunSeen/double(spp),moonAll?double(moonSeen)/moonAll:-1.,shown,n>solid?cloudy/(n-solid):0.,nearest);
  V b{};for(auto &s:sources)b+=atmosphere.beam(eye.z,s.dir,s.power)*max(0.f,s.dir.z);

@@ -1,0 +1,13 @@
+{
+ "title": "Nimbostratus, the thick sheet of lasting rain or snow",
+ "form": "sheet",
+ "cover": 1.0,
+ "base_m": 700,
+ "thickness_m": 2500,
+ "cell_m": 3800,
+ "optical_depth": 45,
+ "bumps": 0.6,
+ "rains": true,
+ "assumptions": ["Shape and place of each cloud are invented"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

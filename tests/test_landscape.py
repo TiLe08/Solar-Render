@@ -176,12 +176,12 @@ class Render(unittest.TestCase):
         for kind, share in (('cloud_low', .3), ('cloud_mid', .3), ('cloud_mid', .6)):
             _, s = picture(self.temp.name, f'{kind}{share}', levels(), camera=up, weather={kind: share})
             with self.subTest(kind=kind, share=share):
-                self.assertAlmostEqual(s['audit']['cover_heaps' if kind == 'cloud_low' else 'cover_sheet'], share, delta=.03)
+                self.assertAlmostEqual(s['audit']['cover_0'], share, delta=.03)
                 self.assertGreater(s['audit']['cloud_in_sky'], .1)
 
     def test_middle_cloud_takes_its_base_from_the_record(self):
-        record = dict(cloud_low=0., cloud_mid=.5, cloud_high=0., cloud_base_m=3700, model_ground_m=1600, cloud_water_kg_m2=.01)
-        self.assertEqual(landscape.layers(record, 1700, 37)[0][0], 5300)
+        record = dict(cloud_low=0., cloud_mid=.5, cloud_high=0., cloud_base_m=3700, model_ground_m=1600, cloud_water_kg_m2=.01, rain_mm_h=0.)
+        self.assertEqual(landscape.kinds(record, 1700, 37)[0]['base_asl_m'], 5300)
 
 
 if __name__ == '__main__':

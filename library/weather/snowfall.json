@@ -1,0 +1,8 @@
+{
+ "title": "Quiet snowfall",
+ "clouds": [{"type": "nimbostratus", "cover": 1.0, "optical_depth": 22, "rain_mm_h": 1.2}],
+ "wind_m_s": 2,
+ "temperature_c": -4,
+ "humidity": 0.95,
+ "snow_depth_m": 0.25
+}

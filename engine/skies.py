@@ -1,0 +1,118 @@
+"""Clouds and weather as data, for any renderer and any world with air.
+
+library/clouds holds one file per type of cloud, library/weather ready mixtures of them. layers()
+turns a list such as [{"type": "cumulus", "cover": 0.3}] into numbers for engine/weather.
+"""
+import json
+from math import cos, radians, sin
+
+import numpy as np
+
+from engine.bundle import ROOT
+
+CLOUDS, WEATHER = ROOT/'library/clouds', ROOT/'library/weather'
+FORMS = ('heaps', 'sheet', 'ice', 'storm', 'lens')
+# What a scene may change about a cloud type.
+LIMITS = dict(cover=(.01, 1), base_m=(0, 90000), thickness_m=(50, 40000), cell_m=(200, 100000), optical_depth=(.01, 200), extinction_per_m=(1e-5, .5),
+              bumps=(0, 2), rain_mm_h=(0, 200), virga=(0, 1))
+FOG = dict(visibility_m=(10, 20000), depth_m=(5, 3000), patchy=(0, 1))
+TITLES = dict(title=str, source=str, assumptions=list, form=str, height_to_width=list, rains=bool)
+
+
+def number(v, lo, hi, name):
+    if type(v) not in (int, float) or not np.isfinite(v) or not lo <= v <= hi:
+        raise ValueError(f'{name} is a number from {lo:g} to {hi:g}')
+
+
+def names(folder=CLOUDS):
+    return sorted(p.stem for p in folder.glob('*.json'))
+
+
+def kind(name):
+    """One cloud type."""
+    if name not in names():
+        raise ValueError(f"Unknown cloud type {name}. Choose from {', '.join(names())}, or add library/clouds/{name}.json")
+    return json.loads((CLOUDS/(name+'.json')).read_text())
+
+
+def preset(name):
+    """One ready mixture of weather."""
+    if name not in names(WEATHER):
+        raise ValueError(f"Unknown weather {name}. Choose from real, clear, {', '.join(names(WEATHER))}")
+    q = json.loads((WEATHER/(name+'.json')).read_text())
+    return {k: v for k, v in q.items() if k not in ('title', 'source', 'assumptions')}
+
+
+def check_clouds(clouds):
+    if not isinstance(clouds, list) or len(clouds) > 6:
+        raise ValueError('clouds is a list of up to six layers')
+    for c in clouds:
+        if not isinstance(c, dict) or 'type' not in c or set(c)-{'type', 'at', *LIMITS}:
+            raise ValueError(f"a cloud layer needs a type and may set at, {', '.join(LIMITS)}")
+        kind(c['type'])
+        for k, v in c.items():
+            if k in LIMITS:
+                number(v, *LIMITS[k], k)
+        if 'at' in c:
+            if not isinstance(c['at'], list) or len(c['at']) != 2:
+                raise ValueError('at is [azimuth in degrees, distance in km]')
+            number(c['at'][0], -360, 360, 'azimuth')
+            number(c['at'][1], .5, 300, 'distance')
+
+
+def check_fog(fog):
+    if not isinstance(fog, dict) or set(fog)-set(FOG) or 'visibility_m' not in fog:
+        raise ValueError('fog has visibility_m, depth_m and patchy')
+    for k, v in fog.items():
+        number(v, *FOG[k], k)
+
+
+def falling(rate, snow):
+    """Extinction per m by rain or dry snow at a rate in mm/h. ITU-R P.1814."""
+    return (5.42*rate**1.38 if snow else 1.076*rate**.67)/4.343/1000 if rate > 0 else 0.
+
+
+def layers(clouds, ground_m, celsius=15., rate=0.):
+    """Layers for the renderer. base_m counts from the ground, or from sea level as base_asl_m."""
+    out = []
+    full = [{**{k: v for k, v in kind(c['type']).items() if k not in ('title', 'source', 'assumptions')}, **c} for c in clouds]
+    if rate and not any(c.get('rain_mm_h') for c in full):
+        wet = [c for c in full if c.get('rains')] or sorted((c for c in full if c['form'] != 'ice'), key=lambda c: c.get('base_asl_m', c['base_m']))[:1]
+        for c in wet:
+            c['rain_mm_h'] = rate if c['form'] == 'sheet' else min(60., rate/max(.05, c['cover']))
+    for c in full:
+        thick, snow = c['thickness_m'], celsius < 1
+        ext = c['optical_depth']/thick if 'optical_depth' in c else c['extinction_per_m']
+        x, y = (1000*c['at'][1]*f(radians(c['at'][0])) for f in (sin, cos)) if 'at' in c else (0., 0.)
+        out.append([float(v) for v in (c.get('base_asl_m', ground_m+c['base_m']), thick, c['cover'], ext, c['cell_m'], FORMS.index(c['form']),
+                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y)])
+    order = sorted(range(len(out)), key=lambda i: out[i][0])
+    return [out[i] for i in order], [full[i] for i in order]
+
+
+def fog(q, ground_m):
+    """Fog for the renderer: extinction, top above sea level, softness, patchiness. Koschmieder's 3.91."""
+    if not q:
+        return []
+    depth = q.get('depth_m', 100.)
+    return [3.91/q['visibility_m'], ground_m+depth, .55*depth, q.get('patchy', .5)]
+
+
+def check_type(name):
+    c = kind(name)
+    unknown = set(c)-set(LIMITS)-set(TITLES)
+    if unknown:
+        raise ValueError(f'unknown cloud settings {sorted(unknown)}')
+    if c.get('form') not in FORMS:
+        raise ValueError('form is one of '+', '.join(FORMS))
+    if ('optical_depth' in c) == ('extinction_per_m' in c):
+        raise ValueError('set optical_depth or extinction_per_m, not both')
+    for k in ('cover', 'base_m', 'thickness_m', 'cell_m'):
+        if k not in c:
+            raise ValueError('fill in '+k)
+    for k in set(c) & set(LIMITS):
+        number(c[k], *LIMITS[k], k)
+    if not all(isinstance(c.get(k), str) and 'TODO' not in c[k] for k in ('title', 'source')) or not c.get('assumptions'):
+        raise ValueError('fill in title, source and assumptions')
+    tau = c.get('optical_depth') or c['extinction_per_m']*c['thickness_m']
+    return f"{c['form']}, base {c['base_m']} m, {c['thickness_m']} m thick, optical depth about {tau:.3g}"

@@ -1,0 +1,7 @@
+{
+ "title": "Lens clouds in strong wind aloft",
+ "clouds": [{"type": "lenticular", "cover": 0.04, "at": [270, 16]}, {"type": "cirrus", "cover": 0.25}],
+ "wind_m_s": 9,
+ "temperature_c": 8,
+ "humidity": 0.4
+}

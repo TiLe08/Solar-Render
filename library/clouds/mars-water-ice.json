@@ -1,0 +1,11 @@
+{
+ "title": "Thin water ice cloud on Mars",
+ "form": "ice",
+ "cover": 0.45,
+ "base_m": 22000,
+ "thickness_m": 3000,
+ "cell_m": 42000,
+ "optical_depth": 0.25,
+ "source": "Wolff et al. 1999, J. Geophys. Res. 104, 9027 (aphelion cloud belt, optical depth .05 to .5)",
+ "assumptions": ["Shape and place of each cloud are invented"]
+}

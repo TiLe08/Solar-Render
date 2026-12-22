@@ -1,0 +1,12 @@
+{
+ "title": "Fair-weather cumulus",
+ "form": "heaps",
+ "cover": 0.25,
+ "base_m": 1200,
+ "thickness_m": 1000,
+ "cell_m": 1900,
+ "height_to_width": [0.3, 0.72],
+ "extinction_per_m": 0.06,
+ "assumptions": ["Shape and place of each cloud are invented"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

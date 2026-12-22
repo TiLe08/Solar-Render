@@ -1,0 +1,8 @@
+{
+ "title": "A single storm 30 km to the west",
+ "clouds": [{"type": "cumulonimbus", "at": [270, 32], "cover": 0.02, "rain_mm_h": 45}, {"type": "cumulus", "cover": 0.1}],
+ "wind_m_s": 6,
+ "wind_from": 250,
+ "temperature_c": 26,
+ "humidity": 0.65
+}

@@ -1,0 +1,7 @@
+{
+ "title": "Rain from a thick gray sheet",
+ "clouds": [{"type": "nimbostratus", "rain_mm_h": 5}],
+ "wind_m_s": 6,
+ "temperature_c": 9,
+ "humidity": 0.95
+}

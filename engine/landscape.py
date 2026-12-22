@@ -15,7 +15,7 @@ import tempfile
 import numpy as np
 from PIL import Image, PngImagePlugin
 
-from engine import framing, lighting, models
+from engine import framing, lighting, models, skies
 from observations import atlas, earth, satellite, sky, stars, weather
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +25,7 @@ EVERGREEN, NEEDLES, DECIDUOUS = {3, 6}, {3: 1., 4: 1., 5: 0., 6: 0., 18: .5, 19:
 SETTINGS = dict(aod=(0, 3), eye=(.05, 500), grass_height=(0, 3), grass=(0, 2), stones=(0, 4), roughness=(0, 3), snowfall=(0, 1),
                 needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20))
 WEATHER = dict(cloud_low=(0, 1), cloud_mid=(0, 1), cloud_high=(0, 1), cloud_base_m=(50, 12000), wind_m_s=(0, 60), wind_from=(0, 360),
-               temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20))
+               temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20), rain_mm_h=(0, 200))
 QUALITY = dict(preview=(640, 4), standard=(1200, 9), final=(1920, 20))
 
 
@@ -48,11 +48,18 @@ def validate(p):
         if k in p:
             number(p[k], lo, hi, k)
     w = p.get('weather', 'real')
+    if isinstance(w, str) and w not in ('real', 'clear'):
+        w = skies.preset(w)
     if w not in ('real', 'clear'):
-        if not isinstance(w, dict) or set(w)-set(WEATHER):
-            raise ValueError(f'weather is real, clear, or an object with some of {sorted(WEATHER)}')
+        if not isinstance(w, dict) or set(w)-{*WEATHER, 'clouds', 'fog'}:
+            raise ValueError(f"weather is real, clear, {', '.join(skies.names(skies.WEATHER))}, or an object with some of clouds, fog, {', '.join(sorted(WEATHER))}")
         for k, v in w.items():
-            number(v, *WEATHER[k], k)
+            if k == 'clouds':
+                skies.check_clouds(v)
+            elif k == 'fog':
+                skies.check_fog(v)
+            else:
+                number(v, *WEATHER[k], k)
     if p.get('color', 'season') not in ('season', 'year'):
         raise ValueError('color is season (satellite passes near the date) or year (cloud-free yearly mean)')
     if 'camera' in p and 'compose' in p:
@@ -72,13 +79,13 @@ def validate(p):
             number(p[k], lo, hi, k)
 
 
-def scene(at, utc, look=None, view='landscape', lens=None, placed=(), stops=None):
+def scene(at, utc, look=None, view='landscape', lens=None, placed=(), stops=None, weather='real'):
     """A complete job from the command line options."""
     if not at or not utc:
         raise ValueError('An Earth landscape needs --at LAT EAST (or a named place) and --utc')
     from engine import place
     lat, east = place.site(atlas.body('earth'), at)
-    p = dict(name='earth', landscape='earth', lat=lat, east=east, utc=utc, weather='real')
+    p = dict(name='earth', landscape='earth', lat=lat, east=east, utc=utc, weather=weather)
     if lens:
         p['camera'] = dict(zip(('az', 'el', 'hfov'), lens))
     elif look:
@@ -199,37 +206,66 @@ def forecast(p, online, notes):
         real = calm
     if w == 'clear':
         notes.append('clouds removed on request')
-        return dict(real, cloud_low=0., cloud_mid=0., cloud_high=0.)
-    if isinstance(w, dict):
+        return dict(real, cloud_low=0., cloud_mid=0., cloud_high=0., rain_mm_h=0., clouds=[])
+    if isinstance(w, str) and w != 'real':
+        notes.append(f'weather is the preset {w}, not the recorded weather')
+        w = dict(skies.preset(w), rain_mm_h=0., snow_depth_m=skies.preset(w).get('snow_depth_m', 0.))
+    elif isinstance(w, dict):
         notes.append('weather changed on request: '+', '.join(sorted(w)))
+        if 'clouds' in w:
+            w = dict(dict(rain_mm_h=0.), **w)
+    if isinstance(w, dict):
         real = dict(real, **w)
     return real
 
 
-def layers(w, elevation, lat):
-    """Cloud layers for the renderer from cover, base height and liquid water. Thickness is modeled."""
+def kinds(w, elevation, lat):
+    """Cloud types that fit the record: cover, base, liquid water, rain and stored storm energy."""
     out = []
-    water = w['cloud_water_kg_m2'] or .06
-    if w['cloud_low'] > .04:
-        sheet = w['cloud_low'] > .7
-        base = max(w['model_ground_m']+(w['cloud_base_m'] or 1000), elevation+(180 if w['cloud_low'] > .82 else 700))
-        if sheet:
-            out.append((base, 480, w['cloud_low'], min(40, max(6, 150*water))/480, 1500, 1))
-        else:
-            # Heaps: the more there are, the wider and taller the largest.
-            out.append((base, 700+1300*w['cloud_low'], w['cloud_low'], .06, 1300+2600*w['cloud_low'], 0))
-    if w['cloud_mid'] > .06:
+    water, wet = w['cloud_water_kg_m2'] or .06, w['rain_mm_h']
+    low, mid, high = w['cloud_low'], w['cloud_mid'], w['cloud_high']
+    if low > .04:
+        base = max(w['model_ground_m']+(w['cloud_base_m'] or 1000), elevation+(180 if low > .82 else 700))
+        if wet > .3 and (w.get('cape_j_kg') or 0) > 900 and w['temperature_c'] > 8:
+            out.append(dict(type='cumulonimbus', base_asl_m=base, cover=min(.3, .3*low)))
+        if low > .7 and wet > .3 and mid > .5:
+            out.append(dict(type='nimbostratus', base_asl_m=base, cover=low, optical_depth=min(80, max(15, 150*water))))
+        elif low > .7:
+            out.append(dict(type='stratocumulus', base_asl_m=base, cover=low, optical_depth=min(40, max(6, 150*water))))
+        else:  # The more heaps there are, the wider and taller the largest.
+            out.append(dict(type='cumulus', base_asl_m=base, cover=low, thickness_m=700+1300*low, cell_m=1300+2600*low))
+    if mid > .06:
         base = 3600-600*(abs(lat) > 55)
         if not out and w['cloud_base_m']:  # The lowest cloud in the record is this one.
             base = min(6500, max(base, w['model_ground_m']+w['cloud_base_m']))
-        base = max(base, elevation+700, out[-1][0]+out[-1][1]+500 if out else 0)
+        top = 0
+        for c in out:
+            if c['type'] != 'cumulonimbus':
+                top = c['base_asl_m']+c.get('thickness_m', skies.kind(c['type'])['thickness_m'])+500
+        base = max(base, elevation+700, top)
         # Optical depth 1.5 x water / (density x 8 micron drops), for the cloudy part of the sky.
-        tau = min(25, max(2.5, 190*water/w['cloud_mid'])) if not out else 6 if w['cloud_mid'] < .9 else 12
-        out.append((base, 320, w['cloud_mid'], tau/320, 620, 1))
-    if w['cloud_high'] > .06:
-        base = max(7200+4200*cos(radians(lat))**2, elevation+2500)
-        out.append((base, 500, w['cloud_high'], .0011, 16000, 2))
-    return [[float(x) for x in q] for q in out]
+        tau = min(25, max(2.5, 190*water/mid)) if not out else 6 if mid < .9 else 12
+        out.append(dict(type='altocumulus', base_asl_m=base, cover=mid, optical_depth=tau))
+    if high > .06:
+        out.append(dict(type='cirrus', base_asl_m=max(7200+4200*cos(radians(lat))**2, elevation+2500), cover=high))
+    return out
+
+
+def atmosphere(w, elevation, lat, notes):
+    """Everything in the air: cloud layers, fog, and what falls near the camera."""
+    chosen = 'clouds' in w
+    clouds = w['clouds'] if chosen else kinds(w, elevation, lat)
+    mist = w.get('fog')
+    if mist is None and not chosen and w['cloud_low'] > .5 and (w['cloud_base_m'] or 1e4) < 100 and w['humidity'] > .93:
+        mist = dict(visibility_m=400, depth_m=80, patchy=.4)
+        notes.append('the weather record puts cloud on the ground here, so fog is drawn. Its density and depth are assumed')
+    rows, full = skies.layers(clouds, elevation, w['temperature_c'], w['rain_mm_h'] if w['rain_mm_h'] >= .1 else 0.)
+    rate = max([c.get('rain_mm_h', 0.) for c in full], default=0.)
+    if w['rain_mm_h'] >= .1 and not full:
+        notes.append('rain is recorded without cloud and not drawn')
+    elif rate and not chosen:
+        notes.append(f"{'snow' if w['temperature_c'] < 1 else 'rain'} is drawn at the recorded mean of {w['rain_mm_h']} mm per hour. Where the showers stand is invented")
+    return dict(clouds=rows, layers=[{k: v for k, v in c.items() if k != 'rains'} for c in full], fog=skies.fog(mist, elevation), drops=[rate, float(w['temperature_c'] < 1)])
 
 
 def ground(p, online, notes):
@@ -308,7 +344,9 @@ def plan(p, online=False):
         needle = max(needle, min(.95, max(0., (cold-46)/14)))
     bare = w['tall_type'] in DECIDUOUS and w['tall_leaf_area'] < 1.4 or (w['tall_type'] in DECIDUOUS and w['temperature_c'] < -4)
     fresh = min(1., max(0., (w['snow_depth_m']-.02)/.10)) if w['temperature_c'] < 4 else 0.
-    if passes and passes['covered'][1] > .5 and not passes['other_year']:
+    asked = p.get('weather')
+    asked = skies.preset(asked) if isinstance(asked, str) and asked not in ('real', 'clear') else asked
+    if passes and passes['covered'][1] > .5 and not passes['other_year'] and not (isinstance(asked, dict) and 'snow_depth_m' in asked):
         fresh = 0.  # The satellite saw whether there was snow.
     set_ = dict(aod=round(aod, 4), angstrom=.35 if dusty else .7 if sea else 1.3, blue_absorb=.06 if dusty else 0., eye=p.get('eye', 1.6),
                 grass_height=p.get('grass_height', .10 if elevation > 2200 or abs(p['lat']) > 62 else .24), grass=p.get('grass', 1.), stones=p.get('stones', 1.),
@@ -316,10 +354,7 @@ def plan(p, online=False):
                 leafless=p.get('leafless', float(bare)), clearing=p.get('clearing', 4.), bare_earth=int(land['bare_earth_product']), fetch=1. if sea else .4)
     here = near['trees'][near['trees'] > 3]
     set_['tree_height'] = p.get('tree_height', float(np.clip(np.median(here), 6, 40)) if len(here) > 400 else 14. if abs(p['lat']) < 60 else 9.)
-    if w['rain_mm_h'] > .3:
-        notes.append(f"{w['rain_mm_h']} mm of rain or snow per hour is recorded but not drawn")
-    if w['cloud_low'] > .5 and (w['cloud_base_m'] or 1e4) < 150:
-        notes.append('the weather record puts cloud on the ground here. Fog is not drawn, the cloud floats 180 m up')
+    wet = atmosphere(w, elevation, p['lat'], notes)
     if float((near['cover'] == earth.BUILT)[n-60:n+61, n-60:n+61].mean()) > .1:
         notes.append('built-up area: houses and roads are not drawn, only the ground color from above')
     if near['cover'][n, n] == earth.WATER:
@@ -327,22 +362,24 @@ def plan(p, online=False):
     if sun['el'] < -1 and moon['el'] < 0:
         notes.append('no Sun and no Moon: light from twilight, stars and airglow only. City light is missing')
     return dict(landscape=dict(p, width=width, height=height), camera={k: float(v) for k, v in cam.items()}, geometry=shown, weather=w,
-                clouds=layers(w, elevation, p['lat']), sources=sources, settings=set_, elevation_m=round(elevation, 1), pressure_hpa=round(pressure, 1),
+                air=wet, sources=sources, settings=set_, elevation_m=round(elevation, 1), pressure_hpa=round(pressure, 1),
                 land=land, color=passes, notes=notes)
 
 
 def summary(q):
     g, cam, w = q['geometry'], q['camera'], q['weather']
     lit = g['targets'][0]
-    clouds = '/'.join(f"{w[k]:.0%}" for k in ('cloud_low', 'cloud_mid', 'cloud_high'))
+    clouds = ', '.join(f"{c['type']} {c['cover']:.0%}" for c in q['air']['layers']) or 'none'
+    clouds += ', fog' if q['air']['fog'] else ''
+    clouds += f", {'snow' if q['air']['drops'][1] else 'rain'} {q['air']['drops'][0]:.2g} mm/h" if q['air']['drops'][0] else ''
     moon = f"Moon {lit['el']:.1f}°, {lit['lit']:.0%} lit" if lit['el'] > 0 else 'Moon down'
     return (f"{g['utc']} | Sun {g['sun']['el']:.1f}° az {g['sun']['az']:.0f}° | {moon} | ground {q['elevation_m']:g} m, measured ~{q['land']['spacing_m']} m, "
-            f"{q['land']['trees_found']} mapped trees | clouds low/mid/high {clouds} | wind {w['wind_m_s']:.0f} m/s, {w['temperature_c']:.0f} °C | "
+            f"{q['land']['trees_found']} mapped trees | clouds {clouds} | wind {w['wind_m_s']:.0f} m/s, {w['temperature_c']:.0f} °C | "
             f"az/el/fov {cam['az']:.1f}/{cam['el']:.1f}/{cam['hfov']:.1f}°")
 
 
 def build():
-    files = sorted(SOURCE.glob('*.[ch]pp'))
+    files = sorted([*SOURCE.glob('*.[ch]pp'), *(ROOT/'engine/weather').glob('*.hpp'), *(ROOT/'engine/rock').glob('*.hpp')])
     digest = hashlib.sha256(b''.join(f.read_bytes() for f in files)).hexdigest()[:16]
     work = ROOT/'.build'
     work.mkdir(exist_ok=True)
@@ -374,19 +411,20 @@ def draw(q, out, online=False):
     sun, moon = g['sun'], g['targets'][0]
     lines = dict(width=w, height=h, spp=spp, seed=p.get('seed', 84), **cam, **q['settings'], levels=len(levels), n=earth.SIZE,
                  steps=[lv['step'] for lv in levels], spacing=q['land']['spacing_m'], radius=q['land']['radius_m']*BEND,
-                 cell=.008 if fine else .014, grid=1537 if fine else 1025, singles=len(singles), mapped=1000 if len(singles) else 0,
+                 cell=.008 if fine else .014, grid=2305 if fine else 1281, singles=len(singles), mapped=1000 if len(singles) else 0,
                  ozone=q['weather']['ozone_du'], pressure=q['pressure_hpa']/1013.25*exp(max(0, q['elevation_m'])/8400),
                  wind=q['weather']['wind_m_s'], wind_from=q['weather']['wind_from'],
-                 sources=[x for s in q['sources'] for x in (*s['direction'], s['power'])], clouds=[x for c in q['clouds'] for x in c],
+                 sources=[x for s in q['sources'] for x in (*s['direction'], s['power'])], clouds=[x for c in q['air']['clouds'] for x in c], fog=q['air']['fog'], drops=q['air']['drops'],
                  sun_dir=sky.direction(sun['az'], sun['el']), sun_up=int(sun['el'] > -1.5), sun_size=radians(sun['diameter']/2), sun_squash=sun['squash'],
                  soil=levels[2]['rgb'].astype('f').mean((0, 1)), airglow=np.array([1., 1.1, .85])*1.6e-9,
                  moon=int(moon['el'] > -1), moon_dir=sky.direction(moon['az'], moon['el']), moon_light=moon['solar_enu'], moon_size=radians(moon['diameter']/2),
                  moon_squash=moon['squash'])
+    damp = .76 if q['air']['drops'][0] >= .3 and not q['air']['drops'][1] else 1.  # Wet soil and rock are darker.
     with tempfile.TemporaryDirectory() as d:
         folder = Path(d)
         for i, lv in enumerate(levels):
             lv['z'].astype('f').tofile(folder/f'z{i}')
-            lv['rgb'].astype('f').tofile(folder/f'rgb{i}')
+            (lv['rgb'].astype('f')*damp).tofile(folder/f'rgb{i}')
             lv['cover'].astype('u1').tofile(folder/f'cover{i}')
             lv['trees'].astype('u1').tofile(folder/f'trees{i}')
         singles.astype('f').tofile(folder/'singles')
@@ -422,7 +460,7 @@ def draw(q, out, online=False):
     info.add_text('Description', 'Scientific visualization, not a photograph. See the paired JSON for evidence and assumptions.')
     Image.fromarray(develop(a*exposure, p.get('seed', 84))).save(out, pnginfo=info)
     return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], sky_objects=dict(moon_map=source, stars=heaven and heaven['report']), placed_models=placed,
-                weather=q['weather'], clouds=[dict(zip(('base_m', 'thickness_m', 'cover', 'extinction_per_m', 'cell_m', 'kind'), c)) for c in q['clouds']],
+                weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'],
                 settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'], color=q['color'], sources=[*q['land']['sources'], *([dict(credit=q['color']['credit'])] if q['color'] else []), q['weather']['source']],
                 measured=['Terrain height down to its stated spacing', 'Ground color per 10 m, from the listed satellite passes or the yearly mean of 2021', 'Land cover per 10 m',
                           'Tree positions and heights within 1 km where the 1 m map has data', 'Cloud amount, wind, temperature, air pressure and ozone per 28 km and hour',

@@ -1,0 +1,8 @@
+{
+ "title": "Morning fog in the valleys under a clear sky",
+ "clouds": [],
+ "fog": {"visibility_m": 350, "depth_m": 70, "patchy": 0.6},
+ "wind_m_s": 1,
+ "temperature_c": 5,
+ "humidity": 0.98
+}

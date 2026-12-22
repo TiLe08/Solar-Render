@@ -21,7 +21,7 @@ FIELDS = dict(
     wind_u='10m_u_component_of_wind', wind_v='10m_v_component_of_wind',
     temperature='2m_temperature', dewpoint='2m_dewpoint_temperature', pressure='surface_pressure',
     ozone='total_column_ozone', snow_depth='snow_depth', snow_density='snow_density',
-    ground='geopotential_at_surface', rain_rate='mean_total_precipitation_rate',
+    ground='geopotential_at_surface', rain_rate='mean_total_precipitation_rate', cape='convective_available_potential_energy',
     tall_type='type_of_high_vegetation', low_type='type_of_low_vegetation',
     tall_leaf='leaf_area_index_high_vegetation', low_leaf='leaf_area_index_low_vegetation')
 
@@ -140,7 +140,7 @@ def at(lat, east, utc, online=False):
         temperature_c=round(c, 1), humidity=round(min(1., humidity), 3), pressure_hpa=round((got['pressure'] or 101325)/100, 1),
         ozone_du=round((got['ozone'] or .00642)/2.1415e-5), snow_depth_m=round(depth, 3),
         rain_mm_h=round(max(0., (got['rain_rate'] or 0)*3600), 2),
-        tall_type=int(got['tall_type'] or 0), low_type=int(got['low_type'] or 0),
+        cape_j_kg=round(got['cape'] or 0), tall_type=int(got['tall_type'] or 0), low_type=int(got['low_type'] or 0),
         tall_leaf_area=round(got['tall_leaf'] or 0, 2), low_leaf_area=round(got['low_leaf'] or 0, 2),
         source=dict(hour=(START+timedelta(hours=hour)).strftime('%Y-%m-%dT%H:%MZ'),
                     grid='0.25 degrees, about 28 km', credit=CREDIT, url=ROOT))

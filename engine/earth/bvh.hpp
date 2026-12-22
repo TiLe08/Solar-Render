@@ -1,6 +1,6 @@
 // Triangle meshes and many placed copies of them. Two levels of bounding boxes.
 #pragma once
-#include "core.hpp"
+#include "../weather/core.hpp"
 namespace bvh{
 struct Box{
  V lo{1e30f,1e30f,1e30f},hi{-1e30f,-1e30f,-1e30f};

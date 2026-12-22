@@ -1,9 +1,10 @@
 // Ground: measured grids, modeled relief below their resolution, and a fast ray search.
 #pragma once
-#include "core.hpp"
+#include "../rock/relief.hpp"
+#include "../weather/core.hpp"
 namespace land{
 enum{TREES=10,SHRUB=20,GRASS=30,CROP=40,BUILT=50,BARE=60,SNOW=70,WATER=80,WETLAND=90,MANGROVE=95,MOSS=100};
-struct Data{int n;float step;vector<float> z,rgb;vector<uint8_t> cover,trees;float half()const{return step*(n/2);}};
+struct Data{int n;float step;vector<float> z,rgb;vector<uint8_t> cover,trees;vector<float> low,high;float half()const{return step*(n/2);}};
 struct Mix{float water=0,forest=0,grass=0,bare=0,built=0,shrub=0,crop=0,wet=0,moss=0;}; // Shares of the cover classes.
 struct Level{int n;float step,half;vector<float> z;vector<vector<float>> top;vector<int> size;};
 struct Ground{
@@ -63,22 +64,36 @@ struct Ground{
    }
    return h*rough;
  }
- // Height data smear cliffs into ramps. Give steep rock its ledges, joints and gullies back.
- float crag(float x,float y,float z,float slope,const Mix &m,float cell)const{
-   float rock=std::max(sat(m.bare+.6f*m.moss+.35f*m.shrub+.25f*m.grass),step(1.f,1.5f,slope)),steep=step(.55f,1.1f,slope)*rock*rough;
-   if(steep<=0)return 0;
-   float h=0,zz=z+.03f*x-.02f*y+5*(*noise)(x/160,y/160);
-   for(float l=34;l>cell*2.5f&&l>.7f;l*=.47f){
-     // Joints: grooves that run down the face. Deeper where the rock is steeper.
-     double u=(x+.3f*y)/l+l*3.1,v=(y-.3f*x)/l;float q=std::abs((*noise)(u,v));h-=std::min(1.6f,slope)*l*.20f*step(.32f,0,q)*step(-.5f,.3f,(*noise)(u*.31+4,v*.31));
-     h+=std::min(1.6f,slope)*l*.10f*(*noise)(u*.7+9,v*.7);
-     // Beds of unequal strength: hard ones stand as steps, soft ones as slopes. Never folds back.
-     float a=zz/(l*.62f)+.6f*(*noise)(x/(l*9)+l,y/(l*9));h+=l*.62f*.13f*std::sin(6.2832f*a)*(.55f+.45f*(*noise)(zz/(l*2.3f)+l,3.7));
+ // Lowest and highest ground within a few steps of each height, for finding smeared cliffs.
+ static constexpr float REACH=38;rock::Style stone;
+ void bounds(Data &d)const{
+   int r=std::lround(REACH/d.step);if(r<1)return;
+   d.low=d.z;d.high=d.z;vector<float> a(d.z.size()),b(d.z.size());
+   for(int turn=0;turn<2;turn++){
+     #pragma omp parallel for
+     for(int j=0;j<d.n;j++)for(int i=0;i<d.n;i++){
+       float lo=1e9f,hi=-1e9f;for(int k=-r;k<=r;k++){int p=turn?i:std::clamp(i+k,0,d.n-1),q=turn?std::clamp(j+k,0,d.n-1):j;size_t at=size_t(q)*d.n+p;lo=std::min(lo,d.low[at]);hi=std::max(hi,d.high[at]);}
+       a[size_t(j)*d.n+i]=lo;b[size_t(j)*d.n+i]=hi;}
+     d.low.swap(a);d.high.swap(b);
    }
-   return h*steep;
+ }
+ float crisp(float x,float y)const{
+   return pick(x,y,[&](const Data &d){
+     float z=spline(d,x,y,[&](size_t i){return d.z[i];});if(d.low.empty())return z;
+     float lo=spline(d,x,y,[&](size_t i){return d.low[i];}),hi=spline(d,x,y,[&](size_t i){return d.high[i];});
+     return rock::unsmear(z,lo,hi,2*REACH);});
+ }
+ // Rock faces with joints, ledges and fallen blocks, see engine/rock. stony is 0 where soil covers the rock.
+ float cliff(float x,float y,float z,float stony,float cell)const{
+   auto at=[&](double a,double b){return crisp(float(a),float(b));};
+   float e=std::max(5.f,2*cell),sx=(at(x+e,y)-at(x-e,y))/(2*e),sy=(at(x,y+e)-at(x,y-e))/(2*e),slope=std::hypot(sx,sy);
+   float w=16,wx=at(x+w,y)-at(x-w,y),wy=at(x,y+w)-at(x,y-w),wide=std::max(1e-4f,std::hypot(wx,wy)),out=rock::ease(.7f,1.6f,wide/(2*w))*rock::buttress(x,y,cell,stone);
+   float h=rock::beds(at(x+wx/wide*out,y+wy/wide*out),x,y,std::min(slope,.95f)*rock::ease(1.5f,1.f,slope),cell,stone);
+   return mix(z,h,stony);
  }
  bool isWater(float x,float y,const Mix &m,V c)const{return m.water>.5f&&snowy(c)<.5f&&luma(c)<.3f;}
  void bake(float first,int n){
+   for(auto &d:data)if(d.step<=REACH)bounds(d);
    double far=data.back().half()*.96;
    int count=1;for(double h=first*(n/2);h<far;h*=2)count++;
    levels.resize(count);
@@ -93,11 +108,14 @@ struct Ground{
          z=raw(x,y);
          float e=std::max(fine*.5f,l.step*2);
          float sx=(raw(x+e,y)-raw(x-e,y))/(2*e),sy=(raw(x,y+e)-raw(x,y-e))/(2*e),slope=std::hypot(sx,sy);
+         if(l.step<20&&slope>.18f&&rough>0){
+           Mix m=cover(x,y);V c=color(x,y);float stony=std::max(sat(m.bare+.6f*m.moss+.4f*m.shrub+.3f*m.grass),step(.9f,1.4f,slope))*step(.18f,.38f,slope)*std::min(1.f,rough);
+           if(stony>0&&!isWater(x,y,m,c))z=cliff(x,y,z,stony*(1-.5f*std::max(snowy(c),snowfall)),l.step);
+         }
          if(l.step*2.4f<fine*1.1f){
            Mix m=cover(x,y);V c=color(x,y);float dry=isWater(x,y,m,c)?0:step(.5f,.12f,m.water);
            if(dry>0)z+=dry*relief(x,y,z,slope,m,std::max(snowy(c),snowfall),l.step);
          }
-         if(l.step<13&&slope>.55f){Mix m=cover(x,y);V c=color(x,y);if(!isWater(x,y,m,c))z+=crag(x,y,z,slope,m,l.step)*(1-.6f*std::max(snowy(c),snowfall));}
          z-=float((double(x)*x+double(y)*y)/(2*R));
          if(outer&&r>.9f)z=mix(z,sample(levels[k+1],x,y),smooth((r-.9f)*10));
        }
@@ -127,6 +145,47 @@ struct Ground{
  V normal(float x,float y,float foot)const{
    const Level &l=around(x,y);float e=std::max(l.step,foot);
    return V{height(x-e,y)-height(x+e,y),height(x,y-e)-height(x,y+e),2*e}.unit();
+ }
+ // The broken face of a wall, see rock::carve. steep is 0 where the smooth ground is the surface.
+ struct Wall{V out;float steep=0,lean=1,apron=0;bool plain()const{return steep<=0&&apron<=0;}};
+ static constexpr float BURIED=2.4f; // Fallen blocks stand in a bed that lies this much below the measured slope.
+ Wall wall(float x,float y)const{
+   V n=normal(x,y,std::max(5.f,2*around(x,y).step));float slope=std::sqrt(1-n.z*n.z)/std::max(.02f,n.z);Wall w;
+   w.lean=slope;w.out=V{n.x,n.y,0}.unit();if(rough<=0||slope<.2f)return w;
+   Mix m=cover(x,y);float soil=sat(m.forest+.8f*m.grass+m.crop); // Soil and roots hold together what bare rock would not.
+   w.steep=rock::ease(.6f+.5f*soil,1.2f+.6f*soil,slope);w.apron=rock::ease(.20f,.42f,slope)*rock::ease(1.1f,.7f,slope)*step(.35f,.8f,m.bare+m.shrub+.5f*m.grass);return w;
+ }
+ float carve(V p,float foot,const Wall &w)const{return w.steep*std::min(1.f,rough)*rock::carve(p.x,p.y,p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*R),foot,stone);}
+ float sink(V p,float foot,const Wall &w)const{return w.apron<=0?0:w.apron*(BURIED-std::min(BURIED,rock::rubble(p.x,p.y,foot,stone.rubble,stone)));}
+ V wallNormal(V p,float foot,const Wall &w)const{
+   V n=normal(p.x,p.y,std::max(4.f,3*around(p.x,p.y).step));float e=std::max(.004f,.7f*foot);
+   if(w.apron>0){float c=sink(p,foot,w);n=(n+V{sink(p+V{e,0,0},foot,w)-c,sink(p+V{0,e,0},foot,w)-c,0}*(n.z/e)).unit();}
+   if(w.steep<=0)return n;
+   float c=carve(p,foot,w);
+   return (n+V{carve(p+V{e,0,0},foot,w)-c,carve(p+V{0,e,0},foot,w)-c,carve(p+V{0,0,e},foot,w)-c}*(1/e)).unit();
+ }
+ // True inside the rock. cut is how far it has broken back here.
+ bool solid(V p,float foot,const Wall &w,float &cut)const{
+   cut=w.steep>0?carve(p,foot,w):0;float low=sink(p,foot,w);bool in=p.z<height(p.x+w.out.x*cut,p.y+w.out.y*cut)-low;cut+=low;return in;
+ }
+ // Like trace, with broken walls. foot is the size of the smallest shape that matters, growing by spread per meter.
+ float find(V o,V d,float far,float foot,float spread=0,float t=0)const{
+   for(int turn=0;turn<24;turn++){
+     t=trace(o,d,far,t);if(t<0)return t;
+     V p=o+d*t;Wall w=wall(p.x,p.y);if(w.plain())return t;
+     float f=foot+spread*t;if(f>4)return t;
+     float before=t;bool left=false;
+     for(int i=0;i<90;i++){
+       p=o+d*t;w=wall(p.x,p.y);float over=p.z-height(p.x,p.y);if(over>0&&i){left=true;break;}
+       float cut;if(solid(p,f,w,cut)){ // Rock. Close in on its surface.
+         float a=before,b=t;if(i)for(int s=0;s<5;s++){float m=.5f*(a+b);V q=o+d*m;float c;if(solid(q,f,wall(q.x,q.y),c))b=m;else a=m;}
+         return i?a:t;
+       }
+       before=t;t+=std::max(f*(1+.04f*i),.4f*(cut+over/std::max(.5f,w.lean)));if(t>far)return -1;
+     }
+     if(!left)return t;
+   }
+   return t;
  }
  // Distance to the ground, or a negative number.
  float trace(V o,V d,float far,float t=0)const{

@@ -171,7 +171,7 @@ def landscape_plan(args, model):
     if model is not None:
         p=dict(model)
     else:
-        p=landscape.scene(args.at,args.utc,args.look,args.view or 'landscape',args.lens,placements(args.model),args.stops)
+        p=landscape.scene(args.at,args.utc,args.look,args.view or 'landscape',args.lens,placements(args.model),args.stops,args.weather or 'real')
     width,spp=landscape.QUALITY[args.quality]
     if args.size:
         p['width'],p['height']=args.size
@@ -431,6 +431,7 @@ def main():
     q.add_argument('--also',nargs='+',metavar='BODY',help='more sky objects to draw')
     q.add_argument('--lens',nargs=3,type=float,metavar=('AZ','EL','HFOV'),help='aim the camera by hand')
     q.add_argument('--model',action='append',metavar='NAME,EAST,NORTH,AZ',help='stand a library model on the ground')
+    q.add_argument('--weather',metavar='NAME',help='real, clear, or a file from library/weather such as thunderstorm')
     q.add_argument('--stops',type=float,help='expose longer (+) or shorter (-) than automatic, in factors of two')
     q.add_argument('--shutter',type=float,metavar='SECONDS',help='how long the shutter stays open. Stars leave trails as the ground turns')
     q.add_argument('--fstop',type=float,help='aperture, 2.8 if left out')

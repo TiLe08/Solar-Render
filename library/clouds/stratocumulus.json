@@ -1,0 +1,11 @@
+{
+ "title": "Stratocumulus, a sheet of wide rolls and lumps",
+ "form": "sheet",
+ "cover": 0.8,
+ "base_m": 1000,
+ "thickness_m": 480,
+ "cell_m": 1500,
+ "optical_depth": 10,
+ "assumptions": ["Shape and place of each cloud are invented"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}
