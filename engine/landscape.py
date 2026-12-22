@@ -23,7 +23,7 @@ SOURCE = ROOT/'engine/earth'
 BEND = 1/.87  # Average refraction makes the ground look this much less curved.
 EVERGREEN, NEEDLES, DECIDUOUS = {3, 6}, {3: 1., 4: 1., 5: 0., 6: 0., 18: .5, 19: .5}, {4, 5, 18, 19}
 SETTINGS = dict(aod=(0, 3), eye=(.05, 500), grass_height=(0, 3), grass=(0, 2), stones=(0, 4), roughness=(0, 3), snowfall=(0, 1),
-                needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20))
+                needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20), stone_share=(0, .5), massive=(0, 1), scrub=(0, 2))
 WEATHER = dict(cloud_low=(0, 1), cloud_mid=(0, 1), cloud_high=(0, 1), cloud_base_m=(50, 12000), wind_m_s=(0, 60), wind_from=(0, 360),
                temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20), rain_mm_h=(0, 200),
                dust_optical_depth=(0, 8))
@@ -337,13 +337,14 @@ def plan(p, online=False):
         if body['el'] > -19 and (body is sun or sun['el'] < -4) and power > 1e-9:
             sources.append(dict(direction=sky.direction(body['az'], body['el']).tolist(), power=float(power)))
     rh = w['humidity']
-    dusty = levels[1]['cover'].size and float((levels[2]['cover'] == 60).mean()) > .7 and rh < .4 and abs(p['lat']) < 45
+    arid = float((levels[2]['cover'] == 60).mean()) > .5 and abs(p['lat']) < 48
+    dusty = arid and rh < .4
     dust = w.get('dust_optical_depth')  # Asked for, never part of the record.
     dusty = dusty or bool(dust)
     aod = p.get('aod', dust)
     if aod is None:
         # Clean background air, swollen by humidity, thinner above high ground.
-        aod = (.16 if dusty else .10 if abs(p['lat']) < 60 else .05)*min(2.2, max(.8, ((1-min(rh, .95))/.5)**-.35))*exp(-max(0, elevation)/2500)
+        aod = (.10 if dusty else .10 if abs(p['lat']) < 60 else .05)*min(2.2, max(.8, ((1-min(rh, .95))/.5)**-.35))*exp(-max(0, elevation)/2500)
     near = levels[1]
     sea = float((levels[2]['cover'] == earth.WATER).mean()) > .25
     needle = NEEDLES.get(w['tall_type'], .8 if abs(p['lat']) > 50 else .25)
@@ -356,10 +357,12 @@ def plan(p, online=False):
     asked = skies.preset(asked) if isinstance(asked, str) and asked not in ('real', 'clear') else asked
     if passes and passes['covered'][1] > .5 and not passes['other_year'] and not (isinstance(asked, dict) and 'snow_depth_m' in asked):
         fresh = 0.  # The satellite saw whether there was snow.
-    set_ = dict(aod=round(aod, 4), angstrom=.35 if dusty else .7 if sea else 1.3, blue_absorb=.06 if dusty else 0., eye=p.get('eye', 1.6),
+    set_ = dict(aod=round(aod, 4), angstrom=.35 if dusty else .7 if sea else 1.3, blue_absorb=.02 if dusty else 0., eye=p.get('eye', 1.6),
                 grass_height=p.get('grass_height', .10 if elevation > 2200 or abs(p['lat']) > 62 else .24), grass=p.get('grass', 1.), stones=p.get('stones', 1.),
                 roughness=p.get('roughness', 1.), snowfall=p.get('snowfall', round(fresh, 3)), needle=p.get('needle', needle),
-                leafless=p.get('leafless', float(bare)), clearing=p.get('clearing', 4.), bare_earth=int(land['bare_earth_product']), fetch=1. if sea else .4)
+                leafless=p.get('leafless', float(bare)), clearing=p.get('clearing', 4.), bare_earth=int(land['bare_earth_product']), massive=p.get('massive', 1. if arid else .35),
+                # Desert plants too small for the cover map show up in the leaf area of the climate record.
+                scrub=p.get('scrub', float(np.clip(2*(w.get('low_leaf_area') or 0), 0, 1)) if arid else 0.), stone_share=p.get('stone_share', .05 if arid else 0.), fetch=1. if sea else .4)
     here = near['trees'][near['trees'] > 3]
     set_['tree_height'] = p.get('tree_height', float(np.clip(np.median(here), 6, 40)) if len(here) > 400 else 14. if abs(p['lat']) < 60 else 9.)
     wet = atmosphere(w, elevation, p['lat'], notes)
@@ -496,7 +499,7 @@ def adapt(stats):
     return (gain/(gain@np.array([.2126, .7152, .0722]))).astype('f')
 
 
-def balance(a, strength=.38):
+def balance(a, strength=.14):
     """Hold back the sky and open the shade, as a graduated filter or a phone camera does.
 
     Works on the brightness of large areas only (guided filter), so edges get no halos.
@@ -528,6 +531,8 @@ def develop(a, seed):
             q = (q[:-4]+4*q[1:-3]+6*q[2:-2]+4*q[3:-1]+q[4:])/16
             small = (q[:, :-4]+4*q[:, 1:-3]+6*q[:, 2:-2]+4*q[:, 3:-1]+q[:, 4:])/16
         wide += share*np.stack([np.asarray(Image.fromarray(small[..., k]).resize(a.shape[1::-1], Image.Resampling.BICUBIC)) for k in range(3)], -1)
+    # Cameras render blue sky less violet than exact colorimetry does. Neutral tones stay neutral.
+    a = np.maximum(0, a@np.array([[1.05, 0, 0], [0, .87, 0], [-.05, .13, 1]], 'f'))
     a = balance(np.maximum(0, a*.985+wide*.015))
     y = a@np.array([.2126, .7152, .0722], 'f')
     if np.median(y) > .03:
@@ -541,7 +546,7 @@ def develop(a, seed):
         return x/(x+m)*1.04
     y = np.maximum(a@np.array([.2126, .7152, .0722], 'f'), 1e-9)[..., None]
     together = a*(curve(y)/y)
-    out = np.clip(.65*curve(a)+.35*np.minimum(together, 1.05), 0, 1)
+    out = np.clip(.35*curve(a)+.65*np.minimum(together, 1.05), 0, 1)
     out = np.where(out < .0031308, 12.92*out, 1.055*np.power(out, 1/2.4)-.055)
     out += np.random.default_rng(seed).normal(0, .0035, (*out.shape[:2], 1)).astype('f')
     return np.uint8(np.clip(255*out+.5, 0, 255))

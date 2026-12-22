@@ -4,6 +4,7 @@
 #include "land.hpp"
 #include "../weather/heaven.hpp"
 #include "plants.hpp"
+#include "stones.hpp"
 #include <iostream>
 #include <unistd.h>
 #include <map>
@@ -17,10 +18,10 @@ template<class T> vector<T> load(const string &path,size_t n){
  vector<T> a(n);FILE *f=fopen(path.c_str(),"rb");size_t got=f?fread(a.data(),sizeof(T),n,f):0;if(f)fclose(f);
  if(got!=n){fprintf(stderr,"Cannot read %s\n",path.c_str());exit(2);}return a;
 }
-Noise noise;land::Ground ground;air::Air atmosphere;clouds::Sky deck;low::Air damp;bvh::Forest forest;
+Noise noise;land::Ground ground;air::Air atmosphere;clouds::Sky deck;low::Air damp;bvh::Forest forest;pebbles::Bed bed;
 vector<air::Source> sources;
 int W,H,spp;float px,far_=0;uint32_t seed;V eye;float wind=4;V blow{0,1,0};float glassy=1;
-constexpr int ROCKS=4,TUFTS=4,CONIFERS=3,BROAD=3,SHRUBS=3;
+constexpr int ROCKS=4,TUFTS=4,CONIFERS=3,BROAD=3,SHRUBS=3,SCRUB=5;
 struct Wave{float kx,ky,phase,slope,length;};vector<Wave> waves;float slopes=0;
 weather::Heaven heaven;auto &dome=heaven.dome;auto &veil=heaven.veil;
 struct Star{V dir,light;};vector<Star> stars;
@@ -84,6 +85,14 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  float g=ground.find(o,d,far,detail?.004f:.3f,px*(detail?.8f:3));if(g==0&&!detail)g=1e-3f; // A mirrored ray that starts right in front of a bank.
  float t=g>0?g:far;
  bvh::Hit h=forest.hit(o,d,t);
+ if(bed.on){
+   auto e=bed.hit(o,d,t);
+   if(e.stone>=0){
+     s.t=t=e.t;s.kind=5;V p=o+d*t;V n=pebbles::out(e.normal);s.soft=n;V c=ground.color(p.x,p.y);Mix m=ground.cover(p.x,p.y);float grown=sat(.25f+m.forest+m.grass+m.shrub+m.wet);
+     V rock=mix(c,V{.13f,.115f,.10f},.55f*grown);s.albedo=bed.look(e,p,max(.0006f,t*px*.7f),rock,c*.8f,grown,ground,n);
+     if(n.dot(d)>-.02f)n=(n-d*(n.dot(d)+.02f)).unit();s.normal=n;return true;
+   }
+ }
  if(h.copy>=0){
    const auto &c=forest.copies[h.copy];const auto &q=forest.meshes[c.mesh].tri[h.tri];
    s.t=t;V n=bvh::Forest::normal(c,q.u.cross(q.v));if(n.dot(d)>0)n=-n;
@@ -160,7 +169,8 @@ bool blocked(V p,V d,float foot=.05f){
  if(d.z<=-.02f)return true;
  float far=min(d.z>.001f?9500/d.z:3e5f,3e5f);
  if(ground.find(p,d,far,foot)>0)return true;
- float t=min(far,5000.f);return forest.hit(p,d,t,true).copy>=0;
+ float t=min(far,5000.f);if(forest.hit(p,d,t,true).copy>=0)return true;
+ return bed.hit(p,d,min(far,60.f),true).stone>=0;
 }
 V sunSample(const air::Source &s,Rng &r){V a,b;basis(s.dir,a,b);float q=sqrt(r())*sunSize,p=6.2832f*r();return (s.dir+a*(q*cos(p))+b*(q*sin(p))).unit();}
 vector<V> fallback(1);
@@ -209,7 +219,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
    V l=sunSample(sources[k],r);float a=n.dot(l);if(a<=0)continue;
    V b=beamAt(p,sources[k],tau[k]);if(b.top()<=0||blocked(out,l,max(.03f,s.t*px*1.5f)))continue;
    float back=1;
-   if(s.kind==4||s.kind==3){float c=-d.dot(l);back=1+.25f*pow(sat(c),6)*(1-s.snow);} // Shadows hide behind their grains.
+   if(s.kind==4||s.kind==3||s.kind==5){float c=-d.dot(l);back=1+.25f*pow(sat(c),6)*(1-s.snow);} // Shadows hide behind their grains.
    col+=s.albedo*b*(a*back);
    if(s.snow>.3f){V h=(l-d).unit();col+=b*(s.snow*sat(.02f/(s.t*px))*pow(sat(n.dot(h)),30)*fresnel(-h.dot(d)));}
    if(s.gloss>0){V h=(l-d).unit();col+=b*(s.gloss*pow(sat(n.dot(h)),60)*1.2f);}
@@ -220,7 +230,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
    const float most=2.5f*dome.on(n).top();auto lost=[&](V v){float m=v.top();return m>most?v*(most/m):v;};
    for(int i=0;i<rays;i++){
      V q=cosine(n,(i+r())/rays,r());float t=400;
-     float g=ground.find(out,q,3000,max(.08f,s.t*px*3));auto h=forest.hit(out,q,t,false);
+     float g=ground.find(out,q,3000,max(.08f,s.t*px*3));auto h=forest.hit(out,q,t,false);if(bed.on&&g<=0&&h.copy<0&&bed.hit(out,q,12).stone>=0)g=1;
      // Open sky is known exactly. Only what hides it needs sampling, so open ground has no noise.
      if(g>0||h.copy>=0)sum+=(h.copy>=0?forest.copies[h.copy].tint*.7f:mix(s.albedo,ground.color(p.x,p.y),.5f))*light-lost(dome.at(q));
    }
@@ -231,7 +241,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
 }
 void plant(){
  Rng r{scramble(seed,5)};
- bool bare=num("leafless",0)>0;float needle=num("needle",.5),tallGrass=num("grass_height",.25),lushness=num("grass",1),stones=num("stones",1);
+ bool bare=num("leafless",0)>0;float needle=num("needle",.5),tallGrass=num("grass_height",.25),lushness=num("grass",1),stones=num("stones",1),bed_share=num("stone_share",0);
  for(int i=0;i<ROCKS;i++)forest.meshes.push_back(plants::rock(scramble(seed,100+i),noise));
  for(int i=0;i<TUFTS;i++)forest.meshes.push_back(plants::tuft(scramble(seed,200+i),i<2?46:30,i<2?.7f:1.1f));
  bool woods=conf.count("singles")||ground.data[1].cover.size();
@@ -303,6 +313,23 @@ void plant(){
    float h=tallGrass*(m.moss>.5f?.35f:m.forest>.5f?.7f:1.f)*(.55f+.6f*r()+.5f*max(0.f,noise(x*.3,y*.3))),wide=max(1.f,cells[k]/.13f)*(.8f+.5f*r());
    V tint=leafColor(x,y,1.75f);float dead=r();if(dead<.22f)tint=mix(tint,V{1.25f,1.0f,.55f}*luma(tint)*1.35f,.8f);
    add(x,y,wide,h/.3f,ROCKS+int(r()*TUFTS),tint);});
+ // Desert scrub: grey-green cushions of sagebrush and its like, denser where water runs together, with dry bunch grass between.
+ if(float scrub=num("scrub",0);scrub>0){
+   int first=forest.meshes.size();for(int i=0;i<SCRUB;i++)forest.meshes.push_back(plants::sage(scramble(seed,600+i)));
+   double az=num("az",0)*PI/180,half=min(double(PI),num("hfov",60)*PI/360*1.15+.15);
+   const V kinds[]={{.150f,.150f,.105f},{.110f,.118f,.068f},{.185f,.165f,.100f},{.090f,.092f,.060f}};
+   float to[]={0,90,420,1300,3200},cell[]={1.5f,1.9f,3.0f,5.2f},least[]={.12f,.30f,.45f,.6f};
+   for(int k=0;k<4;k++)ring(max(2.2f,to[k]),to[k+1],cell[k],[&](float x,float y,float q){
+     if(q>30&&abs(remainder(atan2(x,y)-az,2*PI))>half)return;
+     Mix m=ground.cover(x,y);float open=m.bare+.7f*m.shrub+.3f*m.grass;if(open<.3f||m.water>.3f)return;
+     float patch=noise.fractal(x*.012f+7,y*.012f,4,.6f),fine=noise.fractal(x*.11f,y*.11f+3,2),e=6,hollow=(ground.height(x+e,y)+ground.height(x-e,y)+ground.height(x,y+e)+ground.height(x,y-e))/4-ground.height(x,y);
+     float p=scrub*open*sat(.35f+1.5f*patch+.5f*fine+1.2f*hollow)*sq(cell[k])*.16f;V nn=ground.normal(x,y,3);p*=step(.70f,.88f,nn.z);if(r()>p)return;
+     float s=least[k]+(k?.45f:.55f)*pow(r(),2.2f);int kind=sat(.5f+.9f*noise(x*.006f,y*.006f+20))*2.2f+1.6f*r();
+     V c=kinds[min(3,kind)]*(.75f+.5f*r());c=mix(c,ground.color(x,y)*.8f,.12f);add(x,y,s*(1.15f+.5f*r()),s*(1.0f+.5f*r()),first+int(r()*SCRUB),c,.03f*s);});
+   if(lushness>0)ring(1.6f,60,.9f,[&](float x,float y,float){
+     Mix m=ground.cover(x,y);float p=scrub*(m.bare+.4f*m.shrub)*sat(.1f+1.3f*noise.fractal(x*.06f+30,y*.06f,3))*.35f;if(r()>p||ground.normal(x,y,.5f).z<.75f)return;
+     float h=.12f+.22f*r();add(x,y,.8f+.7f*r(),h/.3f,ROCKS+int(r()*TUFTS),mix(V{.30f,.235f,.125f},V{.17f,.155f,.085f},r())*(.8f+.4f*r()));});
+ }
  int tufts=forest.copies.size()-trees-shrubs;
  // Stones by size class. Counts fall steeply with size.
  float size[]={1.7f,.7f,.3f,.12f,.05f},grid[]={11,3.9f,1.35f,.46f,.17f},to[]={420,170,60,22,7.5f};
@@ -310,6 +337,7 @@ void plant(){
    Mix m=ground.cover(x,y);if(m.water>.4f)return;V c=ground.color(x,y);float snow=max(ground.snowy(c),ground.snowfall*.8f);
    V nn=ground.normal(x,y,3);float slope=sqrt(1-nn.z*nn.z)/max(.1f,nn.z);
    float cluster=sat(.35f+1.3f*noise.fractal(x*.07+3,y*.07,3));
+   if(bed_share>0&&size[k]<1.f)return; // The bed of real shapes has these.
    float p=stones*cluster*((m.bare+.5f*m.moss)*(.10f+.8f*step(.08f,.5f,slope))+(m.grass+m.shrub+m.forest)*(.03f+.22f*step(.2f,.7f,slope)))*(1-.93f*snow);
    if(r()>p)return;
    float s=size[k]*(.55f+.9f*sq(r()));V a=c*(1.05f+.35f*(r()-.5f));if(snow>.5f)a=V{.20f,.19f,.18f};
@@ -336,7 +364,7 @@ int main(int argc,char**argv){
  W=num("width",640);H=num("height",512);spp=num("spp",4);seed=num("seed",84);
  float az=num("az",0)*PI/180,el=num("el",0)*PI/180;px=2*tan(num("hfov",60)*PI/360)/W;
  noise.make(scramble(seed,1));
- ground.noise=&noise;ground.R=num("radius",7400000);ground.rough=num("roughness",1);ground.snowfall=num("snowfall",0);ground.fine=num("spacing",30);
+ ground.noise=&noise;ground.R=num("radius",7400000);ground.rough=num("roughness",1);ground.snowfall=num("snowfall",0);ground.fine=num("spacing",30);ground.stone.massive=num("massive",0);
  for(int k=0;k<int(num("levels",0));k++){
    land::Data d;d.n=num("n",1025);d.step=conf["steps"][k];size_t c=size_t(d.n)*d.n;string id=to_string(k);
    d.z=load<float>("z"+id,c);d.rgb=load<float>("rgb"+id,c*3);d.cover=load<uint8_t>("cover"+id,c);d.trees=load<uint8_t>("trees"+id,c);ground.data.push_back(move(d));
@@ -360,6 +388,7 @@ int main(int argc,char**argv){
    if(glow.w){auto raw=load<float>("glow",size_t(glow.w)*glow.h*3);for(size_t i=0;i<raw.size();i+=3)glow.a.push_back({raw[i],raw[i+1],raw[i+2]});}
  }
  plant();
+ bed.lay(ground,scramble(seed,31),px,num("stone_share",0),az,atan(.5*W*px));printf("stones %d\n",int(bed.field.stones.size()));
  // Clouds: base and thickness in m above sea level.
  deck.R=ground.R;deck.src=sources;deck.a=&atmosphere;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;
  deck.read(conf["clouds"]);
