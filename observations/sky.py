@@ -29,7 +29,7 @@ def site(key,station):
 def horizons_longitude(body,east):
     # JPL Horizons Manual, Entering Observer Site Coordinates.
     # For Pluto the service accepts negative values but reports native east longitude.
-    return east%360 if body in (10,299,301,399,799,801) or 701<=body<=715 else (-((-east)%360) if body==999 else -(east%360))
+    return east%360 if body in (10,299,301,399,799,801,901) or 701<=body<=715 else (-((-east)%360) if body==999 else -(east%360))
 
 UNREACHABLE=[]  # Remember one failed Horizons connection for the rest of the process.
 class NoReply(ValueError):pass

@@ -41,7 +41,18 @@ A disk map takes `url`, `west` (longitude of the left edge), `credit`, and optio
 
 ## How exact is the sky
 
-`tests/test_places.py` compares `ephemeris.py` with every stored Horizons reply whose kernels are cached. The Sun agrees within 0.003 degrees, the major planets seen from their moons within 0.007, small inner moons of Jupiter within 0.06. Two weak points are known. Charon follows a circular orbit fitted to one reply, so expect up to about 1.5 degrees of error in the Pluto system at other dates. The tilt of Amalthea disagrees with Horizons. Spacecraft positions, comets and asteroids need Horizons itself, which requires access to ssd.jpl.nasa.gov.
+`tests/test_places.py` compares `ephemeris.py` with every stored Horizons reply whose kernels are cached. In December 2026 it was also compared with live replies for 33 pairs of bodies in 2015 and 2027:
+
+| Seen from | Largest difference in the sky |
+|---|---|
+| Mercury, Venus, Moon, Mars (Sun), large moons of Jupiter and Saturn, Iapetus, Titan | 0.001 degrees |
+| Earth, 1950 to 2044 | 0.003 degrees |
+| Mimas | 0.011 degrees |
+| Phobos, Deimos | 0.022 degrees |
+| Moons of Uranus, Triton, Amalthea, Thebe | 0.053 degrees |
+| Pluto and Charon, 2015 and 2027 | 0.06 degrees, and up to 0.22 degrees in 1950 |
+
+Rotation follows the 2015 IAU report through `data/kernels/pck00011.tpc`. When NAIF publishes a newer set, replace that file and repeat the comparison, because old prime meridians turn whole moons by degrees. The reported sub-observer latitude on Amalthea and Thebe differs from Horizons although their positions and the sky seen from them agree. The cause is not known, so do not quote that number. Kernels and Horizons measure `pole_pa` and `solar_pa` from different norths. Only their difference is used, and that agrees within 0.02 degrees. Spacecraft positions, comets and asteroids need Horizons itself, which requires access to ssd.jpl.nasa.gov.
 
 # Mission data and flybys
 

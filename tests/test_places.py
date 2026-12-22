@@ -263,6 +263,27 @@ class Places(unittest.TestCase):
 
 
 class Geometry(unittest.TestCase):
+    def test_rotation_uses_the_current_iau_set(self):
+        # An older set turns Iapetus by 5 degrees and Mimas by 4, and flips the pole of Pluto.
+        c = ephemeris.constants(ephemeris.CONSTANTS.read_text('latin1'))
+        self.assertEqual(c['BODY608_PM'][0], 355.2)
+        self.assertEqual(c['BODY601_PM'][0], 333.46)
+        self.assertEqual(c['BODY999_POLE_DEC'][0], -6.163)
+        self.assertEqual(c['BODY4_MAX_PHASE_DEGREE'], [2.])
+
+    def test_earth_turns_with_sidereal_time(self):
+        # Meeus, Astronomical Algorithms, example 12.a: 1987 April 10, 0h UT, mean sidereal time 197.693195.
+        e = object.__new__(ephemeris.Ephemeris)
+        e.pck = {}
+        m = e.frame(399, ephemeris.seconds('1987-04-10T00:00Z'))
+        t = (2446895.5-2451545)/36525
+        equinox = np.array([1, -.02236*t, -.00972*t])  # Precession of the mean equinox of date
+        x, y, _ = m@equinox
+        self.assertAlmostEqual(-np.degrees(np.arctan2(y, x)) % 360, 197.693195, delta=.005)
+
+    def test_horizons_longitude_of_charon_is_east(self):
+        self.assertEqual(sky.horizons_longitude(901, 130.), 130.)
+
     def test_against_stored_horizons_replies(self):
         """Independent kernels and JPL's service must agree. Skipped until the kernels are cached."""
         compared = 0
@@ -282,7 +303,7 @@ class Geometry(unittest.TestCase):
             want = sky.horizons(body, target, lat, east, h*1000, utc, False)
             gap = np.degrees(np.linalg.norm(np.cross(sky.direction(got['az'], got['el']), sky.direction(want['az'], want['el']))))
             with self.subTest(body=body, target=target, utc=utc):
-                self.assertLess(gap, .1)
+                self.assertLess(gap, .07)
                 self.assertAlmostEqual(got['diameter']/want['diameter'], 1, delta=.003)
             compared += 1
         if not compared:

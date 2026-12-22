@@ -10,6 +10,7 @@ from functools import lru_cache
 import hashlib
 import json
 from math import acos, asin, atan2, cos, degrees, floor, pi, radians, sin, sqrt
+from pathlib import Path
 import re
 import struct
 
@@ -17,32 +18,17 @@ import numpy as np
 
 from observations.remote import Remote
 
+ROOT = Path(__file__).resolve().parents[1]
+
 BASE = 'https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/'
 SPK = BASE+'base/kernels/spk/'
 PLANETS = SPK+'de430.bsp'
 SYSTEMS = {4: [SPK+'mar097.bsp'], 5: [SPK+'jup310.bsp'], 6: [SPK+'sat425.bsp', SPK+'sat393.bsp'],
            7: [SPK+'ura111.bsp', SPK+'ura115.bsp', SPK+'ura112.bsp'], 8: [SPK+'nep081.bsp', SPK+'nep086.bsp']}
-CONSTANTS = BASE+'base/kernels/pck/pck00009.tpc'
+# The current IAU set (2015 report, doi 10.1007/s10569-017-9805-5) as NAIF publishes it. Shipped,
+# because the USGS archive still serves the set of 2006, which has other prime meridians.
+CONSTANTS = ROOT/'data/kernels/pck00011.tpc'
 MOON = BASE+'base/kernels/pck/moon_pa_de418_1950-2050.bpc'
-# IAU values newer than the 2006 set in the kernel above (WGCCRE 2009 and 2015, Archinal et al.
-# 2011 and 2018, doi 10.1007/s10569-017-9805-5) where JPL Horizons already uses them. Each is
-# verified by a stored Horizons reply or, for Phobos, by its tidal lock to Mars.
-NEWER_IAU = dict(
-    BODY10_RADII=[695700.]*3, BODY401_RADII=[13.0, 11.4, 9.1], BODY516_RADII=[30., 20., 17.],
-    BODY502_RADII=[1562.6, 1560.3, 1559.5], BODY503_RADII=[2631.2]*3, BODY504_RADII=[2410.3]*3,
-    BODY599_PM=[284.95, 870.536, 0.], BODY602_PM=[6.32, 262.7318996, 0.],
-    BODY899_PM=[249.978, 541.1397757, 0.],
-    # The north pole of Pluto changed sides in 2009. Its maps from New Horizons use the new one.
-    BODY999_POLE_RA=[132.993], BODY999_POLE_DEC=[-6.163], BODY999_PM=[302.695, 56.3625225], BODY999_RADII=[1188.3]*3,
-    BODY901_POLE_RA=[132.993], BODY901_POLE_DEC=[-6.163], BODY901_PM=[122.695, 56.3625225], BODY901_RADII=[606.]*3,
-    BODY401_POLE_RA=[317.67071657, -.10844326], BODY401_POLE_DEC=[52.88627266, -.06134706],
-    BODY401_PM=[35.18774440, 1128.84475928, 12.72192797/36525**2],
-    BODY401_NUT_PREC_RA=[-1.78428399, .02212824, -.01028251, -.00475595],
-    BODY401_NUT_PREC_DEC=[-1.07516537, .00668626, -.00648740, .00281576],
-    BODY401_NUT_PREC_PM=[1.42421769, -.02273783, .00410711, .00631964, 1.143],
-    BODY401_ANGLES=[[190.72646643, 15917.10818695, 0.], [21.46892470, 31834.27934054, 0.],
-                    [332.86082793, 19139.89694742, 0.], [394.93256437, 38280.79631835, 0.],
-                    [189.63271560, 41215158.18420050, 12.71192322]])
 C = 299792.458
 AU = 149597870.7
 # Leap seconds: TAI-UTC from each date on. Prolonged unchanged after the last entry.
@@ -142,9 +128,7 @@ class Ephemeris:
     def __init__(self, online=False):
         self.online = online
         self.kernels = {}
-        self.text = Remote(CONSTANTS, online)
-        self.pck = constants(self.text.read(0, self.text.size).decode('latin1'))
-        self.pck.update(NEWER_IAU)
+        self.pck = constants(CONSTANTS.read_text('latin1'))
 
     def kernel(self, url):
         if url not in self.kernels:
@@ -181,8 +165,8 @@ class Ephemeris:
 
         Charon stays above one meridian of Pluto on a circular orbit of 19,596 km radius
         (Brozovic et al. 2015, doi 10.1016/j.icarus.2014.03.015), with 0.1085 of the mass. The
-        meridian, 1.5 degrees east, is fitted to one JPL Horizons reply for 2025. Expect
-        errors up to about 1.5 degrees at other dates.
+        meridian, 1.5 degrees east, is fitted to one JPL Horizons reply for 2025. Live replies
+        between 1995 and 2044 agree within 0.09 degrees.
         """
         share = -.1085 if body == 999 else .8915
         at = lambda t: self.frame(999, t).T@[19596.*share*cos(.02611), 19596.*share*sin(.02611), 0.]
@@ -202,13 +186,16 @@ class Ephemeris:
         t = d/36525
         c = self.pck
         if body == 399:
-            # Earth turns with civil time. The IAU expression is tuned to the clock offset of 2000.
-            d -= (clock_offset(datetime(2000, 1, 1, 12)+timedelta(seconds=et))-63.83)/86400
+            # Earth turns with civil time, and the IAU expression drifts by 0.1 degrees. Use mean
+            # sidereal time (IAU 1982 rate) on the precessing equator. Leaves out nutation, 0.005 degrees.
+            u = d-clock_offset(datetime(2000, 1, 1, 12)+timedelta(seconds=et))/86400
+            node = .6406161*t
+            return rotate(2, radians(190.46061837+360.98564736629*u-node))@rotate(0, radians(.5567530*t))@rotate(2, radians(90-node))
         if f'BODY{body}_PM' not in c:
             raise ValueError(f'No rotation model for body {body}')
-        own = c.get(f'BODY{body}_ANGLES')
-        pairs = np.reshape(own or c.get(f'BODY{body//100}_NUT_PREC_ANGLES', []), (-1, 3 if own else 2))
-        angles = np.radians(pairs@[1, t, t*t][:pairs.shape[1]])
+        system = body if body < 100 else body//100
+        terms = int(c.get(f'BODY{system}_MAX_PHASE_DEGREE', [1])[0])+1
+        angles = np.radians(np.reshape(c.get(f'BODY{system}_NUT_PREC_ANGLES', []), (-1, terms))@[1, t, t*t][:terms])
         def value(key, x, wave):
             a = sum(k*x**i for i, k in enumerate(c[f'BODY{body}_{key}']))
             n = c.get(f'BODY{body}_NUT_PREC_{key.split("_")[-1]}', [])
@@ -232,7 +219,8 @@ class Ephemeris:
         return p, u, lag
 
     def sources(self):
-        return [k.file.provenance() for k in self.kernels.values()]+[self.text.provenance()]
+        return [k.file.provenance() for k in self.kernels.values()]+[dict(url='https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc',
+                       sha256=hashlib.sha256(CONSTANTS.read_bytes()).hexdigest())]
 
 
 @lru_cache(2)

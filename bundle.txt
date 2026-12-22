@@ -235,6 +235,7 @@ data/horizons/efe43c7a50737d26d0ef.json
 data/horizons/f43cbbd774b8c3791f8e.json
 data/horizons/f6a094d5420a6561960c.json
 data/horizons/ff17ea826ae21403163f.json
+data/kernels/pck00011.tpc
 data/mahilani.npz
 data/patch_7c1e9cfa146173b4.npz
 engine/bundle.py
