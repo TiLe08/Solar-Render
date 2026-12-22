@@ -131,7 +131,7 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  s.t=g;s.kind=4;V p=o+d*g;float foot=max(.0008f,g*px*.6f);
  Mix m=ground.cover(p.x,p.y);V c=ground.color(p.x,p.y);
  s.albedo=c;s.snow=ground.snowy(c);
- if(ground.isWater(p.x,p.y,m,c)){
+ if(ground.isWater(p.x,p.y,m,c)&&ground.normal(p.x,p.y,6).z>.998f){ // A bank that the map calls water is no mirror.
    s.water=true;s.normal=waveSlope(p.x,p.y,max(foot/max(.02f,-d.z)*.5f,foot),s.rest);s.normal=V{-s.normal.x,-s.normal.y,1}.unit();
    return true;
  }
@@ -200,11 +200,12 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
    float F=fresnel(c);V mirror=dome.at(q);
    if(primary){
      Seen t;V from=p+V{0,0,bias+.02f};
-     if(look(from,q,60000,t,false)&&!t.water){
+     if(look(from,q,60000,t,false)){
+      if(t.water)mirror=mirror*.3f;else{
        V lit{};for(size_t k=0;k<sources.size();k++)lit+=beamAt(p,sources[k],tau[k])*max(0.f,(t.kind==1?t.soft:t.normal).dot(sources[k].dir));
        V c=t.albedo*(lit*(t.kind==1?.6f:.8f)+dome.on(t.kind==1?t.soft:t.normal)*t.ao);
        float keep=exp(-t.t*(float(atmosphere.mie[5]+atmosphere.ray[5])));mirror=mix(dome.at({q.x,q.y,.02f}),c,keep);
-     }
+     }}
    }
    col=mirror*F+s.albedo*.8f*dome.on({0,0,1})*(1-F);
    for(size_t k=0;k<sources.size();k++){
@@ -212,7 +213,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
      col+=s.albedo*b*(l.z*.8f*(1-F));
      V h=(l-d).unit();float var=max(.0002f,s.rest+2e-5f),sx=h.x/h.z-(-0.f)-s.normal.x/s.normal.z,sy=h.y/h.z-s.normal.y/s.normal.z;
      float pr=exp(-(sx*sx+sy*sy)/var)/(PI*var);
-     col+=b*(PI*pr*fresnel(-h.dot(d))/(4*max(.04f,-d.z)*sq(sq(h.z))));
+     col+=b*(PI*pr*fresnel(-h.dot(d))/(4*(max(0.f,-d.z)+.6f*sqrt(var))*sq(sq(h.z))));
    }
    return col;
  }
@@ -273,6 +274,8 @@ void plant(){
    float plain=max(step(.15f,.4f,snow),step(.62f,.85f,c.z/max(.01f,max(c.x,c.y))));c=mix(c,V{.045f,.062f,.034f},plain);l=luma(c);
    c=c*(boost*(.85f+.3f*r()));l=luma(c);float k=clamp(l,.05f,boost<1.8f?.28f:.15f)/max(.005f,l);c=c*k;
    return V{c.x*(.92f+.16f*r()),c.y,c.z*.80f};};
+ // Spruce and pine stay green in autumn, while the pixel shows their colorful neighbors.
+ auto needleColor=[&](float x,float y,float boost){V c=leafColor(x,y,boost);return mix(c,V{.84f,1.10f,.38f}*(.6f*luma(c)),step(.72f,.95f,c.x/max(.001f,c.y)));};
  auto kindAt=[&](float x,float y){return needle>=1||r()<sat(needle+.5f*noise(x*.01,y*.01)*(needle*(1-needle)*4))?0:1;};
  // Mapped trees at their own places.
  int n=num("singles",0),kept=0;vector<float> t;
@@ -284,17 +287,24 @@ void plant(){
    Mix m=ground.cover(x,y);if(m.built>.6f||m.water>.6f)continue;
    int kind=kindAt(x,y);
    if(h<3){add(x,y,c*.9f,h/1.5f,firstShrub+int(r()*SHRUBS),leafColor(x,y,2.1f),.05f);}
-   else if(kind==0)add(x,y,max(.8f,min(c,h*.2f))/2.6f,h/18,firstTree+int(r()*CONIFERS),leafColor(x,y,2.3f)*V{.88f,.96f,1.f},.1f);
+   else if(kind==0)add(x,y,max(.8f,min(c,h*.2f))/2.6f,h/18,firstTree+int(r()*CONIFERS),needleColor(x,y,2.3f)*V{.88f,.96f,1.f},.1f);
    else add(x,y,max(1.2f,c*1.15f)/4,h/14,firstBroad+int(r()*BROAD),leafColor(x,y,2.4f),.1f);
    kept++;
  }
+ // Young and hidden trees between the crowns that the map tells apart.
+ if(n){float reach=num("mapped",0);
+   for(float y=-reach;y<reach;y+=4.5f)for(float x=-reach;x<reach;x+=4.5f){
+     float a=x+4.5f*r(),b=y+4.5f*r(),u=r(),v=r();if(hypot(a,b)<num("clearing",4)+3)continue;
+     float h=ground.canopy(a,b)*(.35f+.5f*v);if(h<1.5f||u>.6f||ground.cover(a,b).forest<.5f)continue;
+     int kind=kindAt(a,b);add(a,b,h*(kind?.30f:.18f)/(kind?4:2.6f),h/(kind?14:18),kind?firstBroad+int(r()*BROAD):firstTree+int(r()*CONIFERS),(kind?leafColor(a,b,2.f):needleColor(a,b,2.f)),.1f);
+   }}
  // Beyond the 1 m map, forest pixels are filled with trees of the usual size.
  float inner=n>=0?num("mapped",0):0,outer=num("forest_reach",4500),typical=num("tree_height",16);
  for(float y=-outer;y<outer;y+=7)for(float x=-outer;x<outer;x+=7){
    float a=x+6.5f*r(),b=y+6.5f*r(),q=max(abs(a),abs(b));if(q<inner||hypot(a,b)>outer)continue;
    Mix m=ground.cover(a,b);if(m.forest<.5f)continue;
    float h=typical*(.65f+.6f*r());int kind=kindAt(a,b);float sink=num("bare_earth",0)>0&&q<4900?.1f:.55f*h;
-   add(a,b,h*(kind?.32f:.17f)*(.8f+.4f*r())/(kind?4:2.6f),h/(kind?14:18),kind?firstBroad+int(r()*BROAD):firstTree+int(r()*CONIFERS),leafColor(a,b,2.2f),sink);
+   add(a,b,h*(kind?.32f:.17f)*(.8f+.4f*r())/(kind?4:2.6f),h/(kind?14:18),kind?firstBroad+int(r()*BROAD):firstTree+int(r()*CONIFERS),(kind?leafColor(a,b,2.2f):needleColor(a,b,2.2f)),sink);
  }
  int trees=forest.copies.size();
  auto ring=[&](float from,float to,float cell,auto f){
@@ -328,7 +338,7 @@ void plant(){
    float p=stones*cluster*((m.bare+.5f*m.moss)*(.10f+.8f*step(.08f,.5f,slope))+(m.grass+m.shrub+m.forest)*(.03f+.22f*step(.2f,.7f,slope)))*(1-.93f*snow);
    if(r()>p)return;
    float s=size[k]*(.55f+.9f*sq(r()));V a=c*(1.05f+.35f*(r()-.5f));if(snow>.5f)a=V{.20f,.19f,.18f};
-   a=mix(a,V{1,.98f,.95f}*luma(a),.45f*(m.bare>.5f?.4f:1.f));if(m.bare<.5f){float l=luma(a);a=mix(a,V{.21f,.20f,.185f},.6f);(void)l;}
+   a=mix(a,V{1,.98f,.95f}*luma(a),.45f*(m.bare>.5f?.4f:1.f));if(m.bare<.5f)a=mix(a,V{.12f,.115f,.105f},.7f);
    add(x,y,s,s*(.8f+.4f*r()),int(r()*ROCKS),a,.10f*s);});
  int rocks=forest.copies.size()-trees-shrubs-tufts;
  // Library models, already in meters.
@@ -416,6 +426,7 @@ int main(int argc,char**argv){
    V sum{};Rng r{scramble(j*W+i,seed)};float jx=r(),jy=r();
    clouds::Result open,behind;bool haveOpen=false,haveBehind=false;float behindAt=0;vector<float> tau(sources.size(),-1);
    for(int q=0;q<spp;q++){
+     if(q%max(1,spp/4)==0)haveOpen=haveBehind=false; // Clouds: four rays per pixel are enough.
      float u=jx+q*.7548776662f,v=jy+q*.5698402910f;u-=floor(u);v-=floor(v);
      V d=aim(i+u,j+v);Seen s;bool hit=look(eye,d,far_,s,true);V L,T,c;
      float t=hit?s.t:1e7f;veil.find(i+u,j+v,t,L,T);

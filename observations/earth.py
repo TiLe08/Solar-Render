@@ -20,7 +20,7 @@ from observations.remote import CACHE as BLOCKS, Offline, Remote, store
 A, B = 6378137., 6356752.314245  # WGS84 axes in m.
 STEPS = (2., 10., 40., 160., 1000.)  # Grid spacing of the nested levels in m.
 SIZE = 1025
-REVISION = 5
+REVISION = 7
 DEM = 'https://copernicus-dem-30m.s3.amazonaws.com/'
 USGS = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/'
 COVER = 'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/'
@@ -348,7 +348,13 @@ def land(lat, east, online=False):
         if not bare:
             # The radar height map includes part of the canopy. Take the average canopy off again.
             wide = box(chm, round(20/m))
-            lv['z'] -= np.where(inside, .8*bilinear(wide, j, i), 0).astype('f')
+            lv['z'] -= np.where(inside & (lv['cover'] != WATER), .8*bilinear(wide, j, i), 0).astype('f')
+            # That must not dig the shore deeper than the lake.
+            wet, q = (lv['cover'] == WATER).astype('f'), round(50/lv['step'])
+            share, base = box(wet, q), float(lv['z'].mean())
+            level = base+box(wet*(lv['z']-base), q)/np.maximum(share, 1e-3)
+            calm = np.where(np.abs(lv['z']-level) < 2, level, lv['z'])
+            lv['z'] = np.where(share < .02, lv['z'], np.where(wet > 0, calm, np.maximum(lv['z'], level+.3))).astype('f')
     meta = dict(lat=lat, east=east, radius_m=radius(lat), spacing_m=10 if bare else 30, bare_earth_product=bare, trees_found=len(trees),
                 sources=[dict(credit=CREDITS[g], products=list(p.values())) for g, p in used.items() if p]
                 + [dict(credit=c) for c in dict.fromkeys(notes)])

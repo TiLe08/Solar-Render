@@ -57,6 +57,7 @@ struct Sky{
    return step(0,.2f,h)*step(1,.6f,h);
  }
  float density(const Layer &l,V p,float h,bool fine=true)const{
+   if(l.kind==0)h-=.10f+.10f*flat->fractal(p.x/700+3,p.y/700,3); // The base is level, but not cut with a knife.
    if(h<=0||h>=1)return 0;
    float d=(shape(l,p,h)-l.cut)/l.span;
    if(l.kind==0)d=d-.75f*(1-profile(l,h));else d*=profile(l,h);

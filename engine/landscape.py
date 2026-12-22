@@ -207,7 +207,7 @@ def layers(w, elevation, lat):
     """Cloud layers for the renderer from cover, base height and liquid water. Thickness is modeled."""
     out = []
     if w['cloud_low'] > .04:
-        base = max(w['model_ground_m']+(w['cloud_base_m'] or 1000), elevation+(180 if w['cloud_low'] > .82 else 500))
+        base = max(w['model_ground_m']+(w['cloud_base_m'] or 1000), elevation+(180 if w['cloud_low'] > .82 else 700))
         if w['cloud_low'] > .82:
             tau = min(40, max(5, 150*(w['cloud_water_kg_m2'] or .08)))
             out.append((base, 480, w['cloud_low'], tau/480, 5200, 1))
