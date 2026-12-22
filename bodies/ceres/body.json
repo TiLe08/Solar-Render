@@ -42,7 +42,7 @@
    "spheroid_km": [482.05, 445.9]
   }
  ],
- "surface": {"gullies": 0.6},
+ "surface": {"gullies": 0.28},
  "places": {
   "occator": [19.86, 238.85],
   "ahuna-mons": [-10.9, 315.0]
