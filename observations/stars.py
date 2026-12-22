@@ -55,12 +55,9 @@ def measured():
     return m+gas[..., None]*HYDROGEN
 
 
-def rgb(bv):
-    """Linear sRGB of a star with luminance 1, in a camera balanced for sunlight."""
-    bv = np.asarray(bv, float)
-    # Ballesteros 2012, doi 10.1209/0295-5075/97/34008, then a black body through CIE 1931
-    # with the analytic fit of Wyman, Sloan and Shirley 2013.
-    kelvin = 4600*(1/(.92*bv+1.7)+1/(.92*bv+.62))
+def black_body(kelvin):
+    """Light of a glowing surface in linear sRGB, in a camera balanced for sunlight. Any number for the unit."""
+    # CIE 1931 with the analytic fit of Wyman, Sloan and Shirley 2013.
     nm = np.arange(380., 781., 5)
 
     def lobe(center, left, right):
@@ -71,9 +68,16 @@ def rgb(bv):
     to_rgb = np.array([[3.2406, -1.5372, -.4986], [-.9689, 1.8758, .0415], [.0557, -.2040, 1.0570]])
 
     def color(t):
-        c = nm**-5/np.expm1(1.4387769e7/(nm*np.asarray(t, float)[..., None]))@xyz.T@to_rgb.T
-        return c/(c@[.2126, .7152, .0722])[..., None]
-    c = np.maximum(color(kelvin)/color(5772.), 0)
+        return nm**-5/np.expm1(1.4387769e7/(nm*np.asarray(t, float)[..., None]))@xyz.T@to_rgb.T
+    sun = color(5772.)
+    return np.maximum(color(kelvin)/(sun/(sun@[.2126, .7152, .0722])), 0)
+
+
+def rgb(bv):
+    """Linear sRGB of a star with luminance 1, in a camera balanced for sunlight."""
+    bv = np.asarray(bv, float)
+    # Ballesteros 2012, doi 10.1209/0295-5075/97/34008.
+    c = black_body(4600*(1/(.92*bv+1.7)+1/(.92*bv+.62)))
     return c/(c@[.2126, .7152, .0722])[..., None]
 
 

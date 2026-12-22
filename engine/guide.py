@@ -37,6 +37,18 @@ def index():
         yield 'sky', k, title+(' nebula' if k in galaxy.nebulas() else ''), title, f'python solar.py trappist-1-e --look {k}'
     for k, g in galaxy.galaxies().items():
         yield 'galaxy', k, g['title']+' galaxy spiral from outside any side', g['title']+' from any side', f'python solar.py galaxy {k} --tilt 50 --turn 30'
+    from black_holes.portrait import portrait
+    for k, h in portrait.holes().items():
+        yield 'black hole', k, h['title']+' '+h['words']+' blackhole black hole', h['title'], f'python solar.py blackhole {k}'
+    from engine import aurora, plume
+    from observations import comets
+    for k, c in comets.comets().items():
+        yield 'comet', k, c['title']+' '+c.get('words', '')+' comet tail', c['title'], f'python solar.py earth --look {k} --utc TIME --online'
+    for k in aurora.names():
+        c = aurora.preset(k)
+        yield 'aurora', k, c['title']+' '+c.get('words', '')+' aurora northern southern lights polar', c['title'], f'add --aurora {k} to an earth landscape at night'
+    for k, c in plume.plumes().items():
+        yield 'plume', k, c['title']+' '+c.get('words', '')+' volcano eruption plume geyser jet', c['title'], f"python solar.py {c['body']} --plume {k} --online"
     for p in sorted(models.LIBRARY.glob('*/model.json')):
         m = json.loads(p.read_text(encoding='utf-8'))
         yield 'model', p.parent.name, m['title']+' '+m.get('words', '')+' 3d model', f"{m['title']}, {m['size_m'][1]:g} m long", f'add --model {p.parent.name}'
@@ -47,7 +59,7 @@ def index():
             yield kind, p.stem, f'{title} {kind}', title[:90], f'add --weather {p.stem}' if kind == 'weather' else f'"type": "{p.stem}" under clouds, see guides/weather.md'
     for k, v in studies.NOTES.items():
         yield 'study', k, v+' '+studies.guide(k), v, f'python solar.py {k}'+(' --online' if k in studies.NETWORK else '')
-    for p in [*sorted((ROOT/'guides').glob('*.md')), ROOT/'CONTRIBUTING.md', ROOT/'observations/README.md', ROOT/'galaxies/README.md']:
+    for p in [*sorted((ROOT/'guides').glob('*.md')), ROOT/'CONTRIBUTING.md', ROOT/'observations/README.md', ROOT/'galaxies/README.md', ROOT/'black_holes/README.md']:
         heads = ' '.join(x.strip('# ') for x in p.read_text(encoding='utf-8').splitlines() if x.startswith('#'))
         yield 'guide', p.stem.lower(), heads, heads[:70], f'read {p.relative_to(ROOT)}'
 

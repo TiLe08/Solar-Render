@@ -460,10 +460,10 @@ def parser():
     q.add_argument('--iso',type=float,help='sensitivity. Left out, it is chosen for a well exposed picture')
     q.add_argument('--track',action='store_true',help='let the camera follow the stars during a long exposure')
     q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
-    q.add_argument('--tilt',type=float,help='galaxy: 0 from above, 90 edge-on. Left out with --turn: as seen from Earth')
-    q.add_argument('--zoom',type=float,default=1.,help='galaxy: closer than the whole disk')
+    q.add_argument('--tilt',type=float,help='galaxy, blackhole: 0 from above, 90 edge-on. Left out with --turn: as seen from Earth')
+    q.add_argument('--zoom',type=float,default=1.,help='galaxy, blackhole: closer')
     q.add_argument('--length',type=float,metavar='METERS',help='adopt: real length of the model')
-    q.add_argument('--turn',type=float,metavar='DEGREES',help='galaxy: walk around it. adopt: turn the model so that its front points to +y')
+    q.add_argument('--turn',type=float,metavar='DEGREES',help='galaxy, blackhole: walk around it. adopt: turn the model so that its front points to +y')
     q.add_argument('--days',type=float,default=180.)
     q.add_argument('--size',nargs=2,type=int,metavar=('W','H'))
     q.add_argument('--out',type=Path)
@@ -518,6 +518,7 @@ def main(words=None):
         print('Any place |',' '.join(d['key'] for d in atlas.bodies().values() if 'ground' in d or d['key']=='earth'),'| '+' '.join(f'{k}-{p}' for k,s in worlds.systems().items() for p in s['planets']))
         print('  python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online')
         print('Whole galaxies | python solar.py galaxy m51 --tilt 60 --turn 30 | names: python solar.py galaxy')
+        print('Black holes | python solar.py blackhole m87 | names: python solar.py blackhole')
         print('Models |',' '.join(sorted(p.parent.name for p in models.LIBRARY.glob('*/model.json'))),'| add --model NAME')
         print('Surface presets |',' '.join(SURFACES),'| survey | surface --file JOB.json | flyby | voyager | artemis [online first run]')
         for k,v in studies.NOTES.items():
@@ -565,6 +566,16 @@ def main(words=None):
         size,samples=(tuple(a.size) if a.size else (2400,1800) if a.final else (1000,750)),9 if a.final else 4
         path,note=portrait.render(a.argument,a.tilt,a.turn,size,a.zoom,a.stops or 0.,samples,a.out,linear=a.linear)
         print(f"{path} | {note['title']} | tilt {note['tilt_deg']} turn {note['turn_deg']} | {note['parsecs_per_pixel']} pc per pixel | {note['seconds']} s")
+        return 0
+    if a.command=='blackhole':
+        from black_holes.portrait import portrait
+        if not a.argument:
+            for k,h in portrait.holes().items():
+                print(k,'|',h['title'])
+            return 0
+        size,samples=(tuple(a.size) if a.size else (2400,1600) if a.final else (900,600)),3 if a.final else 2
+        path,note=portrait.render(a.argument,a.tilt,a.turn,size,a.zoom,a.stops or 0.,samples,a.out)
+        print(f"{path} | {note['title']} | tilt {note['tilt_deg']} turn {note['turn_deg']} | {note['width_km']:.3g} km wide | {note['seconds']} s")
         return 0
     if a.command=='doctor':
         doctor()

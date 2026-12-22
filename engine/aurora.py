@@ -214,8 +214,8 @@ def chart(curves, half, n, veil, seed):
     return np.maximum(out, 0)
 
 
-def program(name='aurora'):
-    src = ROOT/f'engine/{name}.cpp'
+def program(name='aurora', src=None):
+    src = src or ROOT/f'engine/{name}.cpp'
     exe = ROOT/'.build'/(name+'-'+hashlib.sha256(src.read_bytes()).hexdigest()[:16])
     if not exe.exists():
         exe.parent.mkdir(exist_ok=True)
