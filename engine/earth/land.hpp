@@ -174,11 +174,12 @@ struct Ground{
    w.lean=slope;w.out=V{n.x,n.y,0}.unit();if(rough<=0||slope<.2f)return w;
    Mix m=cover(x,y);float soil=sat(m.forest+.8f*m.grass+m.crop); // Soil and roots hold together what bare rock would not.
    w.steep=rock::ease(.6f+.5f*soil,1.2f+.6f*soil,slope);w.apron=rock::ease(.20f,.42f,slope)*rock::ease(1.1f,.7f,slope)*step(.35f,.8f,m.bare+m.shrub+.5f*m.grass);
+   if(w.apron>0){V b=normal(x,y,22);w.apron*=rock::ease(.20f,.36f,std::sqrt(1-b.z*b.z)/std::max(.02f,b.z));} // Debris lies on long slopes, not on every knoll.
    if(w.steep>0)pick(x,y,[&](const Data &d){if(d.room.empty())return 0.f;w.most=.38f*spline(d,x,y,[&](size_t i){return d.room[i];});w.rim=spline(d,x,y,[&](size_t i){return d.high[i];});return 0.f;});
    return w;
  }
  float carve(V p,float foot,const Wall &w)const{double z=p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*R);float c=rock::carve(p.x,p.y,z,foot,stone,std::max(0.f,w.rim-float(z)),w.out.x,w.out.y);
-   return w.steep*std::min(1.f,rough)*c/(1+c/w.most*std::min(1.f,c/w.most));}
+   return w.steep*std::min(1.f,rough)*std::min(c*std::min(1.f,w.most/(.36f*stone.block)),w.most*1.4f);}
  float sink(V p,float foot,const Wall &w)const{return w.apron<=0?0:w.apron*(BURIED-std::min(BURIED,std::max(rock::rubble(p.x,p.y,foot,stone.rubble,stone),rock::ledge(p.x,p.y,p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*R),foot,stone))));}
  V wallNormal(V p,float foot,const Wall &w)const{
    V n=normal(p.x,p.y,std::max(4.f,3*around(p.x,p.y).step));float e=std::max(.004f,.7f*foot);

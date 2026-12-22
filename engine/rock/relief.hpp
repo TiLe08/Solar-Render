@@ -84,8 +84,8 @@ inline Tone tone(double x,double y,double z,float steep,float foot,const Style &
  float stain=steep*ease(.15f,.95f,run+.7f*broad+.35f*a);
  float light=.98f+.42f*a+.30f*b+.42f*g+.42f*broad+steep*(1-.72f*s.massive)*(.42f*bedding-.34f*seam)+.12f*(1-steep)*bedding;
  // Dark desert varnish coats whole panels of old faces. Fresh breaks are bright.
- float coat=s.massive*steep*ease(-.25f,.55f,wave(along/14,across/14,z/85,s.seed+353)+.5f*run+.3f*a);
- light*=(1-.34f*stain)*(1-.58f*coat);
+ float coat=s.massive*steep*ease(-.25f,.55f,wave(along/21,across/21,z/48,s.seed+353)+.28f*run+.45f*a);
+ light*=(1-(.34f-.16f*s.massive)*stain)*(1-.52f*coat);
  return {std::clamp(light,.22f,1.9f),std::clamp(.7f*a+.5f*broad+.35f*b+.5f*steep*bedding-.9f*stain-.5f*coat,-1.f,1.f)};
 }
 // Angular blocks lying on a slope, height in m to add.

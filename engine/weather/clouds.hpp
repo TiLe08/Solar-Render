@@ -65,9 +65,12 @@ struct Sky{
    if(d<-reach)return d+.6f*reach;
    float sum=0,w=big;V o{p.x,p.y,q.z};
    if(heap)o+=V{35*noise.at(noise.soft,o*(1/310.f)),35*noise.at(noise.soft,o*(1/310.f)+V{3,1,5}),0};
-   for(int i=0;i<8&&w>foot*2;i++,w*=heap?.46f:.52f){
+   float worn=heap&&l.kind==HEAPS?frayed(o):0; // Rising towers are lumpy. Where the air sinks again, the wind tears them to shreds.
+   if(heap){float a=noise.at(noise.soft,o*(1/760.f)+V{2,6,1})-.5f,b=noise.at(noise.soft,o*(1/260.f)+V{5,1,4})-.5f;sum+=grow*(l.kind==STORM?.5f:1.f)*(260*a+110*b)-30*worn;}
+   float k=1;for(int i=0;i<9&&w>foot*1.6f;i++,w*=heap?.46f:.52f,k*=l.kind==HEAPS?1.17f:l.kind==STORM?1.05f:1.f){
      V c=o*(1/w)+V{i*1.7f,i*2.9f,i*.7f};
-     sum+=w*(!heap?.55f*(noise.at(noise.soft,c)-.5f)+.30f*(noise.at(noise.bump,c)-.68f):.80f*(noise.at(noise.bump,c)-.70f));
+     if(worn>0){V t{c.x*.8f,c.y*.8f,c.z*1.3f};t+=V{noise.at(noise.soft,t*.5f+V{3,7,1}),noise.at(noise.soft,t*.5f+V{1,4,6}),noise.at(noise.soft,t*.5f+V{6,2,3})}*1.3f;sum+=w*k*worn*1.9f*(noise.at(noise.soft,t)-.5f);}
+     sum+=w*k*(1-.6f*worn)*(!heap?.55f*(noise.at(noise.soft,c)-.5f)+.30f*(noise.at(noise.bump,c)-.68f):.80f*(noise.at(noise.bump,c)-.70f));
    }
    if(l.kind==STORM){float ice=step(.66f,.84f,q.z/l.thick); // Ice has no hard lumps. Its edge is combed out by the wind.
      float u=p.x*wind.x+p.y*wind.y,v=p.y*wind.x-p.x*wind.y,bend=flat->fractal(u/7000,v/7000,2),torn=.35f+1.3f*sat(.5f+1.2f*flat->fractal(u/16000+5,v/9000,2));
@@ -83,15 +86,16 @@ struct Sky{
    }
    return d;
  }
+ float frayed(V o)const{return smooth(sat((noise.at(noise.soft,o*(1/980.f)+V{1,3,7})-.44f)*5));}
  // Extinction per m. Water content grows with height above the base. Old edges fray, young ones are crisp.
  float thickness(const Layer &l,V p,float z,float d,bool fine)const{
    if(d<=0)return 0;
    if(l.kind==LENS)return l.ext*sat(d/(.10f*l.thick));
    if(l.kind==SHEET){float e=sat(d/(.50f*l.thick));return l.ext*1.7f*e*std::sqrt(e);}
-   float old=fine?smooth((noise.at(noise.soft,p*(1/420.f))-.42f)*4):.3f;
+   float worn=l.kind==HEAPS?(fine?frayed({p.x,p.y,z}):.4f):0,old=fine?smooth(sat((noise.at(noise.soft,p*(1/420.f))-.42f)*4)):.3f;
    float uneven=fine?.35f+.75f*noise.at(noise.soft,p*(1/95.f))+.55f*noise.at(noise.bump,p*(1/38.f)):1.f;
    float ice=l.kind==STORM?step(.74f,.86f,z/l.thick):0; // The anvil is thin ice with a soft, fibrous edge.
-   return l.ext*(.35f+.65f*std::sqrt(sat(z/600)))*sat(d/mix(mix(8.f,38.f,old),750.f,ice))*mix(1.f,.16f,ice)*uneven;
+   return l.ext*(.35f+.65f*std::sqrt(sat(z/600)))*sat(d/mix(mix(mix(9.f,45.f,old),190.f,worn),750.f,ice))*(1-.45f*worn)*mix(1.f,.16f,ice)*uneven;
  }
  float streaks(const Layer &l,V p)const{
    float u=(p.x*wind.x+p.y*wind.y)/l.cell,v=(p.y*wind.x-p.x*wind.y)/l.cell,w=flat->fractal(u*.6f+3,v*.6f+ox,3);
@@ -293,9 +297,10 @@ if(edge>0&&!mask[at]){mask[at]=1;hidden++;}
      else{if(d.z>=0||!ring(o.z,d,l.base+l.thick,a))continue;if(!ring(o.z,d,l.base,b))b=a+60000;}
      if(a>260000)continue;
      b=std::min({b,a+(l.kind==STORM?200000:90000),limit});if(b<=a)continue;
-     V m=o+d*(.5f*(a+b)),beam[4];float turn[4],one[4],two[4];int lights=std::min<size_t>(4,src.size());
+     V m=o+d*(.5f*(a+b)),beam[4],low[4],mid[4],high[4];float turn[4],one[4],two[4];int lights=std::min<size_t>(4,src.size());
      for(int s=0;s<lights;s++){
-       beam[s]=this->a->beam(l.base+.6*l.thick,src[s].dir,src[s].power,m.x,m.y);float c=turn[s]=d.dot(src[s].dir);
+       beam[s]=this->a->beam(l.base+.6*l.thick,src[s].dir,src[s].power,m.x,m.y);mid[s]=beam[s];if(l.kind==STORM){low[s]=this->a->beam(l.base+100,src[s].dir,src[s].power,m.x,m.y);high[s]=this->a->beam(l.base+l.thick,src[s].dir,src[s].power,m.x,m.y);} // A low Sun is red at the foot of a tower and white at its top.
+       float c=turn[s]=d.dot(src[s].dir);
        one[s]=l.kind==ICE?.75f*lobe(.80f,c)+.25f*lobe(-.1f,c):drops(18,c);two[s]=.7f*lobe(.55f,c)+.3f*lobe(-.2f,c);
      }
      if(l.kind==ICE){
@@ -329,6 +334,7 @@ if(edge>0&&!mask[at]){mask[at]=1;hidden++;}
        V J=ambient*(.55f*lidA/(1+.11f*above))+floor*(.45f*lidB/(1+.11f*under));
        float full=1-.5f*std::exp(-1.2f*deep-.25f*std::min(above,under)); // Thin edges have less light bouncing around in them.
        for(int s=0;s<lights;s++){
+         if(l.kind==STORM){float h=sat(q.z/l.thick)/.6f;beam[s]=h<1?mix(low[s],mid[s],h):mix(mid[s],high[s],(h-1)*1.5f);}
          if(beam[s].top()<=0)continue;
          V dir=src[s].dir;float gone=0,reach=0;
          if(detail){float from=0;for(float next:{12.f,34.f,78.f,170.f}){ // The nearest lumps one by one, the rest from the grid.
