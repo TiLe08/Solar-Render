@@ -190,6 +190,10 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  s.albedo=c*max(.25f,stain);
  // Between plants the soil shows: darker and browner than the mean of the pixel.
  float bareSoil=sat(green)*step(150,30,g)*(1-s.snow);
+ if(alien.on&&slope<1.3f&&g>40){ // Low heath covers slopes in patches, thinner where they are steep.
+   float heath=noise.fractal(p.x*.024f+9,p.y*.024f,4,.6f)+.55f*noise.fractal(p.x*.21f,p.y*.21f+6,3)*sat(1.5f/foot-.2f)+.35f*noise.fractal(p.x*1.3f,p.y*1.3f,2)*sat(.25f/foot);
+   s.albedo=mix(s.albedo,alien.color*2.f*max(.4f,stain),.80f*step(-.22f,.18f,heath)*step(1.3f,.55f,slope)*step(40,160,g)*(1-m.water));
+ }
  if(alien.on){ // Shed leaves lie in drifts, with soil and dark films of life between them.
    float drift=noise.fractal(p.x*.9f+3,p.y*.9f,4,.6f),film=noise.fractal(p.x*3.1f,p.y*3.1f+8,4,.65f);V floor=mix(alien.litter,alien.litter*V{.42f,.38f,.38f},step(-.15f,.35f,drift));
    floor=mix(floor,alien.color*1.6f,.75f*step(.02f,.30f,film));s.albedo=mix(s.albedo,floor*max(.3f,stain),.85f*sat(green)*step(400,60,g)*(1-s.snow));
@@ -429,6 +433,8 @@ void plantAlien(){
  float lush=num("grass",1);
  ring(1.7f,300,1.9f,[&](float x,float y,float q){float p=lush*alive(x,y)*(.55f+1.1f*noise.fractal(x*.09f,y*.09f,3));if(r()>p*(q<45?.95f:.55f))return;float s=.55f+.75f*r();if(q<1.2f+s)return;add(x,y,2,s,s*(.8f+.4f*r()),false,.02f);});
  ring(1.5f,110,1.15f,[&](float x,float y,float q){float p=lush*(q<40?2.6f:1.f)*(.05f+.30f*alive(x,y))*sat(.15f+1.6f*noise.fractal(x*.16f+7,y*.16f,3));if(r()>p)return;float s=.45f+.95f*sq(r());if(q<1+.6f*s)return;add(x,y,3,s,s*(.85f+.3f*r()),true,.02f);});
+ ring(170,1500,6.5f,[&](float x,float y,float q){V nn=ground.normal(x,y,6);Mix m=ground.cover(x,y);if(nn.z<.60f||m.water>.4f)return;float p=lush*sat(.30f+1.5f*noise.fractal(x*.024f+9,y*.024f,4))*step(.60f,.80f,nn.z);if(r()>p)return;
+   float h=1.1f+2.6f*sq(r());if(r()<.55f)add(x,y,0,h/9*1.5f,h/9,false,.1f*h);else if(q<800)add(x,y,2,h*1.1f,h*.9f,false,.1f);}); // Scrub on far slopes.
  int shrubs=forest.copies.size()-trees;
  float edges[]={.9f,8,18,40,90,190},cells[]={.13f,.24f,.48f,.95f,1.9f};
  for(int k=0;k<5;k++)ring(edges[k],edges[k+1],cells[k],[&](float x,float y,float){

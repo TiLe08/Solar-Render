@@ -71,7 +71,7 @@ inline Mesh fern(uint32_t seed){
 inline Mesh rosette(uint32_t seed){
  Rng r{seed};Mesh m;int n=30+int(12*r());float a=6.283f*r();
  for(int i=0;i<n;i++){a+=2.39996f+.12f*(r()-.5f);float u=(i+.5f)/n,rise=mix(1.45f,.16f,std::pow(u,.8f)),L=mix(.16f,.52f,std::pow(u,.55f))*(.9f+.2f*r());V out{std::cos(a),std::sin(a),0},go=(out*std::cos(rise)+V{0,0,std::sin(rise)}).unit();
-   bool dead=u>.9f&&r()<.6f;V c=dead?dry(r):V{1,1,1}*(.75f+.45f*r())*(u<.25f?1.5f:1.f);
+   bool dead=u>.9f&&r()<.6f;V c=dead?dry(r)*.5f:V{1,1,1}*(.75f+.45f*r())*(u<.25f?1.5f:1.f);
    leaf(m,out*(.02f+.03f*u)+V{0,0,.05f*(1-u)},go,V{0,0,1}+go*-.2f,L,L*.23f,(dead?1.4f:-.25f)+.35f*r(),.55f,14,3,{c,dead?DEAD:1,dead?.2f:1.f,mix(.75f,.25f,u*.5f),1},L*(dead?.01f:.05f),2.1f,.42f);}
  m.finish();return m;
 }

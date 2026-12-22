@@ -38,7 +38,7 @@
   {"type": "plume", "at": [252.5, 36], "height_m": 6.2},
   {"type": "plume", "at": [249.5, 47], "height_m": 7},
   {"type": "rosette", "at": [238.5, 6.3], "height_m": 0.45},
-  {"type": "rosette", "at": [229, 7], "height_m": 0.7},
+  {"type": "rosette", "at": [230.8, 7.9], "height_m": 0.7},
   {"type": "fern", "at": [222, 7.5], "height_m": 1.1},
   {"type": "fern", "at": [251.5, 8.2], "height_m": 0.95},
   {"type": "fern", "at": [234.5, 9.5], "height_m": 1.0},
