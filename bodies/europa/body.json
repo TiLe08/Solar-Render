@@ -14,8 +14,8 @@
  "ground": {
   "material": "ice",
   "albedo": [0.68, 0.64, 0.57],
-  "roughness": 0.8,
-  "fragment_density": 0.25,
+  "roughness": 1.5,
+  "fragment_density": 0.5,
   "craters": 0,
   "exposure": 0.88
  },

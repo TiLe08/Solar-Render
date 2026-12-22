@@ -5,6 +5,8 @@
  {"name": "bennu-nightingale", "title": "Boulders of asteroid Bennu where OSIRIS-REx took its sample", "words": "osiris rex sample rubble", "run": "bennu --at nightingale --online"},
  {"name": "ryugu-touchdown", "title": "Asteroid Ryugu where Hayabusa2 touched down", "words": "hayabusa2 sample", "run": "ryugu --at first-touchdown --online"},
  {"name": "ceres-ahuna", "title": "The ice volcano Ahuna Mons on Ceres", "words": "dawn dwarf planet cryovolcano mountain", "run": "ceres --at -7.5 316 --lens 180 6 45 --online"},
+ {"name": "valles-wall", "title": "Rock wall in Valles Marineris", "words": "mars cliff canyon layers strata", "run": "mars --at -13.6 298.2 --lens 95 5 50 --utc 2027-03-10T05:00Z --online"},
+ {"name": "apennine-front", "title": "Hills of the Apennine Front at the Apollo 15 site", "words": "moon mountain craters hadley", "run": "moon --at apollo15 --utc 1971-07-31T14:00Z --lens 150 -4 50 --online"},
  {"name": "curiosity-gale", "title": "Curiosity in Gale crater", "words": "mars rover mount sharp msl", "run": "mars --at gale --model curiosity --online"},
  {"name": "perseverance-jezero", "title": "Perseverance and Ingenuity in Jezero crater", "words": "mars rover helicopter mars2020", "run": "mars --at jezero --model perseverance --model ingenuity --online"},
  {"name": "viking-chryse", "title": "Viking 1 in Chryse Planitia", "words": "mars lander 1976", "run": "mars --at viking1 --model viking-lander --online"},

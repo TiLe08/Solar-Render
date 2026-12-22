@@ -3,7 +3,7 @@ from observations.sky import *
 from observations import terrain
 from engine import framing,rubble
 from engine import imaging
-from engine import lighting,skies,models as meshes
+from engine import lighting,skies,surface,models as meshes
 from observations import atlas,clouds,stars
 import subprocess,os,tempfile,shutil
 from PIL import Image,ImageFilter,PngImagePlugin
@@ -71,7 +71,8 @@ def camera(g,frame):
 
 def build(work):
     src=ROOT/'engine/render.cpp'
-    digest=hashlib.sha256(src.read_bytes()+(ROOT/'engine/fragments.hpp').read_bytes()+(ROOT/'engine/mesh.hpp').read_bytes()+(ROOT/'engine/weather/layer.hpp').read_bytes()).hexdigest()[:16]
+    parts=[src,*(ROOT/'engine'/n for n in ('fragments.hpp','mesh.hpp','globe.hpp','ground.hpp','weather/layer.hpp')),*sorted((ROOT/'engine/rock').glob('*.hpp'))]
+    digest=hashlib.sha256(b''.join(p.read_bytes() for p in parts)).hexdigest()[:16]
     exe=work/('renderer-'+digest)
     if not exe.exists():
         # Build aside and rename, so that jobs started together never run a half-written file.
@@ -194,6 +195,7 @@ def draw(g,params,exe,out,online=False):
         # A camera that looks toward the Sun closes its shutter sooner, so that the glow keeps its color.
         glow=skies.picture(folder.name)[...,:3]@np.array([.2126,.7152,.0722])
         exposure=min(exposure,1.7/max(1e-12,float(np.percentile(glow,96))))
+    if 'surface' in params and automatic:exposure*=.66  # This ground is lit from all sides, so it needs less.
     exposure*=2**params.get('stops',0)
     exposure,photo=lighting.photograph(params.get('photo',{}),g,exposure) if 'photo' in params else (exposure,None)
     drift=np.zeros(3)
@@ -276,6 +278,7 @@ def draw(g,params,exe,out,online=False):
         if heaven:
             heaven['rows'].tofile(path.parent/'stars');heaven['glow'].tofile(path.parent/'glow')
             values+=[*heaven['glow'].shape[1::-1]]+[x for axis in heaven['axes'] for x in out3(axis)]+out3(drift)
+        values+=surface.numbers(params.get('surface'),g,base,material,air or haze>.6,w,spp,ground)
         subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats'),str(path.parent)],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
         if not np.isfinite(a).all():raise ValueError('Non-finite output')

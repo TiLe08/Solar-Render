@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <vector>
+#include <map>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -457,12 +458,28 @@ V solarSample(V x,V y,int q,uint32_t index,V sun,double solarRad){
  double a=2*PI*(q*.61803398875+rnd(index^0x83a44c63u));
  return sun*z+(x*cos(a)+y*sin(a))*sqrt(max(0.,1-z*z));
 }
+// Asks the terrain and stones of ground.hpp, where that is in use, whether they stand in the way.
+function<bool(V,V)> natural;
+V modelLight(int index,V d,double t,V sun){
+   const auto &f=models.faces[index];
+   V n=models.normal(index,d),p=V{0,0,eye}+d*t+n*.002;
+   if(f.gloss>.4 && n.dot(d)<-.05){
+     // Thin foil is never flat. Crumple the normal, not the outline.
+     V c=n+V{vol(p*5,4),vol(p*5+V{9,2,4},4),vol(p*5+V{3,8,1},4)}*(.9*(f.gloss-.4)/.6+.25);
+     if(c.dot(d)<0)n=c.unit();
+   }
+   V paint=models.paint(index,p,t*px,n,d)*f.color;
+   double light=max(0.,n.dot(sun));
+   if(overcast)light=.45+.55*max(0.,n.z);
+   else if(light>0 && (models.blocks(p,sun)||(natural?natural(p,sun):clasts.blocks(p,sun))))light=0;
+   // Shadows on a model are lit by the ground around it and, under an atmosphere, by the sky.
+   V fill=overcast?V{}:(base*(.5*(1-n.z)*max(0.,sun.z))+hue*(.17*sat(haze/1.8)*(1+n.z))+white*.012)*smooth(sun.z*8);
+   double glint=light>0&&!overcast?f.gloss*pow(sat(n.dot((sun-d).unit())),60)*1.2:0;
+   if(aether.on)return paint*(beam*(light*aether.sunny(p.x,p.y))+aetherUp*(.6+.4*n.z))+beam*white*glint;
+ return beam*(paint*(white*light+fill)+white*glint);
+}
 int nearby=0,neighbor=-1; // Triangles from the first number on belong to this sky object.
-V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
- double t=trace(d);
- auto hit=clasts.trace({0,0,eye},d,t>0?t:1.e20);
- auto solid=models.trace({0,0,eye},d,hit.index>=0?hit.t:t>0?t:1.e20);
- if(neighbor>=0&&solid.index>=0&&models.faces[solid.index].id>=nearby){
+V neighborLight(mesh::Hit solid,V d,V sun,DiskCount *counts){
    // A neighbor so close that its real shape shows, such as Didymos above Dimorphos.
    const auto &f=models.faces[solid.index];V p=V{0,0,eye}+d*solid.t,n=models.normal(solid.index,d);
    models.paint(solid.index,p,solid.t*px,n,d);
@@ -486,7 +503,12 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
    if(mu0>0&&models.blocks(p+models.normal(solid.index,d)*.6,sun))mu0=0;
    counts[neighbor].all++;counts[neighbor].clear++;counts[neighbor].lit+=mu0>0;
    return beam*f.color*(1+.10*vol(p*(1/60.),4)+.12*vol(p*(1/5.),3))*(.5*mu0+mu0/(mu+mu0+.05)*.5);
- }
+}
+V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
+ double t=trace(d);
+ auto hit=clasts.trace({0,0,eye},d,t>0?t:1.e20);
+ auto solid=models.trace({0,0,eye},d,hit.index>=0?hit.t:t>0?t:1.e20);
+ if(neighbor>=0&&solid.index>=0&&models.faces[solid.index].id>=nearby)return neighborLight(solid,d,sun,counts);
  bool foreground=t>=0||hit.index>=0||solid.index>=0;
  ground+=foreground;
  V col{};
@@ -494,21 +516,7 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
  if(overcast)sun={0,0,1};
  if(solid.index>=0){
    t=solid.t;
-   const auto &f=models.faces[solid.index];
-   V n=models.normal(solid.index,d),p=V{0,0,eye}+d*t+n*.002;
-   if(f.gloss>.4 && n.dot(d)<-.05){
-     // Thin foil is never flat. Crumple the normal, not the outline.
-     V c=n+V{vol(p*5,4),vol(p*5+V{9,2,4},4),vol(p*5+V{3,8,1},4)}*(.9*(f.gloss-.4)/.6+.25);
-     if(c.dot(d)<0)n=c.unit();
-   }
-   V paint=models.paint(solid.index,p,t*px,n,d)*f.color;
-   double light=max(0.,n.dot(sun));
-   if(overcast)light=.45+.55*max(0.,n.z);
-   else if(light>0 && (models.blocks(p,sun)||clasts.blocks(p,sun)))light=0;
-   // Shadows on a model are lit by the ground around it and, under an atmosphere, by the sky.
-   V fill=overcast?V{}:(base*(.5*(1-n.z)*max(0.,sun.z))+hue*(.17*sat(haze/1.8)*(1+n.z))+white*.012)*smooth(sun.z*8);
-   double glint=light>0&&!overcast?f.gloss*pow(sat(n.dot((sun-d).unit())),60)*1.2:0;
-   col=aether.on?paint*(beam*light+aetherUp*(.6+.4*n.z))+beam*white*glint:beam*(paint*(white*light+fill)+white*glint);
+   col=modelLight(solid.index,d,t,sun);
  }else if(hit.index>=0){
    t=hit.t;
    V point=V{0,0,eye}+d*t;
@@ -540,6 +548,8 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
  for(auto &f:features)if(f.kind==0)col=plume(col,d,t>0?t:1.e10,f);
  return col;
 }
+// ground.hpp replaces the function that finds the color of a ray where a scene asks for it.
+V (*lens)(V,V,DiskCount*,unsigned long long&,V)=pixel;
 // Add stars as points of light. Terrain, rocks, models, planets, rings and plumes in front of
 // each one are found by asking what a white background would contribute in its direction.
 V drift{};         // How far the sky turns while the shutter is open: axis times angle.
@@ -582,7 +592,7 @@ void scatterStars(vector<float> &out,V F,V right,V up,V sun){
    if(pass==1&&fabs(a.y-b.y)<.03&&a.y>=0&&b.y>=0)open[i]=(a+b)*.5;
    else{
      vector<DiskCount> unused(planets.size());unsigned long long none=0;
-     open[i]=pixel(d,sun,unused.data(),none,white)-pixel(d,sun,unused.data(),none,{});
+     open[i]=lens(d,sun,unused.data(),none,white)-lens(d,sun,unused.data(),none,{});
    }
    // A pixel at the edge of a flat sensor covers less sky.
    seen[i]=stars[i].light*open[i]*(clear(d)*scale);
@@ -608,6 +618,10 @@ void scatterStars(vector<float> &out,V F,V right,V up,V sun){
    }
  }
 }
+double readnum();V readv();
+#ifndef main // Studies include this file for its tools and bring their own ground.
+#include "ground.hpp"
+#endif
 double readnum(){double a;if(scanf("%lf",&a)!=1)exit(4);return a;}
 V readv(){return {readnum(),readnum(),readnum()};}
 vector<V> anchors;
@@ -677,6 +691,9 @@ int extend(string folder,V &key,double &keyRad){
    if(!load(folder+"/glow",glow.map.data(),glow.map.size()*4))return 9;
    drift=readv();
  }
+#ifndef main
+ return ground::read();
+#endif
  return 0;
 }
 int main(int argc,char**argv){
@@ -708,10 +725,22 @@ int main(int argc,char**argv){
  V key=sun;double keyRad=solarRad;
  reach=spacing*(N/2-2);
  if(argc==5){int e=extend(argv[4],key,keyRad);if(e)return e;}
- eye=height(0,0,0)+sensorHeight;
+ px=2*tan(hfov*rad*.5)/W;
+#ifndef main
+ if(ground::style.on)ground::raise(az,hfov,key);
+#endif
+ auto stand=[](double x,double y,double fp){
+#ifndef main
+   if(ground::style.on)return ground::pyramid.height(x,y);
+#endif
+   return height(x,y,fp);};
+ eye=stand(0,0,0)+sensorHeight;
  // Models arrive with z above the ground at their anchor point.
  if(!models.faces.empty()){
-   for(size_t i=0;i<anchors.size();i++)if(anchors[i].x<1e8)models.faces[i].a.z+=height(anchors[i].x,anchors[i].y,.05);
+#ifndef main
+   if(ground::style.on)ground::park(anchors);else
+#endif
+   for(size_t i=0;i<anchors.size();i++)if(anchors[i].x<1e8)models.faces[i].a.z+=stand(anchors[i].x,anchors[i].y,.05);
    models.finish();
  }
  // Nobody parks on a boulder. Keep the footprint of each model free of anything bigger than a fist.
@@ -727,8 +756,10 @@ int main(int argc,char**argv){
    for(auto &p:parked)if(s>.09&&hypot(x-p[0],y-p[1])<p[2]*.85+s)return true;
    return false;
  };
+#ifndef main
+ if(ground::style.on){ground::scatter(clasts.taken,az,hfov);ground::start();}else
+#endif
  clasts.make([](double x,double y){return height(x,y,0.);},abundance,0,boulders);
- px=2*tan(hfov*rad*.5)/W;
  V F=direction(az,el),right=direction(az+90,0),up=direction(az,el+90);
  vector<float> out(W*H*3);
  // One writer per scanline avoids atomics and thread-count dependence.
@@ -758,7 +789,7 @@ int main(int argc,char**argv){
          behind=behind+glow.at(turned(d,.5-t))*(clear(d)/n);
        }
      }
-     col=col+pixel(d,solarSample(axisX,axisY,q,j*W+i,key,keyRad),counts,ground[j],behind);
+     col=col+lens(d,solarSample(axisX,axisY,q,j*W+i,key,keyRad),counts,ground[j],behind);
    }
    col=col*(expos/spp);
    int k=(j*W+i)*3;out[k]=col.x;out[k+1]=col.y;out[k+2]=col.z;
