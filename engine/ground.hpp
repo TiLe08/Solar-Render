@@ -188,19 +188,26 @@ Wall wall(double x,double y){
  // A coarse map smears a wall into a ramp, so there a gentler slope already means rock.
  double smear=style.air?ease(60,500,known(max(abs(x),abs(y)))):0;w.steep=style.cliffs*ease(mix(.68,.42,smear),mix(1.15,.80,smear),w.lean);return w;
 }
-double cut(V p,double foot,const Wall &w){return w.steep*rock::carve(p.x+offx,p.y+offy,p.z+zero+(p.x*p.x+p.y*p.y)/(2*R),max(foot,.26),strata);}
+// Joints and beds waver a little, as if rock had crumbled along them. Ruler-straight ones look drawn.
+double cut(V p,double foot,const Wall &w){
+ double X=p.x+offx,Y=p.y+offy,Z=p.z+zero+(p.x*p.x+p.y*p.y)/(2*R),a=0,b=0;
+ for(double l=1.7,k=.26;l>max(2*foot,.12);l*=.4,k*=.45){a+=k*rock::wave(X/l,Y/l,Z/l,seed+601);b+=k*rock::wave(X/l,Y/l,Z/l,seed+607);}
+ return w.steep*rock::carve(X+a,Y+b,Z+.8*a-.5*b,max(foot,.26),strata);
+}
 bool solid(V p,double foot,const Wall &w,double &c){c=w.steep>0?cut(p,foot,w):0;return p.z<pyramid.height(p.x+w.out.x*c,p.y+w.out.y*c);}
 double find(V o,V d,double far,double foot,double spread,double skip=0){
  double t=pyramid.trace(o.x,o.y,o.z,d.x,d.y,d.z,far,skip);if(!walls)return t;
+ // Steps of uneven length, so that grazing rays leave no rings.
+ terra::Dice dice{terra::stir(uint32_t(fabs(d.x+o.x)*7.3e6)*7919u^uint32_t(fabs(d.y+o.y)*7.3e6)*104729u^uint32_t(fabs(d.z+o.z)*7.3e6))};
  for(int turn=0;turn<24&&t>=0;turn++){
    V p=o+d*t;Wall w=wall(p.x,p.y);double f=foot+spread*t,before=t;if(w.steep<=0||f>12)return t;
    bool left=false;
-   for(int i=0;i<140;i++){
+   for(int i=0;i<170;i++){
      p=o+d*t;w=wall(p.x,p.y);double over=p.z-pyramid.height(p.x,p.y),c;if(over>0&&i){left=true;break;}
      if(solid(p,f,w,c)){
        double a=before,b=t;if(i)for(int s=0;s<6;s++){double m=.5*(a+b),e;V q=o+d*m;if(solid(q,f,wall(q.x,q.y),e))b=m;else a=m;}
        return i?a:t;}
-     before=t;t+=max(max(f,.04)*(1+.04*i),.25*(c+over/max(.5,w.lean)));if(t>far)return -1;
+     before=t;t+=max(max(f,.04)*(1+.04*i),.22*(c+over/max(.5,w.lean)))*(.6+.8*dice());if(t>far)return -1;
    }
    if(!left)return t;
    t=pyramid.trace(o.x,o.y,o.z,d.x,d.y,d.z,far,t);
