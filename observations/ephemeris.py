@@ -32,6 +32,9 @@ NEWER_IAU = dict(
     BODY502_RADII=[1562.6, 1560.3, 1559.5], BODY503_RADII=[2631.2]*3, BODY504_RADII=[2410.3]*3,
     BODY599_PM=[284.95, 870.536, 0.], BODY602_PM=[6.32, 262.7318996, 0.],
     BODY899_PM=[249.978, 541.1397757, 0.],
+    # The north pole of Pluto changed sides in 2009. Its maps from New Horizons use the new one.
+    BODY999_POLE_RA=[132.993], BODY999_POLE_DEC=[-6.163], BODY999_PM=[302.695, 56.3625225], BODY999_RADII=[1188.3]*3,
+    BODY901_POLE_RA=[132.993], BODY901_POLE_DEC=[-6.163], BODY901_PM=[122.695, 56.3625225], BODY901_RADII=[606.]*3,
     BODY401_POLE_RA=[317.67071657, -.10844326], BODY401_POLE_DEC=[52.88627266, -.06134706],
     BODY401_PM=[35.18774440, 1128.84475928, 12.72192797/36525**2],
     BODY401_NUT_PREC_RA=[-1.78428399, .02212824, -.01028251, -.00475595],
@@ -158,6 +161,8 @@ class Ephemeris:
         """Geometric position (km) and velocity (km/s) from the solar system barycenter."""
         p = v = np.zeros(3)
         node = body
+        if body in (901, 999):
+            return self.pluto(body, et)
         while node != 0:
             urls = [PLANETS] if node < 100 or node in (199, 299, 301, 399) else SYSTEMS.get(node//100, [])
             for url in urls:
@@ -170,6 +175,19 @@ class Ephemeris:
             a, b = k.evaluate(s, et)
             p, v, node = p+a, v+b, s[1]
         return p, v
+
+    def pluto(self, body, et):
+        """No satellite kernel for this system is public here. Use its mutual tidal lock.
+
+        Charon stays above one meridian of Pluto on a circular orbit of 19,596 km radius
+        (Brozovic et al. 2015, doi 10.1016/j.icarus.2014.03.015), with 0.1085 of the mass. The
+        meridian, 1.5 degrees east, is fitted to one JPL Horizons reply for 2025. Expect
+        errors up to about 1.5 degrees at other dates.
+        """
+        share = -.1085 if body == 999 else .8915
+        at = lambda t: self.frame(999, t).T@[19596.*share*cos(.02611), 19596.*share*sin(.02611), 0.]
+        p, v = self.state(9, et)
+        return p+at(et), v+(at(et+60)-at(et-60))/120
 
     def frame(self, body, et):
         """Rotation from ICRF to the body-fixed, planetocentric, east-positive frame."""
@@ -287,6 +305,28 @@ def table(body, target, lat, east, height_m, utc, online=False):
     out.update(az=degrees(atan2(x, y)) % 360, el=degrees(asin(max(-1., min(1., z)))),
                observer_axes_km=axes, **record(e, body, target, utc))
     return out
+
+
+NAMES = {10: 'Sun', 199: 'Mercury', 299: 'Venus', 301: 'Moon', 399: 'Earth', 401: 'Phobos', 402: 'Deimos',
+         499: 'Mars', 501: 'Io', 502: 'Europa', 503: 'Ganymede', 504: 'Callisto', 599: 'Jupiter', 601: 'Mimas',
+         602: 'Enceladus', 603: 'Tethys', 604: 'Dione', 605: 'Rhea', 606: 'Titan', 607: 'Hyperion',
+         608: 'Iapetus', 699: 'Saturn', 701: 'Ariel', 702: 'Umbriel', 703: 'Titania', 704: 'Oberon',
+         705: 'Miranda', 799: 'Uranus', 801: 'Triton', 899: 'Neptune', 901: 'Charon', 999: 'Pluto'}
+
+
+def flyby(target, center, utc, online=False):
+    """Appearance of a body from the center of another, with the fields of engine.flyby.decode."""
+    if center < 0:
+        raise ValueError('Spacecraft trajectories need JPL Horizons')
+    e = shared(online)
+    et = seconds(utc)
+    position, velocity = e.state(center, et)
+    out = view(e, position, velocity, target, et)
+    return dict(target=NAMES.get(target, str(target)), observer=NAMES.get(center, str(center)),
+                axes_km=out['axes_km'], distance_km=out['distance_km'], diameter_error_deg=0.,
+                observer_east_lat=[out['sub_east'], out['sub_lat']], sun_east_lat=[out['sun_east'], out['sun_lat']],
+                phase_deg=out['phase'], phase_error_deg=0., native_longitude='East', reported_diameter_deg=out['diameter'],
+                table=None, **record(e, center, target, utc))
 
 
 def record(e, body, target, utc):

@@ -1,0 +1,19 @@
+{
+ "id": 705,
+ "name": "Miranda",
+ "parent": 799,
+ "disk": {
+  "color": [0.31, 0.301, 0.288]
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.31, 0.301, 0.288],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 1.94
+ },
+ "places": {
+  "verona-rupes": [-18.3, 347.8]
+ }
+}

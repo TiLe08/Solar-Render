@@ -1,0 +1,25 @@
+{
+ "id": 601,
+ "name": "Mimas",
+ "parent": 699,
+ "disk": {
+  "color": [0.92, 0.906, 0.879],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Saturn/Mimas/Cassini/Mimas_PDS_8ppd_dd360.tif",
+   "west": 0,
+   "credit": "NASA/JPL/Space Science Institute/USGS, Cassini ISS mosaic, 8 ppd",
+   "contrast": 0.3
+  }
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.782, 0.773, 0.754],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 0.77
+ },
+ "places": {
+  "herschel": [-1.4, 248.2]
+ }
+}

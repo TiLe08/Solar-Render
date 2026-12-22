@@ -8,7 +8,7 @@ In a Linux environment with a C++17 compiler and OpenMP, run these commands from
 
 ```bash
 python3 -m pip install -r requirements.txt scipy
-bash dis_mons/render.sh
+bash bodies/io/dis_mons/render.sh
 ```
 
 The first run downloads about 78 MB of public JunoCam and HST data and verifies each file against sources.json. It reads cached JPL tables, solves the viewpoint, prepares the surface and sky textures, compiles the CPU renderer and checks the projected alignment and actual terrain mask. Inputs and terrain tiles are cached under .build/dis-mons. Allow about 2 GB of free disk and 4 GB of free memory. Results go to results/dis-mons with a PNG, geometry and validation JSON, the shadow measurements and a linear RGB plus coverage float buffer. The script reuses the same working directory on repeat runs. Run one instance at a time.
@@ -29,13 +29,13 @@ The foreground uses the common fragments.hpp geometry with relative density 1.85
 Use the same Python environment as above. From the repository root, render a preview pair or the full pair with either command.
 
 ```bash
-bash dis_mons/above.sh both preview
-bash dis_mons/above.sh both final
+bash bodies/io/dis_mons/above.sh both preview
+bash bodies/io/dis_mons/above.sh both final
 ```
 
 The two profiles use the same site, UTC, lighting, clouds, lens and foreground. Choose `spire` instead of `both` for the sharp illustrative shape from the earlier shot. Choose `clear` for a broad reconstruction that uses the preliminary 81 × 33 km block dimensions and a normalized shadow profile. The profile does not determine the full terrain. The unknown orientation, flank slopes, nominal peak location and local plain elevation can all change the result. The small-scale deposits and clasts are sample realizations.
 
-The default 0.85° vertical gap uses cached Horizons tables. A custom angle requires fresh tables on the first run, for example `bash dis_mons/above.sh both preview 0.6 --online`. The online option sends site coordinates, target IDs and times to JPL. The solver looks for a station with a specified gap of 0 to 1.6 degrees at the fixed epoch. The image check requires at least one clear pixel row and can reject a small gap. Use a larger angle if the terrain intersects Jupiter. The output folder is results/above-GAP-QUALITY. The code checks the angular solution and compares the frame's actual terrain coverage with an independently calculated conic section of Jupiter. Bounds use column centers. Faint scattered light is excluded.
+The default 0.85° vertical gap uses cached Horizons tables. A custom angle requires fresh tables on the first run, for example `bash bodies/io/dis_mons/above.sh both preview 0.6 --online`. The online option sends site coordinates, target IDs and times to JPL. The solver looks for a station with a specified gap of 0 to 1.6 degrees at the fixed epoch. The image check requires at least one clear pixel row and can reject a small gap. Use a larger angle if the terrain intersects Jupiter. The output folder is results/above-GAP-QUALITY. The code checks the angular solution and compares the frame's actual terrain coverage with an independently calculated conic section of Jupiter. Bounds use column centers. Faint scattered light is excluded.
 
 The default site is 72.2860835° N, 44.4945025° E, about 84.36 km in horizontal tangent distance from the assumed peak. The summit is only 2.08° high from this station. The 49.5° rectilinear horizontal field and 6.5° camera pitch give a 3840 × 2880 final image. The nominal peak is centered in azimuth. Its vertical separation is measured from the geometric outline on that azimuth, including unlit parts. Its appearance below the visible clouds depends on phase. The JSON files also report how the gap changes if the summit height is varied while the camera remains fixed. These are sensitivity scenarios, not a statistical confidence interval.
 

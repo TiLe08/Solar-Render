@@ -1,0 +1,25 @@
+{
+ "id": 504,
+ "name": "Callisto",
+ "parent": 599,
+ "disk": {
+  "color": [0.2, 0.18, 0.155],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Jupiter/Callisto/callisto00n180.png.ovr",
+   "west": 0,
+   "credit": "NASA/JPL/USGS, Voyager and Galileo mosaic",
+   "contrast": 0.8
+  }
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.18, 0.165, 0.145],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1,
+  "exposure": 3.33
+ },
+ "places": {
+  "valhalla": [14.7, 304.0]
+ }
+}

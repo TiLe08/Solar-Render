@@ -1,0 +1,28 @@
+{
+ "id": 401,
+ "name": "Phobos",
+ "parent": 499,
+ "disk": {
+  "color": [0.075, 0.068, 0.061],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Phobos/phobos-cylindrical_dd360_cog.tif",
+   "west": 0,
+   "credit": "NASA/USGS/Stooke, Viking and Phobos 2 mosaic"
+  }
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.074, 0.067, 0.061],
+  "roughness": 0.9,
+  "fragment_density": 0.9,
+  "craters": 1.0,
+  "exposure": 4.6
+ },
+ "shape": {
+  "url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/base/dems/PHOBOS_K275_DLR_V02.bds",
+  "credit": "DLR/ESA Mars Express shape model (Willner et al. 2014)"
+ },
+ "places": {
+  "stickney": [1.0, 311.0]
+ }
+}

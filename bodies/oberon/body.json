@@ -1,0 +1,16 @@
+{
+ "id": 704,
+ "name": "Oberon",
+ "parent": 799,
+ "disk": {
+  "color": [0.28, 0.272, 0.26]
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.28, 0.272, 0.26],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 2.14
+ }
+}

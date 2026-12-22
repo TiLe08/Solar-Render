@@ -1,10 +1,11 @@
 """One-prompt and JSON batch driver. Python 3.10+ and a C++17/OpenMP compiler."""
 from engine.view import *
+from observations import worlds
 import argparse,sys,traceback
 from PIL import ImageDraw
 
-SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','framing.py','limb.py','imaging.py'))+tuple(
-    'observations/'+n for n in ('sky.py','terrain.py','prepare.py'))
+SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py'))+tuple(
+    'observations/'+n for n in ('atlas.py','worlds.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
 
 def parse(text):
     s=text.strip()
@@ -39,7 +40,7 @@ def rgb(v):
     for x in v:number(x,0,1)
 
 def validate(p):
-    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m')
+    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters models world')
     if p.get('profile','classic') not in ('classic','photo'):
         raise ValueError('Choose classic or photo profile')
     if 'compose' in p:
@@ -61,7 +62,9 @@ def validate(p):
     else:
         if 'station' in p:raise ValueError('No station for custom coordinates')
         number(p['lat'],-90,90);number(p['east'],-360,360)
-        if type(p['body'])!=int or p['body']<=0:raise ValueError('Use a numeric Horizons body ID')
+        if 'world' in p:
+            if 'body' in p or 'targets' in p or 'terrain' in p:raise ValueError('A world scene has no body, targets or measured terrain')
+        elif type(p['body'])!=int or p['body']<=0:raise ValueError('Use a numeric Horizons body ID')
         if 'utc' not in p:raise ValueError('Custom sites require utc')
     if 'pack' in p and (not isinstance(p['pack'],str) or not re.fullmatch('[a-zA-Z0-9_-]+',p['pack'])):
         raise ValueError('Use a data pack basename.')
@@ -81,8 +84,16 @@ def validate(p):
     if p.get('material','rock') not in ('rock','ice'):raise ValueError('Supported materials are rock and ice')
     for key in ('sky_rgb','albedo'):
         if key in p:rgb(p[key])
-    for key,lo,hi in [('roughness',0,2),('fragment_density',0,4),('exposure',.0001,2000),('haze',0,4)]:
+    for key,lo,hi in [('roughness',0,2),('fragment_density',0,4),('craters',0,1),('haze',0,4)]:
         if key in p:number(p[key],lo,hi)
+    if p.get('exposure')!='auto' and 'exposure' in p:number(p['exposure'],.0001,1e6)
+    if p.get('terrain','real') not in ('real','auto'):raise ValueError('terrain accepts real or auto. Leave it out for synthetic relief')
+    if 'terrain' in p and ('pack' in p or 'survey_m' in p):raise ValueError('Use terrain or a local pack, never both')
+    if not isinstance(p.get('models',[]),list):raise ValueError('Expected list for models')
+    for m in p.get('models',[]):
+        checked(m,'name east north up az scale')
+        for key,lo,hi in [('east',-5000,5000),('north',-5000,5000),('up',-100,1000),('az',-360,360),('scale',.001,1000)]:
+            if key in m:number(m[key],lo,hi)
     cam=p.get('camera',{});checked(cam,'az el hfov')
     for key,lo,hi in [('az',-360,360),('el',-90,90),('hfov',1,145)]:
         if key in cam:number(cam[key],lo,hi)
@@ -133,7 +144,7 @@ def sheet(paths,out):
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def geometry(p, online):
-    g=solution(p['site'],p.get('station',0),p.get('utc'),online) if 'site' in p else custom(p,online)
+    g=worlds.geometry(p) if 'world' in p else solution(p['site'],p.get('station',0),p.get('utc'),online) if 'site' in p else custom(p,online)
     if 'survey_m' in p:
         # Keep the solar ephemeris origin explicit. No distant body is drawn.
         g.update(planet=None, targets=[], survey_height_above_ground_m=p['survey_m'])
@@ -165,7 +176,6 @@ def run(plan,out,online=False,strict=False,defaults=None,resolve=False):
             if p.get('pack')=='auto':
                 p['pack']=terrain.fetch(g,online)
             if p['strict'] and not (p.get('pack') or g['site']=='apollo17'):raise ValueError('Measured DEM required. No checked elevation pack at this site.')
-            if g['sun']['el']<=0:print('Warning: Sun below horizon. No indirect night lighting model.')
             pack=p.get('pack',g['site'])
             if not re.fullmatch('[a-zA-Z0-9_-]+',pack):raise ValueError('Invalid pack name')
             fp=ROOT/'data'/(pack+'.npz')
@@ -184,7 +194,7 @@ def run(plan,out,online=False,strict=False,defaults=None,resolve=False):
                 state='cached'
             else:
                 print(f'[{i}/{len(jobs)}] {name}  {g["utc"]}   Sun {g["sun"]["el"]:.2f} deg',flush=True)
-                info=draw(g,p,exe,file)
+                info=draw(g,p,exe,file,online)
                 if p.get('linear'):info['linear_sha256']=digest(linear_file)
                 if fp.exists():info['pack_sha256']=digest(fp)
                 info.update(png_sha256=digest(file),code_sha256=version)

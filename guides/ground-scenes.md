@@ -4,7 +4,7 @@ Plan a scene from a natural-language request and check it against the numerical 
 
 ## Stellar lensing
 
-For a resolved star behind a nonrotating compact lens, use the [finite-source renderer](lensing/README.md). Start with `python -m lensing.render preview` and inspect the companion JSON files. Separate the inferred stellar properties and orbital fit from the chosen local camera position. The example assumes a single black hole. Its source remains a candidate.
+For a resolved star behind a nonrotating compact lens, use the [finite-source renderer](../black_holes/lensing/README.md). Start with `python -m black_holes.lensing.render preview` and inspect the companion JSON files. Separate the inferred stellar properties and orbital fit from the chosen local camera position. The example assumes a single black hole. Its source remains a candidate.
 
 ## Instructions to the scene planner
 
@@ -30,16 +30,16 @@ Translate the request into one JSON object or a JSON array, without comments. Fo
 
 ## A planet above a landmark
 
-Use the [Dis Mons example](dis_mons/README.md) to solve for a station and to test how changing the landmark height alters the predicted gap. Distinguish the direction to the planet center from the lower geometric limb and the visible sunlit shape. Keep site and epoch in the evidence. Report unknown summit heights and elevations along the line of sight. A good ephemeris alone does not establish a clear view.
+Use the [Dis Mons example](../bodies/io/dis_mons/README.md) to solve for a station and to test how changing the landmark height alters the predicted gap. Distinguish the direction to the planet center from the lower geometric limb and the visible sunlit shape. Keep site and epoch in the evidence. Report unknown summit heights and elevations along the line of sight. A good ephemeris alone does not establish a clear view.
 
 For other targets, `--inspect-sky` reports additional oblate geometry when pole and radii are available. `central_lower_limb_elevation_deg` gives the vertical great-circle elevation directly under the center, undefined at zenith and nadir. `plane_clearance_km` measures signed distance from the modeled body to each camera plane and local horizontal. Positive numbers on every plane mean the complete spheroid fits. Terrain occultation still requires a rendered mask. Rings and atmospheric extensions are excluded.
 
 ## Unified agent command
 
-Run `python solar.py surface --file examples/neptune.json`. Use a preset directly for less work, such as `python solar.py apollo17 --strict --target earth`. Add `--view detail` for a close-up. The agent command defaults to 640 × 512 with 1 sample, standard to 1200 × 960 with 4 samples and final to 1920 × 1536 with 9 samples. Explicit width, height and spp in a file take precedence over quality defaults. Keep them out of reusable jobs. `--size WIDTH HEIGHT` overrides both dimensions. Preserve aspect ratio when scaling up. Use `--linear` for exposed float32 RGB before display processing.
+Run `python solar.py surface --file bodies/triton/scenes/hili-neptune.json`. Use a preset directly for less work, such as `python solar.py apollo17 --strict --target earth`. Add `--view detail` for a close-up. The agent command defaults to 640 × 512 with 1 sample, standard to 1200 × 960 with 4 samples and final to 1920 × 1536 with 9 samples. Explicit width, height and spp in a file take precedence over quality defaults. Keep them out of reusable jobs. `--size WIDTH HEIGHT` overrides both dimensions. Preserve aspect ratio when scaling up. Use `--linear` for exposed float32 RGB before display processing.
 
 - `"compose":{"target":899,"view":"landscape"}` fits an existing sky disk with foreground. The detail option aims to cover 60% of the short dimension. Omit camera and frame when using compose. A disk crossing the local horizontal or a lens outside 1–145° needs manual treatment. Account for rings and other features separately.
-- `"profile":"photo"` enables mild optical spread and a common highlight scale. `"classic"` keeps the per-channel display response of run.py.
-- `"survey_m":15500` specifies an elevated camera in meters above the DEM at the scene center. See examples/apollo-survey.json. The camera must point into the patch. No additional relief, fragments or sky disks are rendered. A conservative range bound rejects incomplete coverage. Solar direction is taken from the ground observer. This is a local terrain study with a hypothetical observer. For an actual spacecraft position use [flyby](OBSERVATIONS.md).
+- `"profile":"photo"` enables mild optical spread and a common highlight scale. `"classic"` keeps the per-channel display response of engine/run.py.
+- `"survey_m":15500` specifies an elevated camera in meters above the DEM at the scene center. See bodies/moon/scenes/apollo-survey.json. The camera must point into the patch. No additional relief, fragments or sky disks are rendered. A conservative range bound rejects incomplete coverage. Solar direction is taken from the ground observer. This is a local terrain study with a hypothetical observer. For an actual spacecraft position use [flyby](../observations/README.md).
 
-Use `--plan` to see a short geometry summary, or redirect `--plan --json` to a local file for programmatic analysis. Each successful job writes plan.json. The scene field can be copied into a new request. For one or more fixed cameras in one batch use run.py. Check the actual map source even with strict enabled.
+Use `--plan` to see a short geometry summary, or redirect `--plan --json` to a local file for programmatic analysis. Each successful job writes plan.json. The scene field can be copied into a new request. For one or more fixed cameras in one batch use engine/run.py. Check the actual map source even with strict enabled.

@@ -1,0 +1,16 @@
+{
+ "id": 702,
+ "name": "Umbriel",
+ "parent": 799,
+ "disk": {
+  "color": [0.24, 0.233, 0.223]
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.24, 0.233, 0.223],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 2.5
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "title": "TRAPPIST-1",
+ "star": {"radius_sun": 0.1192, "teff_k": 2566},
+ "planets": {
+  "b": {"radius_earth": 1.116, "period_d": 1.510826, "a_au": 0.01154, "t0_bjd": 2457257.55044},
+  "c": {"radius_earth": 1.097, "period_d": 2.421937, "a_au": 0.01580, "t0_bjd": 2457258.58728},
+  "d": {"radius_earth": 0.788, "period_d": 4.049219, "a_au": 0.02227, "t0_bjd": 2457257.06768},
+  "e": {"radius_earth": 0.920, "period_d": 6.101013, "a_au": 0.02925, "t0_bjd": 2457257.82771},
+  "f": {"radius_earth": 1.045, "period_d": 9.207540, "a_au": 0.03849, "t0_bjd": 2457257.07426},
+  "g": {"radius_earth": 1.129, "period_d": 12.352446, "a_au": 0.04683, "t0_bjd": 2457257.71462},
+  "h": {"radius_earth": 0.755, "period_d": 18.772866, "a_au": 0.06189, "t0_bjd": 2457249.60676}
+ },
+ "ground": {"material": "rock", "albedo": [0.17, 0.155, 0.14], "roughness": 0.85, "fragment_density": 0.9, "craters": 0.4},
+ "source": "https://arxiv.org/abs/2010.01074",
+ "credit": "Agol et al. 2021, Planetary Science Journal 2, 1",
+ "license": "Facts from the cited paper",
+ "assumptions": [
+  "Tidally locked rotation: the star stands still above longitude 0.",
+  "Circular, coplanar orbits. Transit-timing variations are ignored, so siblings can be hours off their true position.",
+  "No atmosphere and a basalt-like ground. Neither is known."
+ ]
+}

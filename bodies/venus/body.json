@@ -1,0 +1,34 @@
+{
+ "id": 299,
+ "name": "Venus",
+ "parent": 10,
+ "disk": {
+  "color": [0.8, 0.73, 0.58],
+  "atmosphere_limb": 0.15
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.11, 0.095, 0.08],
+  "roughness": 0.55,
+  "fragment_density": 1.2,
+  "craters": 0,
+  "exposure": 3.6
+ },
+ "elevation": [
+  {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Venus_Magellan_Topography_Global_4641m_v02.tif",
+   "credit": "NASA/USGS, Magellan altimetry, 4.6 km"
+  }
+ ],
+ "atmosphere": {
+  "opaque": true,
+  "beam": [1.0, 0.6, 0.24],
+  "sky_rgb": [0.235, 0.15, 0.05],
+  "sight_m": 6000,
+  "note": "Surface light is diffuse and orange. Color after Venera 13 lander spectra. The Sun and all other bodies are hidden."
+ },
+ "places": {
+  "maxwell": [65.2, 3.3],
+  "venera13": [-7.5, 303.5]
+ }
+}

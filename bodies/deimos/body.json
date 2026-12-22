@@ -1,0 +1,25 @@
+{
+ "id": 402,
+ "name": "Deimos",
+ "parent": 499,
+ "disk": {
+  "color": [0.076, 0.069, 0.06],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Deimos/deimoscyl4_cog.tif",
+   "west": 0,
+   "credit": "NASA/USGS/Stooke, Viking mosaic"
+  }
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.075, 0.068, 0.06],
+  "roughness": 0.6,
+  "fragment_density": 0.5,
+  "craters": 0.5,
+  "exposure": 4.6
+ },
+ "shape": {
+  "url": "https://asc-isisdata.s3.us-west-2.amazonaws.com/usgs_data/base/dems/DEIMOS_K005_THO_V01.bds",
+  "credit": "Thomas et al., Viking control-point shape model"
+ }
+}

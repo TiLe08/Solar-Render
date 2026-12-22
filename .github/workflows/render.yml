@@ -16,7 +16,7 @@ on:
         options: [Preview, Standard, Final]
   push:
     branches: [main]
-    paths: ['*.py', '*.cpp', 'requirements.txt', 'tests/**', 'examples/**', 'data/**', '.github/workflows/render.yml']
+    paths: ['**.py', '**.cpp', '**.hpp', '**.json', 'requirements.txt', 'bundle.txt', 'tests/**', 'data/**', '.github/workflows/render.yml']
 
 permissions:
   contents: read
@@ -43,7 +43,7 @@ jobs:
         env:
           SCENE: ${{ inputs.scene }}
           QUALITY: ${{ inputs.quality }}
-        run: python cloud.py --scene "$SCENE" --quality "$QUALITY" --summary "$GITHUB_STEP_SUMMARY"
+        run: python -m engine.cloud --scene "$SCENE" --quality "$QUALITY" --summary "$GITHUB_STEP_SUMMARY"
       - name: First image
         if: github.event_name == 'workflow_dispatch' && success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

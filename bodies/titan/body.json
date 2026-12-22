@@ -1,0 +1,27 @@
+{
+ "id": 606,
+ "name": "Titan",
+ "parent": 699,
+ "disk": {
+  "color": [0.4, 0.26, 0.085],
+  "atmosphere_limb": 1.3
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.16, 0.105, 0.055],
+  "roughness": 0.45,
+  "fragment_density": 1.3,
+  "craters": 0,
+  "exposure": 3.3
+ },
+ "atmosphere": {
+  "opaque": true,
+  "beam": [1.0, 0.62, 0.25],
+  "sky_rgb": [0.235, 0.122, 0.032],
+  "sight_m": 30000,
+  "note": "Methane haze scatters sunlight over the whole sky. Color after the Huygens descent images. The Sun and Saturn are not visible from the ground in ordinary color."
+ },
+ "places": {
+  "huygens": [-10.25, 167.68]
+ }
+}

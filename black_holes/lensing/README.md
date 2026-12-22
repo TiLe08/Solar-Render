@@ -23,9 +23,9 @@ The example uses the single `map_dark` solution (3,814.683 d, e = 0.51132, i = 7
 Use the repository's base Python dependencies and g++ with OpenMP on Linux. Only film mode needs FFmpeg with libx264. Run from the repository root.
 
 ```bash
-python -m lensing.render preview
-python -m lensing.render stills
-python -m lensing.render film
+python -m black_holes.lensing.render preview
+python -m black_holes.lensing.render stills
+python -m black_holes.lensing.render film
 ```
 
 The preview makes two 840 × 600 PNGs. The stills use 4200 × 3000 pixels with 16 samples per pixel. The movie uses 1620 × 1080 at 30 fps. Each run writes images or a movie and matching JSON records under `renders/lensing`. Repeating a mode replaces its outputs. Use `--out DIRECTORY` to keep runs separate. Builds and intermediate tables use a temporary directory.
@@ -34,8 +34,8 @@ The [bundled model](tic147346546.json) contains the stellar parameters, orbit an
 
 ```bash
 mkdir -p requests
-python -m lensing.fit /path/to/release > requests/rebuilt.json
-python -m lensing.render preview --model requests/rebuilt.json
+python -m black_holes.lensing.fit /path/to/release > requests/rebuilt.json
+python -m black_holes.lensing.render preview --model requests/rebuilt.json
 ```
 
 ## Reuse the renderer

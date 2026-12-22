@@ -3,6 +3,8 @@ from observations.sky import *
 from observations import terrain
 from engine import framing
 from engine import imaging
+from engine import lighting,models as meshes
+from observations import atlas
 import subprocess,os,tempfile,shutil
 from PIL import Image,ImageFilter,PngImagePlugin
 
@@ -69,10 +71,13 @@ def camera(g,frame):
 
 def build(work):
     src=ROOT/'engine/render.cpp'
-    digest=hashlib.sha256(src.read_bytes()+(ROOT/'engine/fragments.hpp').read_bytes()).hexdigest()[:16]
+    digest=hashlib.sha256(src.read_bytes()+(ROOT/'engine/fragments.hpp').read_bytes()+(ROOT/'engine/mesh.hpp').read_bytes()).hexdigest()[:16]
     exe=work/('renderer-'+digest)
     if not exe.exists():
-        subprocess.run(['g++','-std=c++17','-O3','-fopenmp',str(src),'-o',str(exe)],check=True)
+        # Build aside and rename, so that jobs started together never run a half-written file.
+        with tempfile.TemporaryDirectory(dir=work) as d:
+            subprocess.run(['g++','-std=c++17','-O3','-fopenmp',str(src),'-o',d+'/renderer'],check=True)
+            os.replace(d+'/renderer',exe)
     return exe
 
 def resolved_camera(g, params):
@@ -99,7 +104,14 @@ def survey_check(g, p, tile, spacing):
                 local_sun_parallax_bound_arcsec=degrees(asin(p['survey_m']/(g['sun']['au']*149597870700.)))*3600)
 
 
-def draw(g,params,exe,out):
+def chart_for(p,cam,width,air,online):
+    """Surface map of a sky object at the resolution this lens can show."""
+    info=atlas.bodies().get(p['id'])
+    if air or not info or 'color' in p:return None,None
+    return atlas.disk(info,p['diameter']/cam['hfov']*width*(1 if cam['hfov']<90 else .7)*pi,online)
+
+
+def draw(g,params,exe,out,online=False):
     k=g['site'];triton=g['body']==801
     name=params.get('pack') or (k if k in SITES else None)
     if name and not re.fullmatch('[a-zA-Z0-9_-]+',name):raise ValueError('Pack must be a basename')
@@ -107,11 +119,16 @@ def draw(g,params,exe,out):
     if params.get('strict') and not dem:raise ValueError('Measured DEM required. No checked elevation pack at this site.')
     cam=resolved_camera(g,params)
     w,h=params['width'],params['height'];spp=params['spp'];seed=params.get('seed',84)
+    known=atlas.bodies()
+    own=known.get(g['body'],{})
+    air=own.get('atmosphere')
     material=params.get('material','ice' if triton else 'rock')
     base=params.get('albedo',[.79,.766,.75] if material=='ice' else [.17,.158,.15])
     haze=params.get('haze',.23 if triton else 0)
     rough=params.get('roughness',1 if triton else .79)
     exposure=params.get('exposure',.69 if material=='ice' else 3.4)
+    automatic='exposure' not in params or exposure=='auto'
+    if exposure=='auto':exposure=own.get('ground',{}).get('exposure',3.4)
     vent=g['vent_xy_m']
     extras=[dict(type='plume',east=vent[0],north=vent[1],radius=445,height=8000,az=270,length=110000,density=.51)] if vent else []
     feats=params.get('features',extras)
@@ -122,15 +139,27 @@ def draw(g,params,exe,out):
         feats=[]
         rough=0
     def vec(p):return direction(p['az'],p['el']).tolist()
+    bodies=g.get('targets',[g['planet']] if g['planet'] else [])
+    for p in bodies:p.setdefault('id',g['parent'])
+    mean={p['id']:p.get('color') or known.get(p['id'],{}).get('disk',{}).get('color') or ([.25,.29,.36] if p['id']==399 else [.4]*3) for p in bodies}
+    light=lighting.resolve(g,mean,air)
+    if automatic and light['kind']!='diffuse sky':
+        # Expose for the light there is, as a camera would. Full Sun keeps the old value.
+        exposure=min(1e6,exposure/max(max(light['beam']),1e-9)**.97)
+    levels,ground=None,None
+    if params.get('terrain')=='real':
+        found=atlas.terrain(own,terrain.map_lat(g),g['east'],g['radius'],None,online)
+        if not found:raise ValueError('No elevation source for this body. Leave out terrain, or add one to its body.json.')
+        levels,ground=found
+        sources,dem,sp=ground['sources'],True,levels[0][0]
     values=[w,h,spp,seed,cam['az'],cam['el'],cam['hfov'],len(tile),sp,g['radius'],rough,haze,exposure,int(material=='rock'),
           *([-v for v in vent] if vent else [0,0]),*base,*params.get('sky_rgb',[.56,.69,.89]),*vec(g['sun']),g['sun']['diameter']]
-    bodies=g.get('targets',[g['planet']] if g['planet'] else [])
     values.append(len(bodies))
     models=[]
     for p in sorted(bodies,key=lambda x:-x['distance_km']):
         num=p.get('id',g['parent'])
-        rgb=p.get('color',{899:[.345,.552,.652],399:[.035,.13,.29],699:[.78,.65,.45],599:[.73,.63,.54]}.get(num,[.5,.49,.48]))
-        rings=p.get('rings',{899:[41000,63000,.003],699:[74500,137000,.72]}.get(num,[0,0,0]))
+        rgb=p.get('color',{899:[.345,.552,.652],399:[.035,.13,.29],699:[.78,.65,.45],599:[.73,.63,.54]}.get(num) or known.get(num,{}).get('disk',{}).get('color') or [.5,.49,.48])
+        rings=p.get('rings',{899:[41000,63000,.003],699:[74500,137000,.72]}.get(num) or known.get(num,{}).get('disk',{}).get('rings',[0,0,0]))
         models.append(dict(id=num,linear_rgb=rgb,rings=rings))
         values.extend([num,*vec(p),*p['solar_enu'],*p['pole_enu'],*rgb,p['distance_km'],*p['radii_km'],*rings])
     values.append(len(feats))
@@ -141,7 +170,28 @@ def draw(g,params,exe,out):
     values.extend([density,params.get('survey_m',1.6)])
     with tempfile.TemporaryDirectory() as d:
         path=Path(d)/'ground';tile.tofile(path);raw=Path(d)/'rgb'
-        subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats')],input=' '.join(map(str,values)),text=True,check=True)
+        def out3(v):return [float(x) for x in v]
+        values+=[*out3(light['beam']),*out3(light['direction']),light['diameter'],params.get('craters',0),
+                 int(bool(air)),*out3(air['sky_rgb'] if air else [0,0,0]),air['sight_m'] if air else 1e30]
+        for m,p in zip(models,sorted(bodies,key=lambda x:-x['distance_km'])):
+            info=known.get(m['id'])
+            chart,source=chart_for(p,cam,w,air,online)
+            q=radians(p.get('sub_east',0))
+            # Longitude zero in local axes, from the pole and the direction back to the viewer.
+            pole=np.array(p['pole_enu']);back=-direction(p['az'],p['el'])
+            meridian=back-pole*(back@pole);size=np.linalg.norm(meridian)
+            meridian=meridian/size if size>1e-9 else unit(np.cross(pole,[.3,.5,.8]))
+            prime=meridian*cos(q)-np.cross(pole,meridian)*sin(q)
+            band=info['disk'].get('atmosphere_limb',0) if info and 'color' not in p else (1 if m['id'] in (399,599,699,799,899) else .3)
+            if chart is not None:chart.astype('f').tofile(path.parent/f"disk{m['id']}")
+            m.update(map=source)
+            values+=[band,*out3(prime),*(chart.shape[1::-1] if chart is not None else (0,0))]
+        values.append(len(levels or []))
+        for i,(step,cells) in enumerate(levels or []):
+            cells.astype('f').tofile(path.parent/f'level{i}');values+=[len(cells),float(step)]
+        rows,placed=meshes.place(params.get('models',[]))
+        rows.tofile(path.parent/'mesh');values.append(len(rows))
+        subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats'),str(path.parent)],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
         if not np.isfinite(a).all():raise ValueError('Non-finite output')
         profile=params.get('profile','classic')
@@ -153,7 +203,7 @@ def draw(g,params,exe,out):
     im=Image.fromarray(rgb)
     info=PngImagePlugin.PngInfo();info.add(b'sRGB',b'\x00');info.add_text('Description','Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
     im.save(out,pnginfo=info)
-    return dict(geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
+    return dict(light=light,terrain=ground,placed_models=placed,geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
                 lighting='Uniform solar disk samples' if spp>1 else 'Central solar ray',
                 settings=params,features=feats,source_files=sources,measured_dem=dem,
                 framing=framing.report(g,cam,w,h),sky_models=models,pack=name,grid_center_height_m=float(tile[len(tile)//2,len(tile)//2,0]),

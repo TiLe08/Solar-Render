@@ -1,10 +1,10 @@
 # Pillan Patera, Io · Eye-level reconstruction
 
-Open [Pillan ground view in Actions](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan-ground.yml). Select **Run workflow** and choose **preview** or **final**. The workflow produces the eye-level PNG, a three-panel comparison of different rim heights and a JSON evidence record. For local rendering use the dependencies below and run `bash pillan/floor.sh final` from the repository root. The scratch directory is `.build/ground` and the final files are in `results/pillan-floor-final`. Use `preview` in place of `final` for a faster run. The older overlook remains available separately.
+Open [Pillan ground view in Actions](https://github.com/TiLe08/Solar-Render/actions/workflows/pillan-ground.yml). Select **Run workflow** and choose **preview** or **final**. The workflow produces the eye-level PNG, a three-panel comparison of different rim heights and a JSON evidence record. For local rendering use the dependencies below and run `bash bodies/io/pillan/floor.sh final` from the repository root. The scratch directory is `.build/ground` and the final files are in `results/pillan-floor-final`. Use `preview` in place of `final` for a faster run. The older overlook remains available separately.
 
 ## Close view from the floor
 
-Run `bash pillan/near.sh preview` or `bash pillan/near.sh final` from the repository root with the dependencies below. Run one at a time because they share `.build/near`. The first run downloads and verifies the PIA02536 JPEG. The script writes `Pillan-Near.png` and `Pillan-Near.json` in `results/pillan-near-preview` or `results/pillan-near-final`. The preview is 1120 × 896 and the final is 3200 × 2560. The ground workflow above still generates the wider comparison.
+Run `bash bodies/io/pillan/near.sh preview` or `bash bodies/io/pillan/near.sh final` from the repository root with the dependencies below. Run one at a time because they share `.build/near`. The first run downloads and verifies the PIA02536 JPEG. The script writes `Pillan-Near.png` and `Pillan-Near.json` in `results/pillan-near-preview` or `results/pillan-near-final`. The preview is 1120 × 896 and the final is 3200 × 2560. The ground workflow above still generates the wider comparison.
 
 The close camera uses the same illustrative November epoch and nominal 440 m relief as the ground view. Its eye point is 1.6 m above the modeled ground at 11.8055444° S, 117.4497923° E. The digits reproduce the offset from the wider camera and do not indicate survey precision. Azimuth is 9°, pitch 14° and horizontal field of view 72°. The model puts the main lip 729 m away horizontally, about 443 m above eye level. The debris fan hides part of the drop. The updated Horizons tables put the Sun 28.43° up and Jupiter 27.46° below the horizon. Only part of the modeled plume is in frame.
 
@@ -29,7 +29,7 @@ The [E11 plume measurements](https://lasp.colorado.edu/mop/files/2018/07/Chapter
 
 ### Reproducing the color inputs
 
-The derived weights and median colors ship with the code. No additional downloads are needed for these inputs during rendering. To check the medians, run `python pillan/materials.py PIA02501.jpg` on the [NASA JPEG](https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia02/pia02501/PIA02501.jpg), credited to NASA/JPL/University of Arizona. To rebuild the observer weights, run `python -m pip download --only-binary=:all: --no-deps colour-science==0.4.6` in a temporary directory, followed by `python pillan/observer.py /path/to/colour_science-0.4.6-py3-none-any.whl` from the repository root. Both inputs are hash checked. The latter script reads the published CIE table from the wheel as data.
+The derived weights and median colors ship with the code. No additional downloads are needed for these inputs during rendering. To check the medians, run `python bodies/io/pillan/materials.py PIA02501.jpg` on the [NASA JPEG](https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia02/pia02501/PIA02501.jpg), credited to NASA/JPL/University of Arizona. To rebuild the observer weights, run `python -m pip download --only-binary=:all: --no-deps colour-science==0.4.6` in a temporary directory, followed by `python bodies/io/pillan/observer.py /path/to/colour_science-0.4.6-py3-none-any.whl` from the repository root. Both inputs are hash checked. The latter script reads the published CIE table from the wheel as data.
 
 ---
 
@@ -43,8 +43,8 @@ For Linux with Python 3.12 and g++ with OpenMP, run these commands from the repo
 
 ```bash
 python -m pip install -r requirements.txt scipy==1.17.0
-bash pillan/render.sh preview
-bash pillan/render.sh final
+bash bodies/io/pillan/render.sh preview
+bash bodies/io/pillan/render.sh final
 ```
 
 The two sizes use separate results directories and share a scratch directory. Run them sequentially. The first run downloads the public Galileo mosaic and checks its SHA-256. For offline use, put the original [PIA02536 JPEG](https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia02/pia02536/PIA02536.jpg) at `.build/pillan/Galileo.jpg`. The two Horizons records are included.

@@ -1,0 +1,28 @@
+# Review a picture before you deliver it
+
+Open the PNG at full size. The checks in the report catch clipping, darkness and hidden targets. They cannot see whether the picture is right.
+
+**As a planetary scientist**
+
+- Is this the right side of the planet, with the right tilt, phase and size? Compare `sub_east`, `sub_lat` and `phase` in plan.json with the picture.
+- Do shadows on the ground, on rocks and on the disk agree on one Sun?
+- Does the ground fit the body? Craters on old airless surfaces, none on Io, Europa or Titan. Rocks of plausible size and number.
+- Is the terrain measured or synthetic here, and does the caption say so? `terrain.spacing_m` is the finest detail that is real.
+- Are unmapped regions of a disk, such as the far side of Pluto or Triton's north, in view? They are filled with a flat color.
+
+**As a physicist**
+
+- Black sky and hard shadows without air. No Sun, planet or star visible from the ground of Venus or Titan.
+- Is the brightness plausible for one exposure? A sunlit planet and a dark moon can not both be perfectly exposed.
+- During an eclipse or at night, does `light.kind` name the source you expect?
+- Plumes, falling water and dust follow gravity and pressure of that body.
+
+**As somebody who dislikes CGI**
+
+- Repeated rocks, tiling patterns, straight terrain edges, visible polygons, noise at shadow borders. Raise `--quality`, change `seed`, or move the camera.
+- Everything equally sharp, equally bright or perfectly centered looks fake. Try a lower target, a longer lens or lower light.
+- Very wide lenses stretch planets near the frame edge.
+
+Fix what you find with the scene JSON, `python solar.py scout` or a change to the engine. Then look again. If the fix would help the next picture too, put it into the toolkit as [CONTRIBUTING.md](../CONTRIBUTING.md) describes.
+
+Deliver the picture together with place, time and lens, the sources from image.json, what is measured, what is modeled, and what you could not verify.

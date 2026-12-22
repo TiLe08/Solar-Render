@@ -5,6 +5,7 @@ kilobytes of it. Every reader in this folder goes through this class, so a secon
 scene at the same place and time needs no network at all.
 """
 import hashlib
+import http.client
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -72,9 +73,15 @@ class Remote:
         if self.meta['etag']:
             # A replaced product must never be mixed with older cached blocks.
             headers['If-Match'] = self.meta['etag']
-        with self._open(headers) as r:
-            data = r.read()
-        if len(data) != hi-lo:
+        for _ in range(4):
+            try:
+                with self._open(headers) as r:
+                    data = r.read()
+            except (http.client.HTTPException, OSError):
+                continue  # The connection dropped in the middle of the block.
+            if len(data) == hi-lo:
+                break
+        else:
             raise ValueError('Incomplete transfer from '+self.url)
         for k in range(first, last+1):
             store(self.folder/str(k), data[(k-first)*self.block:(k-first+1)*self.block])
@@ -90,7 +97,7 @@ class Remote:
             else:
                 runs.append([k, k])
         if runs:
-            with ThreadPoolExecutor(8) as pool:
+            with ThreadPoolExecutor(24) as pool:
                 list(pool.map(lambda run: self._fetch(*run), runs))
 
     def read(self, offset, length):

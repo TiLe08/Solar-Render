@@ -1,0 +1,26 @@
+{
+ "id": 502,
+ "name": "Europa",
+ "parent": 599,
+ "disk": {
+  "color": [0.7, 0.65, 0.56],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Jupiter/Europa/europa00n180.png.ovr",
+   "west": 0,
+   "credit": "NASA/JPL/USGS, Galileo SSI and Voyager mosaic",
+   "contrast": 0.8
+  }
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.68, 0.64, 0.57],
+  "roughness": 0.8,
+  "fragment_density": 0.25,
+  "craters": 0,
+  "exposure": 0.88
+ },
+ "places": {
+  "conamara": [9.7, 87.3],
+  "pwyll": [-25.2, 88.6]
+ }
+}

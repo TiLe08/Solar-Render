@@ -7,10 +7,10 @@ This optional Solar Render extension uses the vectors, hash and volumetric noise
 On Linux, use g++ with OpenMP, Python 3 with numpy, scipy and Pillow, ImageMagick with the convert command, and FFmpeg with libx264 and AAC for the film. Run one of these from the repository root.
 
 ```bash
-bash last-sky/make.sh preview
-bash last-sky/make.sh still
-bash last-sky/make.sh film
-bash last-sky/make.sh both
+bash black_holes/last_sky/make.sh preview
+bash black_holes/last_sky/make.sh still
+bash black_holes/last_sky/make.sh film
+bash black_holes/last_sky/make.sh both
 ```
 
 All generated files go in this directory. The scripts rebuild the sky map and overwrite their own outputs in that directory. The map for the final render takes about 274 MiB. Build products and sky maps can be discarded. The movie script retains a silent version. Different compilers, CPUs and encoders may give slightly different pixels.

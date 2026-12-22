@@ -36,7 +36,7 @@ jobs:
       - name: Test geometry and reconstruct selected profile
         run: |
           python -m unittest discover -s tests -p test_limb.py -v
-          bash dis_mons/above.sh "$PROFILE" "$QUALITY"
+          bash bodies/io/dis_mons/above.sh "$PROFILE" "$QUALITY"
       - name: Illustrated spire
         if: inputs.profile != 'clear'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

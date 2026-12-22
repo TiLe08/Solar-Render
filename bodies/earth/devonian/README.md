@@ -36,4 +36,4 @@ Choose a fresh prefix on each run. The PNG is display-referred, the JSON records
 
 ## Dusk revision
 
-This rendering uses a shallow broken cloud layer, varying valley airlight, a warm ground bounce approximation, rough specular reflections, and curved tips with less regular profiles. The sky and sightline are unchanged. To match the new file settings use `python make.py Bellvale-dusk 3840 14` and `python audit.py Bellvale-dusk`. The [reference frame](../reconstructions/Bellvale-dusk.jpg) is also archived as a lossless original in the reconstruction directory.
+This rendering uses a shallow broken cloud layer, varying valley airlight, a warm ground bounce approximation, rough specular reflections, and curved tips with less regular profiles. The sky and sightline are unchanged. To match the new file settings use `python make.py Bellvale-dusk 3840 14` and `python audit.py Bellvale-dusk`. The [reference frame](../../../gallery/Bellvale-dusk.jpg) is also archived as a lossless original in the reconstruction directory.

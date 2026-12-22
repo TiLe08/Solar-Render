@@ -1,0 +1,55 @@
+{
+ "id": 301,
+ "name": "Moon",
+ "parent": 399,
+ "disk": {
+  "color": [0.135, 0.128, 0.118],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Moon/Clem_UVVIS_Mosaic_Global_256ppd_v02.tif.ovr",
+   "west": -180,
+   "credit": "NASA/USGS, Clementine UVVIS 750 nm mosaic"
+  }
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.13, 0.122, 0.112],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 4.62
+ },
+ "elevation": [
+  {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Apollo17/APOLLO17_DTM_150CM.TIFF",
+   "near": [20.19, 30.77, 0.17],
+   "credit": "NASA/GSFC/ASU, LROC NAC terrain model of Taurus-Littrow, 1.5 m"
+  },
+  {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_safed/LMAP/SouthPolar/ldem_87s_5mpp_cog.tif",
+   "beyond": -87.0,
+   "credit": "NASA LRO LOLA polar DEM, 5 m"
+  },
+  {
+   "url": "https://asc-astropedia.s3.us-west-2.amazonaws.com/Moon/LRO/LOLA/ancillary/LRO_LOLA_DEM_NPolar875_10m.tif",
+   "scale": 0.5,
+   "beyond": 87.6,
+   "credit": "NASA LRO LOLA polar DEM, 10 m"
+  },
+  {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Lunar_LRO_LOLA_Global_LDEM_118m_Mar2014.tif",
+   "scale": 0.5,
+   "credit": "NASA LRO LOLA, 118 m"
+  }
+ ],
+ "places": {
+  "apollo11": [0.67416, 23.47314],
+  "apollo12": [-3.0128, 336.5781],
+  "apollo14": [-3.6459, 342.5281],
+  "apollo15": [26.1324, 3.633],
+  "apollo16": [-8.9734, 15.5011],
+  "apollo17": [20.1911, 30.7723],
+  "shackleton-rim": [-89.78, 204.0],
+  "tycho": [-43.3, 348.7],
+  "copernicus": [9.6, 339.9]
+ }
+}

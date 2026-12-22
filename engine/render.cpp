@@ -5,6 +5,7 @@
 #include <vector>
 #include <cstdint>
 #include <cstdlib>
+#include <string>
 using namespace std;
 constexpr double PI=3.141592653589793, rad=PI/180.;
 double sat(double a){return clamp(a,0.,1.);}
@@ -52,20 +53,52 @@ double vol(V p,int oct=4){
 int W,H,spp,N,material;bool relief;double R,spacing,eye,rough,haze,expos,px,offx,offy,solarRad;
 V sun,base,hue;
 #include "fragments.hpp"
+#include "mesh.hpp"
 fragments::Field clasts;
-struct SkyBody{int kind;V dir,light,pole,color;double d,a,b,r1,r2,strength;};
+mesh::Scene models;
+// Light that reaches the ground: color relative to unobstructed sunlight, zero in a total eclipse.
+V beam{1,1,1};
+double craters=0;          // Abundance of modeled impact craters below the elevation grid.
+bool overcast=false;       // Dense atmosphere: no visible Sun or sky objects, light from the whole dome.
+V veil{};double sight=1e30; // Dome color and the distance over which contrast drops to 1/e.
+struct SkyBody{int kind;V dir,light,pole,color;double d,a,b,r1,r2,strength;
+ double band=1;V prime{},ninety{};int w=0,h=0;vector<float> map{};
+ V paint(V p)const{ // Equirectangular disk map. p is a unit body-centered position.
+   double u=atan2(p.dot(ninety),p.dot(prime))/(2*PI)+.5,v=.5-asin(clamp(p.dot(pole),-1.,1.))/PI;
+   double x=u*w-.5,y=clamp(v*h-.5,0.,h-1.);int i=floor(x),j=floor(y);double f=x-i,g=y-j;
+   auto at=[&](int i,int j){const float *q=&map[(size_t(min(j,h-1))*w+((i%w)+w)%w)*3];return V{q[0],q[1],q[2]};};
+   return mix(mix(at(i,j),at(i+1,j),f),mix(at(i,j+1),at(i+1,j+1),f),g);
+ }
+};
 struct Feature{int kind;double x,y,r,h,angle,extent,density;};
 vector<SkyBody> planets;
 vector<Feature> features;
 struct Cell{float z,r,g,b;};
 vector<Cell> grid;
-template<bool color=false> V sampleGrid(double x,double y){
+struct Level{int n;double step,edge;vector<Cell> cells;};
+vector<Level> levels;      // Optional nested terrain, finest first. The base grid is one of them.
+double reach=0;            // Half width of everything mapped, m.
+template<bool color=false> V sampleOne(const vector<Cell> &grid,int N,double spacing,double x,double y){
  double i=clamp(x/spacing+N/2,0.,N-1.001),j=clamp(y/spacing+N/2,0.,N-1.001);
  const Cell *p=&grid[int(j)*N+int(i)];
  double f=i-int(i),g=j-int(j);
  auto ch=[&](float Cell::*m){return mix(mix(p[0].*m,p[1].*m,f),mix(p[N].*m,p[N+1].*m,f),g);};
  if constexpr(color)return {ch(&Cell::r),ch(&Cell::g),ch(&Cell::b)};
  return {ch(&Cell::z),0,0};
+}
+template<bool color=false> V sampleGrid(double x,double y){
+ if(levels.empty())return sampleOne<color>(grid,N,spacing,x,y);
+ double r=max(abs(x),abs(y));
+ for(size_t k=0;k<levels.size();k++){
+   const Level &l=levels[k];
+   if(k+1<levels.size() && r>=l.edge)continue;
+   V v=sampleOne<color>(l.cells,l.n,l.step,x,y);
+   // Fade into the coarser level over the outer tenth, so that no step shows at the seam.
+   if(k+1<levels.size() && r>.9*l.edge)
+     v=mix(v,sampleOne<color>(levels[k+1].cells,levels[k+1].n,levels[k+1].step,x,y),smooth((r/l.edge-.9)*10));
+   return v;
+ }
+ return {};
 }
 double macro(double x,double y){
  double z=sampleGrid(x,y).x-(sq(x)+sq(y))/(2*R);
@@ -87,8 +120,32 @@ double rubble(double x,double y){
  double edge=max(abs(a)*(1+.29*h),abs(b)*(1+.34*q))+.24*(abs(a)+abs(b));
  return max(0.,min((t-.58)*.44-edge,.054+.036*h+a*.39*q-b*.21*h)*(.98+.41*q));
 }
+// Bowl-shaped impacts, one candidate per cell and size class. Diameters step by 2.6 from
+// 1.4 m to 164 m. Counts fall as the inverse square of diameter, as on a surface saturated
+// with small craters. Depth is up to a fifth of the diameter, less for degraded bowls.
+double impacts(double x,double y,double footprint){
+ double z=0,size=164;
+ for(int k=0;k<6;k++,size/=2.6){
+   if(footprint>size*.3)break;
+   double c=cos(1.1*k+.4),q=sin(1.1*k+.4),cell=size*2.3;
+   double u=(x*c+y*q)/cell+17.3*k,v=(y*c-x*q)/cell+9.1*k;
+   int i=floor(u),j=floor(v);
+   double chance=lattice(i+31*k+7,j+13)*.5+.5;
+   if(chance>.62*craters)continue;
+   double age=lattice(i+5,j+77*k+3)*.5+.5,scale=.45+.55*(lattice(i+211,j+5*k)*.5+.5);
+   double radius=size*.5*scale,room=max(0.,.5-1.45*radius/cell);
+   double a=(u-i-.5-room*lattice(i+3,j+91*k))*cell,b=(v-j-.5-room*lattice(i+61*k,j+17))*cell;
+   double d=sqrt(a*a+b*b)/radius;
+   if(d>1.45)continue;
+   double depth=2*radius*mix(.19,.045,age),rim=.2*depth;
+   double bowl=d<1?(depth+rim)*(d*d-1)+rim:rim*sq(sat((1.45-d)/.45));
+   z+=bowl*sat(2-footprint/(size*.15));
+ }
+ return z;
+}
 double height(double x,double y,double footprint){
  double z=macro(x,y);
+ if(craters>0)z+=impacts(x+offx,y+offy,footprint);
  if(rough==0)return z;
  x+=offx+27.1;y+=offy+3.7;
  double u=.83*x+.56*y,v=.83*y-.56*x;
@@ -116,9 +173,10 @@ double height(double x,double y,double footprint){
 double trace(V d){
  if(d.z>.95 && !relief && features.empty())return -1;
  if(material==0 && d.z>.42 && rough<=1 && !relief && (features.empty()||(features.size()==1&&features[0].kind==0)))return -1;
- double t=.0001,t0=0,limit=spacing*(N/2-2);
- for(int i=0;i<900 && t<limit;i++){
-   double dz=eye+d.z*t-height(d.x*t,d.y*t,t*px*.33);
+ double t=.0001,t0=0,limit=reach,dz=0,gentle=relief&&!levels.empty()?.30:0;
+ int cap=levels.empty()?900:1800;
+ for(int i=0;i<cap && t<limit;i++){
+   dz=eye+d.z*t-height(d.x*t,d.y*t,t*px*.33);
    if(dz<0){
     for(int k=0;k<8;k++){
      double m=.5*(t+t0);
@@ -126,12 +184,14 @@ double trace(V d){
     }return t;
    }
    t0=t;
-   double slope=(t<40?.39:.12)*rough+max(.0,-d.z)+.05;
-   double step=max(max(.004,t*px*1.34),min(max(2.,t*.24),dz*.76/slope));
+   double slope=max(gentle,(t<40?.39:.12)*rough)+max(.0,-d.z)+.05;
+   double step=max(max(.004,t*px*(i<500?1.34:4)),min(max(2.,t*.24),dz*.76/slope));
    if(relief && rough==0)step=min(step,spacing*.4);
    t+=step;
    if(d.z>0 && dz>40 && features.size()<=1 && (features.empty()||features[0].kind==0) && material==0 && !relief)return -1;
- }return -1;
+ }
+ // A grazing ray can run out of steps just above the ground. That is ground, not sky.
+ return t<limit && d.z<0 && dz<40*t*px ? t : -1;
 }
 V surface(V d,double t,V sun){
  double x=d.x*t,y=d.y*t,z=eye+t*d.z,fp=max(.001,px*t*.42);
@@ -143,13 +203,14 @@ V surface(V d,double t,V sun){
  double rock=rubble(u*.83,v*.83)+rubble((.83*u+.56*v)*2.2,(.83*v-.56*u)*2.2);
  double fine=sat(.15/fp);
  n=(n+V{grit,noise(u*49,v*21),0}*(.31*fine*rough)).unit();
- double light=sun.z>0?max(.0,n.dot(sun)):0,occ=0;
+ double light=overcast?.45+.55*max(0.,n.z):sun.z>0?max(.0,n.dot(sun)):0,occ=0;
  for(double k:{.035,.22,1.3,8.}){
    if(k<fp)continue;
    occ+=sat((h(x+k,y)+h(x-k,y)+h(x,y+k)+h(x,y-k)-4*z)/k)*.155;
  }
- if(light>0){
-   double maxr=spacing*(N/2-1);
+ if(light>0 && !overcast){
+   double maxr=reach;
+   if(models.blocks({x,y,z+.01},sun))light=0;
    if(t<350 && clasts.blocks({x,y,z+.00015},sun))light=0;
    for(double s=e*2;light>0 && s<maxr;s*=1.47){
      if(s>42 && sun.z>.65 && material==0 && !relief && features.size()==1 && features[0].kind==0)break;
@@ -172,10 +233,11 @@ V surface(V d,double t,V sun){
  double contrast=(material==1?.36:.18)*sat(rough);
  V col=base*tint*albedo*mix(white,V{1.16,1.08,.96},coating*contrast)
        *mix(1.-contrast*.48,1.+contrast*.3,coating);
- double fill=(material==0?.122:.036)*(.65+.35*n.z)*smooth(sun.z*8);
+ double fill=overcast?0:(material==0?.122:.036)*(.65+.35*n.z)*smooth(sun.z*8);
+ if(overcast)occ=min(.75,occ*1.7);
  double response=material==1?(.53*light+.47*light/(max(.0,-n.dot(d))+light+.001)):light;
  double sparkle=pow(sat(n.dot((sun-d).unit())),50)*.065;
- return (col*(response+fill)+white*(sparkle*min(light*4,1.)))*(1-occ);
+ return beam*(col*(response+fill)+white*(overcast?0:sparkle*min(light*4,1.)))*(1-occ);
 }
 // Intersect an oblate spheroid with a ray. Pole and Sun are in the same frame.
 struct DiskCount { unsigned long long all=0, clear=0, lit=0; };
@@ -184,16 +246,26 @@ struct DiskCount { unsigned long long all=0, clear=0, lit=0; };
 V sky(V d,DiskCount *counts,bool foreground){
  int owner=-1;
  bool illuminated=false;
+ if(overcast)return veil*(.86+.14*exp(-3*max(0.,d.z)));
  double ca=sun.dot(d);
  V col=hue*(smooth(sun.z*8)*haze*(.003+.040*exp(-abs(d.z)*15)+.014*pow(max(0.,ca),12)));
  if(haze>.6){
    double optical=1-exp(-haze*.7);
    col=col+hue*(smooth(8*sun.z)*optical*(.135+.11*exp(-abs(d.z)*4)+.29*pow(max(0.,ca),12)));
  }
- if(ca>cos(max(solarRad,px*.62)))col=white*(80*min(1.,sq(solarRad/(px*.62))));
+ if(ca>cos(max(solarRad,px*.62)))col=beam*(1/max({beam.x,beam.y,beam.z}))*(80*min(1.,sq(solarRad/(px*.62))));
  for(size_t index=0;index<planets.size();index++){
    const auto &p=planets[index];
    double cone=d.dot(p.dir);
+   if(p.kind==399 && beam.x<1e-3 && beam.x>3*beam.z && cone>0){
+     // Total eclipse: Earth's air bends red sunlight around the limb. The real band is about
+     // 30 km deep. It is widened to one pixel with the same total light.
+     double r0=p.a/p.d,w=max(30/p.d,px),a=acos(min(1.,cone))-r0;
+     if(a>0 && a<w){
+       V side=sun-p.dir;
+       col=col+beam*(exp(1.5*(d-p.dir).unit().dot(side*(1/max(side.len(),1e-12))))/1.65/(2*r0*w));
+     }
+   }
    if(cone<0 || (1-cone*cone)*p.d*p.d>sq(max(p.r2,p.a)*1.01))continue;
    V o=p.dir*(-p.d); double f=sq(p.a/p.b)-1;
    double A=1+f*sq(d.dot(p.pole)),B=o.dot(d)+f*o.dot(p.pole)*d.dot(p.pole);
@@ -210,24 +282,62 @@ V sky(V d,DiskCount *counts,bool foreground){
     illuminated=mu0>0;
     double band=.038*sin(lat*25)+.025*sin(lat*52)+.033*fb(lat*96,pos.x/p.a*2);
     double ll=max(.0,mu0);
-    V c=p.color*(1+band);
-    if(p.kind==399){
+    V c=p.w?p.paint(pos.unit()):p.color*(1+band*p.band);
+    if(p.kind==399 && p.w){
+      // Weather is invented. Stretched along latitude circles, broken by a second warp.
+      V e=pos.unit();double la=e.dot(p.pole);
+      V q=e*2.3+p.pole*(3.1*la);
+      double w=vol(q+V{3.1,7.7,1.3},5);
+      double k=vol(q*1.7+V{w,-.6*w,.8*w}*1.9,7)+.16*cos(lat*6)+.10*sq(la);
+      c=mix(c,V{.72,.74,.77},.93*smooth((k+.02)*2.1)*(.7+.3*smooth((vol(q*9,5)+.3)*1.6)));
+    }else if(p.kind==399){
       double q=vol(pos*(4/p.a),6);
       c=mix(c,V{.29,.265,.14},smooth(q*5));
       c=mix(c,white*.8,smooth((vol(pos*(11/p.a),6)+.13)*2.4));
     }
     double shade=(.58*ll+.42*ll/(ll+mu+.001))*(.74+.26*mu);
-    col=c*shade+V{.51,.77,.94}*(.08*pow(1-mu,3)*smooth((mu0+.045)*8));
+    // Rings block sunlight on the way to the globe.
+    double ringlight=1;
+    if(p.r2>0 && p.strength>.01 && mu0>0){
+      double down=p.light.dot(p.pole);
+      if(abs(down)>1e-6){
+        double s=-pos.dot(p.pole)/down;
+        double r=(pos+p.light*s).len();
+        if(s>0 && r>p.r1 && r<p.r2){
+          double a=p.strength;
+          if(p.kind==699)a=r<92000?.18:r<117500?.93:r<122100?.10:.42;
+          ringlight=1-a;
+        }
+      }
+    }
+    if(p.w&&p.band==0)shade=.5*(ll+2*ll/(ll+mu+.001)*.5); // Rocky regolith: little limb darkening.
+    col=c*shade*ringlight;
+    if(p.band>0||p.kind==499)col=col+V{.51,.77,.94}*((p.kind==499?.03:.08)*pow(1-mu,3)*smooth((mu0+.045)*8));
    }
    if(!foreground && p.r2>0 && abs(d.dot(p.pole))>1.e-9){
      double tr=-o.dot(p.pole)/d.dot(p.pole);
-     if(tr>0 && tr<t){
+     // Rings seen from their own plane are thinner than a pixel. Blend them by coverage,
+     // because a hit or miss test would break them into dots.
+     double wide=px*p.d,tilt=abs(p.dir.dot(p.pole));
+     if(tilt*p.r2<wide){
+       V q=o+d*(-o.dot(d));
+       double h=q.dot(p.pole),rho=sqrt(max(0.,q.dot(q)-h*h));
+       if(rho<p.r2 && abs(h)<wide*.5 && (rho>p.a || t>1e29)){
+         double cover=2*tilt*sqrt(sq(p.r2)-sq(max(rho,rho<p.r1?p.r1:0.)))/wide;
+         col=mix(col,V{.73,.69,.62}*(.08+.38*abs(p.pole.dot(p.light))),min(1.,cover)*p.strength);
+       }
+     }else if(tr>0 && tr<t){
       V v=o+d*tr; double r=v.len();
       if(r>=p.r1 && r<=p.r2 && (v.dot(p.light)>0 || v.dot(v)-sq(v.dot(p.light))>sq(p.a))){
         double a=p.strength;
         if(p.kind==899)a*=((abs(r-53200)<60||abs(r-62930)<45)?.95:.07);
-        if(p.kind==699 && r>117500&&r<122100)a*=.035;
-        col=mix(col,V{.73,.69,.62}*(.08+.38*abs(p.pole.dot(p.light))),a);
+        if(p.kind==699)a=r<92000?.16:r<117500?.92:r<122100?.07:.55;
+        if(p.kind==699 && abs(r-133590)<170)a=0;
+        // Both faces: reflected light where Sun and viewer share a side, else light leaking through.
+        double view=p.pole.dot(d*-1),lit=p.pole.dot(p.light);
+        double bright=p.kind!=699?.08+.38*abs(lit):view*lit>0?.62*pow(abs(lit),.35)*(r<92000?.45:r<117500?1.:.82)
+                                 :abs(lit)*(r>92000&&r<117500?.05:.42);
+        col=mix(col,V{.73,.69,.62}*bright,a);
       }
      }
    }
@@ -296,7 +406,7 @@ V plume(V col,V d,double limit,const Feature& f){
 }
 // Stratified uniform solid angle on the observed solar disk. Use a single
 // incident direction per subpixel for direct lighting and both shadow paths.
-V solarSample(V x,V y,int q,uint32_t index){
+V solarSample(V x,V y,int q,uint32_t index,V sun,double solarRad){
  if(spp==1)return sun;
  double z=1-(1-cos(solarRad))*(q+rnd(index^0x7affbb81u))/spp;
  double a=2*PI*(q*.61803398875+rnd(index^0x83a44c63u));
@@ -305,18 +415,37 @@ V solarSample(V x,V y,int q,uint32_t index){
 V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground){
  double t=trace(d);
  auto hit=clasts.trace({0,0,eye},d,t>0?t:1.e20);
- bool foreground=t>=0||hit.index>=0;
+ auto solid=models.trace({0,0,eye},d,hit.index>=0?hit.t:t>0?t:1.e20);
+ bool foreground=t>=0||hit.index>=0||solid.index>=0;
  ground+=foreground;
  V col{};
  if(!foreground||!planets.empty())col=sky(d,counts,foreground);
- if(hit.index>=0){
+ if(overcast)sun={0,0,1};
+ if(solid.index>=0){
+   t=solid.t;
+   const auto &f=models.faces[solid.index];
+   V n=models.normal(solid.index,d),p=V{0,0,eye}+d*t+n*.002;
+   if(f.gloss>.4 && n.dot(d)<-.05){
+     // Thin foil is never flat. Crumple the normal, not the outline.
+     V c=n+V{vol(p*5,4),vol(p*5+V{9,2,4},4),vol(p*5+V{3,8,1},4)}*(.9*(f.gloss-.4)/.6+.25);
+     if(c.dot(d)<0)n=c.unit();
+   }
+   double light=max(0.,n.dot(sun));
+   if(overcast)light=.45+.55*max(0.,n.z);
+   else if(light>0 && (models.blocks(p,sun)||clasts.blocks(p,sun)))light=0;
+   double fill=overcast?0:.06*(1-.5*n.z)*smooth(sun.z*8);
+   double glint=light>0&&!overcast?f.gloss*pow(sat(n.dot((sun-d).unit())),60)*1.2:0;
+   col=beam*(f.color*(light+fill)+white*glint);
+ }else if(hit.index>=0){
    t=hit.t;
    V point=V{0,0,eye}+d*t;
    V local=base*mix(white,sampleGrid<true>(point.x,point.y),.36);
    V fill=local*(material==0?.14:.18)*smooth(sun.z*8);
-   col=clasts.shade(hit,{0,0,eye},d,sun,local*(material==0?.77:.52),local*1.14,fill,
+   col=beam*clasts.shade(hit,{0,0,eye},d,sun,local*(material==0?.77:.52),local*1.14,fill,
      [sun](V p){
-       double maxr=spacing*(N/2-1);
+       if(overcast)return false;
+       if(models.blocks(p,sun))return true;
+       double maxr=reach;
        for(double s=.012;s<maxr;s*=1.55){
          V q=p+sun*s;
          if(abs(q.x)>=maxr || abs(q.y)>=maxr)break;
@@ -325,7 +454,8 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground){
        return false;
      });
  }else if(t>=0)col=surface(d,t,sun);
- if(haze>0){
+ if(overcast && t>0)col=mix(veil*.86,col,exp(-t/sight));
+ if(haze>0 && !overcast){
    double path=t>0?min(1.,t/32000):1.;
    double m=max(.0,d.z);
    double k=fb(d.x*8+d.y*6,m*47,6);
@@ -337,8 +467,46 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground){
 }
 double readnum(){double a;if(scanf("%lf",&a)!=1)exit(4);return a;}
 V readv(){return {readnum(),readnum(),readnum()};}
+vector<V> anchors;
+bool load(const string &path,void *to,size_t bytes){
+ FILE *f=fopen(path.c_str(),"rb");if(!f)return false;
+ bool ok=fread(to,1,bytes,f)==bytes;fclose(f);return ok;
+}
+// Settings that follow the original parameter list. Large arrays come from files in a folder.
+int extend(string folder,V &key,double &keyRad){
+ beam=readv();key=readv();keyRad=readnum()*PI/360;craters=readnum();
+ overcast=readnum()>0;veil=readv();sight=readnum();
+ for(auto &p:planets){
+   p.band=readnum();p.prime=readv();p.w=readnum();p.h=readnum();
+   p.ninety={p.pole.y*p.prime.z-p.pole.z*p.prime.y,p.pole.z*p.prime.x-p.pole.x*p.prime.z,p.pole.x*p.prime.y-p.pole.y*p.prime.x};
+   if(p.w){
+     p.map.resize(size_t(p.w)*p.h*3);
+     if(!load(folder+"/disk"+to_string(p.kind),p.map.data(),p.map.size()*4))return 6;
+   }
+ }
+ int count=readnum();
+ for(int k=0;k<count;k++){
+   Level l;l.n=readnum();l.step=readnum();l.edge=l.step*(l.n/2-2);
+   l.cells.resize(size_t(l.n)*l.n);
+   if(!load(folder+"/level"+to_string(k),l.cells.data(),l.cells.size()*sizeof(Cell)))return 7;
+   levels.push_back(move(l));
+ }
+ if(count){reach=levels.back().edge;relief=true;eye=0;}
+ int triangles=readnum();
+ if(triangles){
+   vector<float> raw(size_t(triangles)*15);
+   if(!load(folder+"/mesh",raw.data(),raw.size()*4))return 8;
+   for(int i=0;i<triangles;i++){
+     float *q=&raw[size_t(i)*15];
+     V a{q[0],q[1],q[2]},b{q[3],q[4],q[5]},c{q[6],q[7],q[8]};
+     models.faces.push_back({a,b-a,c-a,{q[9],q[10],q[11]},q[12]});
+     anchors.push_back({q[13],q[14],0});
+   }
+ }
+ return 0;
+}
 int main(int argc,char**argv){
- if(argc!=3 && argc!=4)return 1;
+ if(argc<3 || argc>5)return 1;
  W=readnum();H=readnum();spp=readnum();seed=readnum();
  double az=readnum(),el=readnum(),hfov=readnum();
  N=readnum();spacing=readnum();R=readnum();rough=readnum();haze=readnum();
@@ -362,8 +530,16 @@ int main(int argc,char**argv){
  for(int i=0;i<1024*1024;i++)lut[i]=2*rnd(i)-1;
  double abundance=readnum();
  double sensorHeight=1.6;
- if(argc==4)sensorHeight=readnum();
+ if(argc>=4)sensorHeight=readnum();
+ V key=sun;double keyRad=solarRad;
+ reach=spacing*(N/2-2);
+ if(argc==5){int e=extend(argv[4],key,keyRad);if(e)return e;}
  eye=height(0,0,0)+sensorHeight;
+ // Models arrive with z above the ground at their anchor point.
+ if(!models.faces.empty()){
+   for(size_t i=0;i<anchors.size();i++)models.faces[i].a.z+=height(anchors[i].x,anchors[i].y,.05);
+   models.finish();
+ }
  clasts.make([](double x,double y){return height(x,y,0.);},abundance);
  px=2*tan(hfov*rad*.5)/W;
  V F=direction(az,el),right=direction(az+90,0),up=direction(az,el+90);
@@ -371,8 +547,8 @@ int main(int argc,char**argv){
  // One writer per scanline avoids atomics and thread-count dependence.
  vector<DiskCount> rows(H*planets.size());
  vector<unsigned long long> ground(H);
- V axisX=hypot(sun.x,sun.y)>1e-12 ? V{sun.y,-sun.x,0}.unit() : V{1,0,0};
- V axisY={-sun.z*axisX.y,sun.z*axisX.x,sun.x*axisX.y-sun.y*axisX.x};
+ V axisX=hypot(key.x,key.y)>1e-12 ? V{key.y,-key.x,0}.unit() : V{1,0,0};
+ V axisY={-key.z*axisX.y,key.z*axisX.x,key.x*axisX.y-key.y*axisX.x};
  int side=int(sqrt(spp));
  #pragma omp parallel for schedule(dynamic,2)
  for(int j=0;j<H;j++)for(int i=0;i<W;i++){
@@ -386,12 +562,12 @@ int main(int argc,char**argv){
      }else if(spp>1){u=fmod(u+rnd(j*W+i),1.);v=fmod(v+rnd((j*W+i)^0xcd12a13),1.);}
      V d=(F+right*((i+u-.5*W)*px)+up*((.5*H-j-v)*px)).unit();
      auto counts=planets.empty()? nullptr : &rows[j*planets.size()];
-     col=col+pixel(d,solarSample(axisX,axisY,q,j*W+i),counts,ground[j]);
+     col=col+pixel(d,solarSample(axisX,axisY,q,j*W+i,key,keyRad),counts,ground[j]);
    }
    col=col*(expos/spp);
    int k=(j*W+i)*3;out[k]=col.x;out[k+1]=col.y;out[k+2]=col.z;
  }
- if(argc==4){
+ if(argc>=4){
    FILE* stats=fopen(argv[3],"w");if(!stats)return 5;
    unsigned long long total=0;
    for(auto n:ground)total+=n;

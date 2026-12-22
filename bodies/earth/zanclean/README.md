@@ -1,6 +1,6 @@
 # The Zanclean flood at Noto Canyon
 
-The cliff is on the present seabed off SE Sicily. This is a scenario for a subaerial phase of the proposed overspill into the eastern Mediterranean about 5.33 million years ago. The open water drop, camera ledge, sea level and placement of individual rocks are hypothetical. For the evidence, figures, uncertainty and comparison with the Strait of Gibraltar see the [field notes](../reconstructions/Noto-field-notes.pdf).
+The cliff is on the present seabed off SE Sicily. This is a scenario for a subaerial phase of the proposed overspill into the eastern Mediterranean about 5.33 million years ago. The open water drop, camera ledge, sea level and placement of individual rocks are hypothetical. For the evidence, figures, uncertainty and comparison with the Strait of Gibraltar see the [field notes](../../../gallery/Noto-field-notes.pdf).
 
 ## Run locally
 
@@ -26,7 +26,7 @@ Use a new prefix. Outputs are .rgb (native float32 RGB radiance, row-major), .pn
 - camera.hpp samples 381 cross-stream stations at the crest, two later flight fractions and the nominal intersection with the pool. The last row uses the pool reference level, excluding short waves. Each row spans the whole envelope including gaps. wet_in_frame restricts it to the modeled sheet mask at launch and at that point. clear_to_5m and wet_clear count rays without an intersection before the last 5 m. The first audit uses only terrain and debris, the second includes the water meshes. Neither includes optical extinction by spray. These are visibility diagnostics for a model, not claims about the exact view in the Pliocene.
 
 [The 2018 interpretation](https://doi.org/10.1038/s41598-018-19446-3) constrains rock type and head geometry. [The regional flow study](https://doi.org/10.1038/s43247-024-01972-w) provides context for velocities and discharge. The renderer is not a hydrodynamic solver.
-- footprint.py projects all 2,871 columns of the falling grid with the final camera, retaining even the dry gaps. It stops each column after reaching 28 m below the pool reference to include a roughness allowance. A failed projection returns a nonzero status. See the [archived result](../reconstructions/footprint-results.txt). This separate frustum check does not evaluate visibility through rock, water or spray.
+- footprint.py projects all 2,871 columns of the falling grid with the final camera, retaining even the dry gaps. It stops each column after reaching 28 m below the pool reference to include a roughness allowance. A failed projection returns a nonzero status. See the [archived result](../../../gallery/footprint-results.txt). This separate frustum check does not evaluate visibility through rock, water or spray.
 
 ## Use the measurements elsewhere
 

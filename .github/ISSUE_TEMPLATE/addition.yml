@@ -1,0 +1,31 @@
+name: Request or offer an addition
+description: A model, body, exoplanet system, era or data source that the toolkit should have
+title: "Addition: "
+labels: [addition]
+body:
+  - type: markdown
+    attributes:
+      value: Look at library/WANTED.md first. Do not include private prompts, personal data or files you may not share.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of addition
+      options: [3D model, Body or place, Exoplanet system, Era of a known world, Map or elevation product, Physics or renderer feature, Something else]
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What should it make possible
+      description: Describe one picture somebody could render with it.
+    validations: {required: true}
+  - type: textarea
+    id: source
+    attributes:
+      label: Sources
+      description: Links to the drawing, scan, paper or mission product, with its license if you know it.
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who builds it
+      options: [I or my agent will open a pull request, I have the file and need help fitting it in, I hope somebody else will build it]
+    validations: {required: true}

@@ -4,6 +4,7 @@ from datetime import datetime,timedelta
 from math import *
 import numpy as np
 import urllib.request,urllib.parse,hashlib,time,json,re,csv,io
+from observations.remote import Offline
 ROOT=Path(__file__).resolve().parents[1]
 API='https://ssd.jpl.nasa.gov/api/horizons.api'
 SITES={
@@ -30,7 +31,33 @@ def horizons_longitude(body,east):
     # For Pluto the service accepts negative values but reports native east longitude.
     return east%360 if body in (10,299,301,399,799,801) or 701<=body<=715 else (-((-east)%360) if body==999 else -(east%360))
 
+UNREACHABLE=[]  # Remember one failed Horizons connection for the rest of the process.
+class NoReply(ValueError):pass
+
+def ask(url,online):
+    """One Horizons reply. Raises NoReply if the service cannot be used from here."""
+    if not online:raise NoReply('No cached Horizons reply')
+    if UNREACHABLE:raise NoReply(UNREACHABLE[0])
+    for i in range(2):
+        try:
+            with urllib.request.urlopen(url,timeout=45) as f:return json.load(f)
+        except OSError as e:
+            if i==1 or 'Forbidden' in str(e):
+                UNREACHABLE.append(f'JPL Horizons unreachable: {e}')
+                raise NoReply(UNREACHABLE[0]) from e
+            time.sleep(1)
+
 def table(body,target,lat,lon,height,utc,online):
+    """Observer table from a cached or live Horizons reply, otherwise from public SPICE kernels."""
+    try:return horizons(body,target,lat,lon,height,utc,online)
+    except NoReply as why:
+        from observations import ephemeris
+        try:return ephemeris.table(body,target,lat,lon,height,utc,online)
+        except Offline as e:
+            raise ValueError(f'No cached sky geometry for {utc} at this site. Use --online once.') from e
+        except ValueError as e:raise ValueError(f'{e}. {why}') from e
+
+def horizons(body,target,lat,lon,height,utc,online):
     requested_east=lon
     lon=horizons_longitude(body,lon)
     dt=datetime.strptime(utc,'%Y-%m-%dT%H:%MZ')
@@ -42,15 +69,8 @@ def table(body,target,lat,lon,height,utc,online):
     name=hashlib.sha256(url.encode()).hexdigest()[:20]+'.json'
     path=ROOT/'data'/'horizons'/name
     if not path.exists():
-        if not online: raise ValueError(f'No cached geometry for {utc} at this site. Use --online for a JPL lookup.')
+        res=ask(url,online)
         path.parent.mkdir(exist_ok=True)
-        for i in range(3):
-            try:
-                with urllib.request.urlopen(url,timeout=45) as f: res=json.load(f)
-                break
-            except OSError:
-                if i==2:raise
-                time.sleep(2**i)
         if 'error' in res or '$$SOE' not in res.get('result',''): raise ValueError(str(res)[-600:])
         res['url']=url
     else: res=json.loads(path.read_text())
@@ -74,6 +94,7 @@ def table(body,target,lat,lon,height,utc,online):
              source=name,sha256=hashlib.sha256(s.encode()).hexdigest(),url=url)
     if target!=10:
         out.update(lit=float(row[5])*.01,sub_lon=float(row[7]),sub_lat=float(row[8]),
+                   sub_east=(-float(row[7])%360 if re.search(r'Target pole/equ.*?\{West-longitude positive',s) else float(row[7])),
                    solar_pa=float(row[11]),pole_pa=float(row[13]),phase=float(row[17]))
     if not path.exists():path.write_text(json.dumps(res,indent=2))
     return out

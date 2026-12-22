@@ -7,12 +7,12 @@ This optional CPU renderer traces background galaxies and a compact quasar throu
 Use the repository root, Linux, Python 3.12 and g++ with OpenMP. Use an isolated environment. The base planetary renderer does not need these extra dependencies.
 
 ```bash
-python -m pip install -r toolkit/cluster_lens/requirements.txt
-bash toolkit/cluster_lens/build.sh
+python -m pip install -r galaxies/cluster_lens/requirements.txt
+bash galaxies/cluster_lens/build.sh
 python -m unittest discover -s tests -p test_cluster_lens.py -v
-python -m toolkit.cluster_lens.render --width 2048 --out proofs/cluster
-python -m toolkit.cluster_lens.check proofs/cluster.json
-python -m toolkit.cluster_lens.render --width 4096 --out proofs/final
+python -m galaxies.cluster_lens.render --width 2048 --out proofs/cluster
+python -m galaxies.cluster_lens.check proofs/cluster.json
+python -m galaxies.cluster_lens.render --width 4096 --out proofs/final
 python projects/supercluster/chart.py proofs/final
 ```
 
@@ -20,7 +20,7 @@ The PNG and companion JSON include the developed view and its numerical record. 
 
 ## New scenes
 
-Copy [scene.json](../../projects/supercluster/scene.json) to a local working directory and pass its path with `--scene`. Use arcseconds from field center with x right and y down. Angles run clockwise from the x axis in radians. Change the source coordinates to explore caustic crossings. Inspect the JSON and rerun the winding test before reporting an image count. Look at a preview to check cropping. Changes in source location or halo parameters can change multiplicity sharply.
+Copy [scene.json](scenes/supercluster.json) to a local working directory and pass its path with `--scene`. Use arcseconds from field center with x right and y down. Angles run clockwise from the x axis in radians. Change the source coordinates to explore caustic crossings. Inspect the JSON and rerun the winding test before reporting an image count. Look at a preview to check cropping. Changes in source location or halo parameters can change multiplicity sharply.
 
 | Key | Values |
 |---|---|

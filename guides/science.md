@@ -12,7 +12,7 @@ A pale blue-green Neptune, atmospheric limb and faint rings are simplified visua
 
 ## Extending coverage
 
-Use a custom object from PLANNER.md. Set pack to auto for DEM strips on Mars (up to 86° planetocentric) or the Moon (up to 87°). Automatic downloads are opt-in via --online. Existing strips can be reused offline. The server must support byte ranges. Mars topography is relative to the areoid. The code converts planetodetic input to approximate planetocentric map latitude using Horizons radii. For a published planetocentric latitude φ, input atan2(a² sin φ, c² cos φ) with the ellipsoid's equatorial and polar radii a and c. The Moon uses the mean Earth convention.
+Use a custom object from ground-scenes.md. Set pack to auto for DEM strips on Mars (up to 86° planetocentric) or the Moon (up to 87°). Automatic downloads are opt-in via --online. Existing strips can be reused offline. The server must support byte ranges. Mars topography is relative to the areoid. The code converts planetodetic input to approximate planetocentric map latitude using Horizons radii. For a published planetocentric latitude φ, input atan2(a² sin φ, c² cos φ) with the ellipsoid's equatorial and polar radii a and c. The Moon uses the mean Earth convention.
 
 For another map use a local data/NAME.npz and pass pack set to NAME. Use north-up east-positive equirectangular rasters, pixel edges for bounds, planetocentric coordinates, finite values and at least 40 km coverage on all sides at ordinary planetary radii. Run the following template from the repository root.
 
@@ -25,7 +25,7 @@ np.savez_compressed("data/NAME.npz", body=body_id,
     sources=json.dumps([{"url": source_url, "sha256": source_sha256}]))
 ```
 
-Either raster may be omitted with its grid. DEM uses meters and RGB uses 3 channels from 1 to 255. Remove no-data values, never convert missing heights to zero without disclosure. Additional packs are interpreted as data supplied by the author. A pack's evidence and registration require independent review. To add a feature type update the accepted list in run.py, serialization in view.py and geometry or scattering in render.cpp. The compiler cache changes when the C++ changes. Rebuilding the initial three image packs from source is optional with python prepare.py. The prepared files avoid large transfers. Source files are reproducible to the extent that upstream products remain unchanged.
+Either raster may be omitted with its grid. DEM uses meters and RGB uses 3 channels from 1 to 255. Remove no-data values, never convert missing heights to zero without disclosure. Additional packs are interpreted as data supplied by the author. A pack's evidence and registration require independent review. To add a feature type update the accepted list in engine/run.py, serialization in view.py and geometry or scattering in render.cpp. The compiler cache changes when the C++ changes. Rebuilding the initial three image packs from source is optional with python prepare.py. The prepared files avoid large transfers. Source files are reproducible to the extent that upstream products remain unchanged.
 
 ## Data and further reading
 
@@ -39,7 +39,7 @@ Either raster may be omitted with its grid. DEM uses meters and RGB uses 3 chann
 
 ## Local fragments
 
-The near field uses tilted, partially buried rock and ice fragments at seven overlapping scales, with smaller chips around parent stones. A binary bounding volume hierarchy prunes ray tests. Clipped ellipsoids provide a conservative bound for additional three-dimensional fracture and roughness detail on larger stones. Shadow queries stop at the first blocker. The ground and the raised bodies shade one another. The geometry is deterministic for the same seed, site and settings. The general renderer uses local coordinates and regenerates the population after moving a station. Intersections between neighbouring fragments can occur. The contact geometry, angularity, size distribution, deposits, albedo and scattering are assumptions. Even the measured DEM mode extrapolates below map resolution. The separate [Io study](dis_mons/README.md) shares this geometry and uses its own surface grid and camera response.
+The near field uses tilted, partially buried rock and ice fragments at seven overlapping scales, with smaller chips around parent stones. A binary bounding volume hierarchy prunes ray tests. Clipped ellipsoids provide a conservative bound for additional three-dimensional fracture and roughness detail on larger stones. Shadow queries stop at the first blocker. The ground and the raised bodies shade one another. The geometry is deterministic for the same seed, site and settings. The general renderer uses local coordinates and regenerates the population after moving a station. Intersections between neighbouring fragments can occur. The contact geometry, angularity, size distribution, deposits, albedo and scattering are assumptions. Even the measured DEM mode extrapolates below map resolution. The separate [Io study](../bodies/io/dis_mons/README.md) shares this geometry and uses its own surface grid and camera response.
 
 ## Longitude correction
 

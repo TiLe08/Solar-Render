@@ -1,0 +1,307 @@
+"""What the toolkit knows about each body: color, maps, elevation and ground defaults.
+
+One file per body, bodies/<name>/body.json, is the only place to edit. The functions here
+turn it into arrays for the renderer. Reduced copies of the disk maps ship in data/disks,
+so sky objects have their real markings without any network access.
+"""
+from functools import lru_cache
+import hashlib
+import io
+import json
+from math import ceil, cos, radians
+from pathlib import Path
+import re
+import zipfile
+
+import numpy as np
+from PIL import Image
+
+from observations import shape
+from observations.raster import Field, Tiff, cubic
+from observations.remote import Offline, Remote, store
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT/'.build/atlas'
+DISKS = ROOT/'data/disks'
+SHIPPED = 1024  # Width in pixels of the maps in data/disks.
+
+
+@lru_cache(None)
+def bodies():
+    out = {}
+    for path in sorted((ROOT/'bodies').glob('*/body.json')):
+        d = json.loads(path.read_text(encoding='utf-8'))
+        d['key'] = path.parent.name
+        if d['id'] in out:
+            raise ValueError(f"Two folders describe body {d['id']}")
+        out[d['id']] = d
+    return out
+
+
+def body(which):
+    """Look a body up by folder name, display name or numeric ID."""
+    text = str(which).strip().lower()
+    for d in bodies().values():
+        if text in (d['key'], d['name'].lower(), str(d['id'])):
+            return d
+    raise ValueError(f'No body called {which}. Known: '+' '.join(d['key'] for d in bodies().values()))
+
+
+def place(d, text):
+    """Coordinates of a named place on a body."""
+    places = d.get('places', {})
+    if text.lower() not in places:
+        raise ValueError(f"No place {text!r} on {d['name']}. Known: {' '.join(places) or 'none'}. Or give LAT EAST")
+    return places[text.lower()]
+
+
+class _File(io.RawIOBase):
+    """Seekable view of a Remote for zipfile."""
+    def __init__(self, remote):
+        self.remote, self.at = remote, 0
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.at
+
+    def seek(self, n, whence=0):
+        self.at = n+(0, self.at, self.remote.size)[whence]
+        return self.at
+
+    def read(self, n=-1):
+        n = self.remote.size-self.at if n < 0 else min(n, self.remote.size-self.at)
+        data = self.remote.read(self.at, n)
+        self.at += n
+        return data
+
+
+def _open(m, width, online):
+    """Source pixels, not smaller than needed where the archive has them, and provenance."""
+    if re.search(r'\.(tif|tiff|ovr)$', m['url'], re.I):
+        t = Tiff(m['url'], online, 1 << 16)
+        span = m.get('span', 360)/360
+        level = t.level_for(int(width*span))
+        h, w, _ = t.shape(level)
+        w = int(w/span)
+        step = max(1, h//width)
+        a = t.read(np.arange(step//2, h, step), (0, w), level)
+        return a, t.file.provenance()
+    f = Remote(m['url'], online)
+    data = zipfile.ZipFile(_File(f)).read(m['member']) if 'member' in m else f.read(0, f.size)
+    with Image.open(io.BytesIO(data)) as im:
+        if im.mode not in ('L', 'RGB'):
+            im = im.convert('RGB')
+        im.draft(im.mode, (width, width//2))
+        a = np.asarray(im)
+    return a.reshape(*a.shape[:2], -1), f.provenance()
+
+
+def build(d, width, online=False):
+    """Linear albedo map, planetocentric, starting at 180 degrees west, as float RGB."""
+    m = d['disk']['map']
+    a, source = _open(m, width, online)
+    blank = a.max(2) == 0
+    a = a.astype('f')/255
+    if m.get('encoding') == 'sRGB':
+        a = np.where(a <= .04045, a/12.92, ((a+.055)/1.055)**2.4)
+    if a.shape[2] == 1:
+        a = np.repeat(a, 3, 2)
+    weight = np.cos((np.arange(len(a))+.5)/len(a)*np.pi-np.pi/2)[:, None]*~blank
+    mean = (a*weight[..., None]).sum((0, 1))/weight.sum()
+    a[blank] = mean
+    # The archive stretches contrast. The body file sets the true mean color.
+    color = np.array(d['disk']['color'] or mean)
+    if m.get('balance'):
+        # Correct the overall hue of a stretched product, but keep its ice caps and frost neutral.
+        light = (a@[.2126, .7152, .0722])/(mean@[.2126, .7152, .0722])
+        wide = Image.fromarray(light.astype('f')).resize((90, 45), Image.Resampling.BOX).resize(light.shape[::-1], Image.Resampling.BILINEAR)
+        frost = np.clip((np.asarray(wide)-1.6)/.7, 0, 1)[..., None]
+        a, light = mean*(a/mean)**m['balance'], light**m['balance']
+        a = a/mean*color*(1-frost)+frost*light[..., None]*(color@[.2126, .7152, .0722])*[1.04, 1., .95]
+    elif m.get('encoding') == 'sRGB':
+        a = a*(color@[.2126, .7152, .0722])/(mean@[.2126, .7152, .0722])
+    else:
+        a = (a/mean)**m.get('contrast', 1)*color
+    a = np.roll(a, round(((m['west']+180) % 360)/360*a.shape[1]), 1)
+    out = np.stack([np.asarray(Image.fromarray(a[:, :, k]).resize((width, width//2), Image.Resampling.BOX)) for k in range(3)], 2)
+    return np.clip(out, 0, 1).astype('f'), dict(credit=m['credit'], **source)
+
+
+def encode(a):
+    return np.uint8(np.where(a < .0031308, 12.92*a, 1.055*np.power(a, 1/2.4)-.055)*255+.5)
+
+
+def disk(d, width, online=False):
+    """Map of a body for the sky. Returns pixels and a record of what was used, or None.
+
+    Uses the shipped copy unless the disk is drawn larger than that and a sharper map is
+    cached or may be downloaded.
+    """
+    if 'map' not in d['disk']:
+        return None, None
+    want = int(min(4096, max(256, 2**ceil(np.log2(max(1, width))))))
+    if want > SHIPPED:
+        tag = hashlib.sha256(json.dumps([d['disk'], want]).encode()).hexdigest()[:16]
+        path = CACHE/f"{d['key']}-{want}-{tag}.npz"
+        if not path.exists():
+            try:
+                a, source = build(d, want, online)
+                f = io.BytesIO()
+                np.savez(f, map=a, source=json.dumps(source))
+                store(path, f.getvalue())
+            except Offline:
+                path = None
+        if path:
+            with np.load(path, allow_pickle=False) as p:
+                return p['map'], dict(width=want, **json.loads(str(p['source'])))
+    path = DISKS/(d['key']+'.jpg')
+    if not path.exists():
+        return None, None
+    with Image.open(path) as im:
+        a = np.asarray(im.convert('RGB').resize((min(want, SHIPPED), min(want, SHIPPED)//2), Image.Resampling.BOX), 'f')/255
+    a = np.where(a <= .04045, a/12.92, ((a+.055)/1.055)**2.4).astype('f')
+    return a, dict(width=a.shape[1], file='data/disks/'+path.name, sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                   credit=d['disk']['map']['credit'], enlarged=want > SHIPPED)
+
+
+def ship(names=(), online=True):
+    """Rebuild data/disks from the archives. Run after adding or changing a map."""
+    from concurrent.futures import ThreadPoolExecutor
+    DISKS.mkdir(parents=True, exist_ok=True)
+    chosen = [d for d in bodies().values() if 'map' in d['disk'] and (not names or d['key'] in names)]
+
+    def one(d):
+        a, _ = build(d, SHIPPED, online)
+        Image.fromarray(encode(a)).save(DISKS/(d['key']+'.jpg'), quality=88)
+        print(d['key'], flush=True)
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(one, chosen))
+
+
+def _fields(d, lat, east, online):
+    """Elevation products for a site, finest first."""
+    out = []
+    for e in d.get('elevation', []):
+        if 'near' in e:
+            a, b, size = e['near']
+            if abs(lat-a) > size or abs((east-b+180) % 360-180)*cos(radians(lat)) > size:
+                continue
+        if 'beyond' in e and (lat-e['beyond'])*(1 if e['beyond'] > 0 else -1) < 0:
+            continue
+        out.append((e, Field(e['url'], online, e.get('west'), e.get('scale', 1.), e.get('offset', 0.))))
+    return out
+
+
+def _grid(lat, east, radius, n, step):
+    """Planetocentric coordinates and radial cosine for an orthographic tangent grid."""
+    y, x = np.mgrid[-(n//2):n//2+1, -(n//2):n//2+1]*step/radius
+    p = radians(lat)
+    z = np.sqrt(np.maximum(0, 1-x*x-y*y))
+    return (np.degrees(np.arcsin(np.clip(z*np.sin(p)+y*np.cos(p), -1, 1))),
+            east+np.degrees(np.arctan2(x, z*np.cos(p)-y*np.sin(p))), z, (x*x+y*y)*radius/2)
+
+
+def terrain(d, lat, east, radius, axes=None, online=False, n=513):
+    """Nested tangent-plane terrain around a planetocentric site, finest level first.
+
+    Each level is (step in m, n*n*4 floats). Channel 0 is the height in m above the tangent
+    plane at the reference radius plus r*r/2R, because the renderer subtracts that parabola.
+    The other channels are the relative surface color from the global map.
+    """
+    if 'elevation' not in d and 'shape' not in d:
+        return None
+    key = hashlib.sha256(json.dumps([d.get('elevation'), d.get('shape'), d['disk'], lat, east, radius, n, 5]).encode()).hexdigest()[:20]
+    path = CACHE/f"terrain-{d['key']}-{key}.npz"
+    if path.exists():
+        with np.load(path, allow_pickle=False) as p:
+            return [(float(s), p[f'level{i}']) for i, s in enumerate(p['steps'])], json.loads(str(p['meta']))
+    if 'shape' in d:
+        steps, heights, meta = _irregular(d, lat, east, radius, axes, online, n)
+    else:
+        steps, heights, meta = _mapped(d, lat, east, radius, online, n)
+    try:
+        color, source = build(d, 2048, online) if 'map' in d['disk'] else (None, None)
+    except Offline:
+        color, source = disk(d, SHIPPED)
+    if source:
+        meta['sources'].append(source)
+    levels = []
+    for step, z in zip(steps, heights):
+        tile = np.ones((n, n, 4), 'f')
+        tile[:, :, 0] = z
+        if color is not None:
+            a, b, _, _ = _grid(lat, east, radius, n, step)
+            h, w, _ = color.shape
+            wide = np.concatenate((color[:, -2:], color, color[:, :2]), 1)
+            mean = (color*np.cos((np.arange(h)+.5)/h*np.pi-np.pi/2)[:, None, None]).sum((0, 1))/(w*np.sin((np.arange(h)+.5)/h*np.pi).sum())
+            for k in range(3):
+                q = cubic(wide[:, :, k], (90-a)/180*h-.5, (b+180) % 360/360*w+1.5)
+                tile[:, :, k+1] = np.clip(q/mean[k], .12, 3)
+        levels.append((step, tile))
+    f = io.BytesIO()
+    np.savez_compressed(f, steps=steps, meta=json.dumps(meta), **{f'level{i}': t for i, (_, t) in enumerate(levels)})
+    store(path, f.getvalue())
+    return levels, meta
+
+
+def _mapped(d, lat, east, radius, online, n):
+    fields = _fields(d, lat, east, online)
+    if not fields:
+        raise ValueError('No elevation product covers this site')
+    best = fields[0][1].spacing(radius)
+    reach = min(.42*radius, 500000.)
+    # Four samples per measured pixel close by, then coarser rings out past the horizon.
+    top = 2*reach/(n-1)
+    steps = [min(max(best/4, .4), top)]
+    while steps[-1] < top/1.01:
+        steps.append(min(steps[-1]*5, top))
+    heights, used = [], {}
+    for step in steps:
+        a, b, z, sag = _grid(lat, east, radius, n, step)
+        h = np.full(a.shape, np.nan)
+        for e, f in fields:
+            hole = np.isnan(h)
+            if not hole.any():
+                break
+            v = f.sample(a, b, step, radius)
+            if (~np.isnan(v)&hole).any():
+                h[hole] = v[hole]
+                used[e['url']] = dict(credit=e['credit'], spacing_m=round(f.spacing(radius), 2), **f.tiff.file.provenance())
+        gap = np.isnan(h)
+        if gap[n//4:-(n//4), n//4:-(n//4)].mean() > .02:
+            raise ValueError('The elevation map has no data at this site. Choose a mapped place, or leave out measured terrain')
+        h[gap] = np.nanmedian(h)
+        heights.append((radius+h)*z-radius+sag)
+    return steps, heights, dict(kind='elevation map', spacing_m=round(best, 2), sources=list(used.values()))
+
+
+def _irregular(d, lat, east, radius, axes, online, n):
+    """Terrain of a small body from its plate model. Smoothing removes the flat facets."""
+    v, t, source = shape.plates(d['shape']['url'], online)
+    p, q = radians(lat), radians(east)
+    up = np.array([cos(p)*cos(q), cos(p)*np.sin(q), np.sin(p)])
+    right = np.array([-np.sin(q), cos(q), 0.])
+    enu = np.array([right, np.cross(up, right), up])
+    origin = up*radius/1000
+    edge = np.linalg.norm(v[t[:, 0]]-v[t[:, 1]], axis=1).mean()*1000
+    whole = 2.2*radius/(n-1)
+    steps = [min(edge/12, whole/4), whole]
+    heights = []
+    for step in steps:
+        # One height per half facet, then a smooth curve through them.
+        coarse = max(step, edge/2)
+        m = 2*ceil((n//2)*step/coarse)+9
+        z = shape.patch(v, t, origin, enu, m, coarse/1000)*1000
+        z[~np.isfinite(z)] = -1.4*radius
+        y, x = np.mgrid[-(n//2):n//2+1, -(n//2):n//2+1]*step
+        fine = cubic(z, y/coarse+m//2, x/coarse+m//2)
+        heights.append(np.minimum(fine, z.max())+(x*x+y*y)/(2*radius))
+    return steps, heights, dict(kind='shape model', spacing_m=round(float(edge), 1),
+                                sources=[dict(credit=d['shape']['credit'], **source)])
+
+
+if __name__ == '__main__':
+    import sys
+    ship(sys.argv[1:])

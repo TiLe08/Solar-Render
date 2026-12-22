@@ -7,13 +7,13 @@ from math import asin, atan, cos, degrees, radians, sin, sqrt, tan
 from pathlib import Path
 import re
 import urllib.parse
-import urllib.request
 
 import numpy as np
 from PIL import Image, PngImagePlugin
 
 from engine import imaging
-from observations.sky import API, ROOT
+from observations.remote import Offline
+from observations.sky import API, ROOT, NoReply, ask
 
 
 def vector(lon, lat, axes):
@@ -100,17 +100,24 @@ def resolve(spec, online=False):
             if raw.get('url') != url:
                 raise ValueError('Cache URL mismatch')
         else:
-            if not online:
-                raise ValueError('No cached observer table. Use --online for a JPL query.')
-            with urllib.request.urlopen(url,timeout=45) as stream:
-                raw = json.load(stream)
-            raw['url'] = url
-    if 'error' in raw:
-        raise ValueError(str(raw['error'])[:280])
-    model = decode(raw['result'], target, center, dt)
-    if 'table' not in spec and not cache.exists():
-        cache.write_text(json.dumps(raw))
-    model.update(url=url, table=key, sha256=hashlib.sha256(raw['result'].encode()).hexdigest())
+            try:
+                raw = ask(url, online)
+                raw['url'] = url
+            except NoReply as why:
+                from observations import ephemeris
+                try:
+                    model, raw = ephemeris.flyby(target, center, spec['utc'], online), None
+                except Offline as e:
+                    raise ValueError('No cached observer table. Use --online once.') from e
+                except ValueError as e:
+                    raise ValueError(f'{e}. {why}') from e
+    if raw is not None:
+        if 'error' in raw:
+            raise ValueError(str(raw['error'])[:280])
+        model = decode(raw['result'], target, center, dt)
+        if 'table' not in spec and not cache.exists():
+            cache.write_text(json.dumps(raw))
+        model.update(url=url, table=key, sha256=hashlib.sha256(raw['result'].encode()).hexdigest())
     a = model['axes_km'][0]
     ratio = a/model['distance_km']
     half = ratio/sqrt(1-ratio*ratio)
