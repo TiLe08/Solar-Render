@@ -1,0 +1,29 @@
+{
+ "id": 602,
+ "name": "Enceladus",
+ "parent": 699,
+ "disk": {
+  "color": [0.98, 0.98, 0.97],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Saturn/Enceladus/Cassini/Enceladus_40ppd.tif",
+   "west": 0,
+   "credit": "NASA/JPL/Space Science Institute/USGS, Cassini ISS mosaic",
+   "contrast": 0.25
+  }
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.86, 0.87, 0.88],
+  "roughness": 0.8,
+  "fragment_density": 0.3,
+  "craters": 0.15,
+  "exposure": 0.68
+ },
+ "elevation": [
+  {
+   "url": "https://asc-astropedia.s3.us-west-2.amazonaws.com/Enceladus/Cassini/Enceladus_Cassini_DEM_global_200m_schenk2024.tif",
+   "credit": "Schenk et al. 2024, Cassini stereo and photoclinometry DEM, 200 m",
+   "scale": 1000.0
+  }
+ ]
+}

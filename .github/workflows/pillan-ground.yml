@@ -29,7 +29,7 @@ jobs:
       - name: Check physics and render
         run: |
           python -m unittest discover -s tests -p test_pillan.py -v
-          bash pillan/floor.sh "$QUALITY"
+          bash bodies/io/pillan/floor.sh "$QUALITY"
       - name: Standing view
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

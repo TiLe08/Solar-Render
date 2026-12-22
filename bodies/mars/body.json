@@ -1,0 +1,42 @@
+{
+ "id": 499,
+ "name": "Mars",
+ "parent": 10,
+ "disk": {
+  "color": [0.285, 0.122, 0.058],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Mars/MDIM21_AMESColor/MDIM21_AMES_recolor_dd360_jpeg_cog.tif",
+   "west": 0,
+   "credit": "NASA/JPL/USGS/Ames, Viking MDIM 2.1 colorized",
+   "encoding": "sRGB",
+   "balance": 0.75
+  },
+  "atmosphere_limb": 0.4
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.3, 0.165, 0.092],
+  "roughness": 0.8,
+  "fragment_density": 1.1,
+  "craters": 0.25,
+  "exposure": 2.6,
+  "haze": 1.9,
+  "sky_rgb": [1.0, 0.72, 0.46]
+ },
+ "elevation": [
+  {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars_MGS_MOLA_DEM_mosaic_global_463m.tif",
+   "credit": "NASA MGS MOLA, 463 m"
+  }
+ ],
+ "places": {
+  "olympus-mons": [18.65, 226.2],
+  "gale": [-4.5895, 137.4417],
+  "jezero": [18.4446, 77.4509],
+  "viking1": [22.27, 312.05],
+  "hellas": [-42.4, 70.5],
+  "valles-marineris": [-13.0, 300.0],
+  "pathfinder": [19.33, 326.45],
+  "insight": [4.502, 135.623]
+ }
+}

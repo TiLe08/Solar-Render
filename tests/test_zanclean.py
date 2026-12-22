@@ -2,8 +2,8 @@
 import math
 import unittest
 import numpy as np
-from zanclean import survey
-from zanclean import drive
+from bodies.earth.zanclean import survey
+from bodies.earth.zanclean import drive
 
 
 class NotoTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class NotoTests(unittest.TestCase):
 
     def test_reference_projection(self):
         import json
-        archive=survey.ROOT.parent/'reconstructions'
+        archive=survey.ROOT.parents[2]/'gallery'
         bounds=json.loads((archive/'footprint-results.txt').read_text())
         self.assertEqual(bounds['total'],bounds['inside'])
         self.assertGreater(bounds['total'],500000)
@@ -53,7 +53,7 @@ class NotoTests(unittest.TestCase):
     def test_control_exports(self):
         import tempfile
         from pathlib import Path
-        from zanclean import controls
+        from bodies.earth.zanclean import controls
         with tempfile.TemporaryDirectory() as dest:
             controls.write(Path(dest))
             for name in ['Noto.geojson','CIR-07.csv']:

@@ -1,0 +1,17 @@
+{
+ "id": 399,
+ "name": "Earth",
+ "parent": 10,
+ "disk": {
+  "color": null,
+  "map": {
+   "url": "https://files.pythonhosted.org/packages/b6/2a/b99e7e00092e3f2d659e6e7203985cdd2f78c9c68786a41316a1e81bdb05/basemap_data-2.0.0-py3-none-any.whl",
+   "member": "mpl_toolkits/basemap_data/bmng.jpg",
+   "west": -180,
+   "encoding": "sRGB",
+   "credit": "NASA Blue Marble Next Generation (Stockli et al. 2005). Clouds are modeled."
+  },
+  "atmosphere_limb": 1
+ },
+ "note": "Present-day ground scenes are not supported yet. Ancient Earth studies live in subfolders."
+}

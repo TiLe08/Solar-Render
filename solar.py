@@ -11,11 +11,13 @@ import sys
 import tempfile
 import time
 
-from bundle import ROOT, digest, inventory
-import studies
+from engine.bundle import ROOT, digest, inventory
+from engine import studies
 
 SURFACES = ('hili','mahilani','apollo17','mars','io','europa','enceladus','pluto')
 NAMES = {'neptune':899,'earth':399,'jupiter':599,'saturn':699,'charon':901}
+FLYBYS = {'flyby':'bodies/neptune/scenes/from-triton.json','artemis':'bodies/moon/scenes/artemis.json',
+          'voyager':'bodies/triton/scenes/voyager.json'}
 QUALITY = {'preview':(640,1),'standard':(1200,4),'final':(1920,9)}
 
 
@@ -45,7 +47,7 @@ def doctor():
             sha,rel=row.split('  ',1)
             if rel not in names or digest(ROOT/rel)!=sha:
                 raise ValueError('Distribution changed: '+rel)
-    import run
+    from engine import run
     for name in SURFACES:
         surface_plan(preset(name),False)
     extras=sorted({d for k in studies.NOTES for d in studies.missing(k)})
@@ -55,16 +57,70 @@ def doctor():
 def preset(name):
     if name in ('hili','mahilani','apollo17'):
         return dict(site=name)
-    return next(x for x in read(ROOT/'examples/worlds.json') if x['name']==name)
+    return read(ROOT/'bodies'/name/'scenes/default.json')
+
+
+def visit(args):
+    """A scene on any body in bodies/, from the place options on the command line."""
+    from engine import place
+    models=[]
+    for text in args.model or []:
+        name,*rest=text.split(',')
+        numbers=[float(x) for x in rest]
+        models.append(dict(name=name,**dict(zip(('east','north','az','scale'),numbers))))
+    return place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,models,args.online)
+
+
+def advice(p, online):
+    """Where or when the requested target would be visible."""
+    from observations import scout
+    out=[]
+    for label,args in (('from this site',(p['utc'],60.,p.get('lat'),p.get('east'))),('at this minute',(p['utc'],.005))):
+        try:
+            best=scout.search(p['body'],p['compose']['target'],*args,sun_el=(.3,80),steps=2 if len(args)==2 else 240,online=online)[0]
+            out.append(f"Visible {label} at {best['utc']} lat {best['lat']:g} east {best['east']:g}, {best['target_el']} deg high.")
+        except (ValueError,KeyError):
+            pass
+    return ' '.join(out)
 
 
 def surface_plan(p, online):
-    import run
+    from engine import run
     run.validate(p)
     g=run.geometry(p,online)
-    cam=run.resolved_camera(g,p)
-    if g['sun']['el']<=0:
-        raise ValueError('Night illumination unsupported. Check site and epoch.')
+    try:
+        cam=run.resolved_camera(g,p)
+    except ValueError as why:
+        if 'clear local horizontal' not in str(why):
+            raise
+        raise ValueError(f"{why} {advice(p,online)}") from why
+    known=run.atlas.bodies()
+    air=known.get(g['body'],{}).get('atmosphere')
+    bodies=g.get('targets',[g['planet']] if g['planet'] else [])
+    for t in bodies:
+        t.setdefault('id',g['parent'])
+        # Fetch now what the renderer will need, so that rendering itself runs offline.
+        run.chart_for(t,cam,p.get('width',640),air,online)
+    light=run.lighting.resolve(g,{},air)
+    ground=None
+    notes=[]
+    if p.get('terrain')=='auto':
+        p['terrain']='real'
+        try:
+            run.atlas.terrain(known[g['body']],run.terrain.map_lat(g),g['east'],g['radius'],None,online)
+        except ValueError as why:
+            if 'no data' not in str(why):
+                raise
+            del p['terrain']
+            notes.append('no elevation data at this site, synthetic relief')
+    if p.get('terrain')=='real':
+        if g['body'] not in known:
+            raise ValueError('No elevation source is registered for this body')
+        found=run.atlas.terrain(known[g['body']],run.terrain.map_lat(g),g['east'],g['radius'],None,online)
+        if not found:
+            raise ValueError('No elevation source for this body. Leave out terrain')
+        ground=found[1]
+    _,placed=run.meshes.place(p.get('models',[]))
     name=p.get('pack',p.get('site'))
     if name=='auto':
         name=run.terrain.fetch(g,online)
@@ -83,8 +139,10 @@ def surface_plan(p, online):
                     ppd=float(pack[k+'_grid'][2])
                     rasters[k]=dict(pixels_per_degree=ppd,
                                     nominal_north_spacing_m=float(np.pi*g['radius']/(180*ppd)))
+    if ground:
+        dem,sources=True,ground['sources']
     sky=run.framing.report(g,cam,p.get('width',640),p.get('height',512))
-    return dict(scene=p,camera=cam,geometry=g,framing=sky,dem=dem,rasters=rasters,
+    return dict(scene=p,camera=cam,geometry=g,framing=sky,dem=dem,light=light,notes=notes,terrain=ground,models=placed,rasters=rasters,
                 pack_sha256=digest(path) if path else None,grid_spacing_m=sp,sources=sources)
 
 
@@ -95,25 +153,32 @@ def plan(args):
     model=read(args.file) if args.file else None
     if args.file and not isinstance(model,dict):
         raise ValueError('Expected one JSON object. Use run.py for batches.')
-    if name in studies.NOTES:
+    placing=any((args.at,args.utc,args.look,args.lens,args.model,args.also))
+    if not placing and name in studies.NOTES:
         if any((args.size,args.target,args.strict,args.linear,args.view,quality=='standard')):
             raise ValueError('Studies have dedicated settings. Use preview or final and see '+studies.guide(name))
         if args.file and name not in {*studies.EXPEDITION,'stellar','cluster'}:
             raise ValueError('This study uses a fixed scenario. See '+studies.guide(name))
         return dict(study=name,quality=quality,guide=studies.guide(name),scope=studies.NOTES[name],
                     requires_network=name in studies.NETWORK,inputs=model,missing=studies.missing(name))
-    if name in ('flyby','artemis','voyager'):
+    if not placing and name in ('flyby','artemis','voyager'):
         if name!='flyby' and args.file:
             raise ValueError('Use flyby --file to supply a new geometry.')
-        import flyby
+        from engine import flyby
         if any((args.size,args.target,args.view,args.strict,args.linear)):
             raise ValueError('Use flyby JSON for geometry and map settings. Choose resolution with --quality.')
-        spec=model if args.file else read(ROOT/'examples'/(name+'.json'))
+        spec=model if args.file else read(ROOT/FLYBYS[name])
         return dict(spec=spec,observer=flyby.resolve(spec,args.online),width=width)
-    if name=='survey':
+    from observations import atlas,worlds
+    if placing or (name not in (*SURFACES,'survey','surface') and (name in {d['key'] for d in atlas.bodies().values()} or worlds.find(name))):
+        if args.file or args.target:
+            raise ValueError('Use --look with a body name. Scene files hold their own place')
+        p=visit(args)
+        args.view=None
+    elif name=='survey':
         if args.file:
             raise ValueError('Use surface --file for a custom survey.')
-        p=read(ROOT/'examples/apollo-survey.json')
+        p=read(ROOT/'bodies/moon/scenes/apollo-survey.json')
     elif name in SURFACES:
         if args.file:
             raise ValueError('Use surface --file for a custom scene.')
@@ -149,8 +214,14 @@ def summary(p):
         m=p['observer']
         return f"{m['observer']} | {p['spec']['utc']} | phase {m['phase_deg']:.3f}° | {m['distance_km']:.1f} km | "+('mapped' if 'map' in p['spec'] else 'uniform albedo')
     g,cam=p['geometry'],p['camera']
-    sky=', '.join(f"{t['id']} {t['state']}" for t in p['framing']['targets'])
-    terrain=f"DEM ~{p['rasters']['dem']['nominal_north_spacing_m']:.0f} m" if p['dem'] else 'synthetic relief'
+    lit={t.get('id'):t.get('lit') for t in g.get('targets') or [g['planet'] or {}]}
+    sky=', '.join(f"{t['id']} {t['state']}"+(f", {lit[t['id']]:.0%} lit" if lit.get(t['id']) is not None else '') for t in p['framing']['targets'])
+    if p['terrain']:
+        terrain=f"{p['terrain']['kind']} ~{p['terrain']['spacing_m']:g} m"
+    else:
+        terrain=f"DEM ~{p['rasters']['dem']['nominal_north_spacing_m']:.0f} m" if p['dem'] else 'synthetic relief'
+    if p['light']['kind']!='sun':
+        terrain+=' | light: '+p['light']['kind']
     return (f"{g['utc']} | Sun {g['sun']['el']:.1f}° | {terrain} | "
             f"az/el/fov {cam['az']:.1f}/{cam['el']:.1f}/{cam['hfov']:.1f}°"+(' | '+sky if sky else ''))
 
@@ -185,6 +256,9 @@ def review(p, stats, meta):
                 warnings.append('target under four sunlit pixels')
             if target['view']=='landscape' and audit['ground_fraction']<.02:
                 warnings.append('under 2% foreground')
+        warnings+=p['notes']
+        if p['camera']['hfov']>110:
+            warnings.append('very wide lens stretches the picture. A site with the target lower in the sky looks more natural')
         if p['scene'].get('survey_m') and audit['ground_fraction']!=1:
             warnings.append('ground coverage incomplete')
     if 'observer' in p and not p['observer']['disk_fits']:
@@ -230,7 +304,7 @@ def run_job(args,p):
             with (stage/'engine.log').open('w+') as log, contextlib.redirect_stdout(log):
                 try:
                     if 'scene' in p:
-                        import run
+                        from engine import run
                         png,=run.run(p['scene'],stage)
                         meta=read(png.with_suffix('.json'))
                         png.rename(stage/'image.png')
@@ -240,7 +314,7 @@ def run_job(args,p):
                         for file in ('contact.jpg','batch.json'):
                             (stage/file).unlink()
                     elif 'observer' in p:
-                        import flyby
+                        from engine import flyby
                         meta=flyby.render(p['spec'],p['observer'],p['width'],args.quality=='final',stage)
                         write(stage/'flyby.json',meta)
                     else:
@@ -277,21 +351,58 @@ def main():
     q=argparse.ArgumentParser(description=__doc__)
     q.add_argument('command',nargs='?',default='list')
     q.add_argument('argument',nargs='?')
+    q.add_argument('extra',nargs='?')
     q.add_argument('--file',type=Path)
     q.add_argument('--quality',choices=QUALITY,default='preview')
     q.add_argument('--final',action='store_true')
     q.add_argument('--plan',action='store_true')
     q.add_argument('--target',choices=NAMES)
     q.add_argument('--view',choices=['landscape','detail'])
+    q.add_argument('--at',nargs='+',metavar='LAT EAST',help='coordinates or a named place')
+    q.add_argument('--utc',help='like 2027-05-01T10:34Z')
+    q.add_argument('--look',metavar='BODY',help='sky object to frame')
+    q.add_argument('--also',nargs='+',metavar='BODY',help='more sky objects to draw')
+    q.add_argument('--lens',nargs=3,type=float,metavar=('AZ','EL','HFOV'),help='aim the camera by hand')
+    q.add_argument('--model',action='append',metavar='NAME,EAST,NORTH,AZ',help='stand a library model on the ground')
+    q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
+    q.add_argument('--days',type=float,default=180.)
     q.add_argument('--size',nargs=2,type=int,metavar=('W','H'))
     q.add_argument('--out',type=Path)
     for flag in ('strict','online','json','linear'):
         q.add_argument('--'+flag,action='store_true')
     a=q.parse_args()
     if a.command=='list':
-        print('Surface |',' '.join(SURFACES),'| survey | surface --file JOB.json | flyby | voyager | artemis [online first run]')
+        from observations import atlas,worlds
+        print('Any place |',' '.join(d['key'] for d in atlas.bodies().values() if 'ground' in d),'| '+' '.join(f'{k}-{p}' for k,s in worlds.systems().items() for p in s['planets']))
+        print('  python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online')
+        print('Surface presets |',' '.join(SURFACES),'| survey | surface --file JOB.json | flyby | voyager | artemis [online first run]')
         for k,v in studies.NOTES.items():
             print(k,'|',v,'[online]' if k in studies.NETWORK else '')
+        return 0
+    if a.command in ('library','check'):
+        from engine import library
+        problems=library.check(a.argument)
+        return 1 if problems else 0
+    if a.command=='new':
+        from engine import library
+        print('Edit',library.new(a.argument,a.extra),'then run: python solar.py check',a.extra,'| guide: CONTRIBUTING.md')
+        return 0
+    if a.command=='places':
+        from observations import atlas
+        for d in ([atlas.body(a.argument)] if a.argument else atlas.bodies().values()):
+            if 'places' in d:
+                print(d['key'],'|',' '.join(f'{k}({v[0]:g},{v[1]:g})' for k,v in d['places'].items()))
+        return 0
+    if a.command=='scout':
+        from observations import atlas,scout
+        from engine import place
+        from datetime import datetime,timezone
+        if not a.argument or not a.look:
+            raise ValueError('Use: scout BODY --look TARGET [--at LAT EAST] [--utc START] [--days N] --online')
+        d,t=atlas.body(a.argument),atlas.body(a.look)
+        start=a.utc or datetime.now(timezone.utc).strftime('%Y-%m-%dT00:00Z')
+        for r in place.suggest(d,t,start,place.site(d,a.at) if a.at else None,a.online,a.days)[:6]:
+            print(f"--at {r['lat']:g} {r['east']:g} --utc {r['utc']} | Sun {r['sun_el']} deg | {t['name']} {r['target_el']} deg high, {r['diameter_deg']} deg wide, {r['lit']:.0%} lit")
         return 0
     if a.command=='doctor':
         doctor()
@@ -317,6 +428,8 @@ def main():
     if a.final:
         a.quality='final'
     p=plan(a)
+    if a.save:
+        write(a.save,p['scene'])
     if a.plan:
         print(json.dumps(p,separators=(',',':')) if a.json else summary(p))
         return 0

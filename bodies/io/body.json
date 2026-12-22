@@ -1,0 +1,26 @@
+{
+ "id": 501,
+ "name": "Io",
+ "parent": 599,
+ "disk": {
+  "color": [0.72, 0.62, 0.33],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Jupiter/Io/color/io00n180.png",
+   "west": 0,
+   "credit": "NASA/JPL/USGS, Galileo SSI color mosaic"
+  }
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.62, 0.54, 0.28],
+  "roughness": 0.7,
+  "fragment_density": 0.5,
+  "craters": 0,
+  "exposure": 0.97
+ },
+ "places": {
+  "loki": [13.0, 51.2],
+  "pele": [-18.7, 104.7],
+  "pillan": [-12.34, 116.75]
+ }
+}

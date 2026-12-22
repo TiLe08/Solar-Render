@@ -13,13 +13,13 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-import bundle
-import flyby
-import imaging
-import maps
-import run
+from engine import bundle
+from engine import flyby
+from engine import imaging
+from observations import maps
+from engine import run
 import solar
-import studies
+from engine import studies
 
 ROOT = bundle.ROOT
 
@@ -27,7 +27,7 @@ ROOT = bundle.ROOT
 class Geometry(unittest.TestCase):
     def test_real_spacecraft(self):
         for name, observer, distance in [('artemis','Artemis 1',94398.887),('voyager','Voyager 2',39734.7)]:
-            p = solar.read(ROOT/f'examples/{name}.json')
+            p = solar.read(ROOT/solar.FLYBYS[name])
             p.pop('map',None)
             p['color']=[.3]*3
             model=flyby.resolve(p)
@@ -38,7 +38,7 @@ class Geometry(unittest.TestCase):
             self.assertTrue(model['disk_fits'])
 
     def test_table_guard(self):
-        p=solar.read(ROOT/'examples/flyby.json')
+        p=solar.read(ROOT/solar.FLYBYS['flyby'])
         m=flyby.resolve(p)
         self.assertAlmostEqual(m['observer_east_lat'][0],242.965307,6)
         for override in [dict(center=501),dict(utc='1989-08-25T09:11Z'),dict(body=799)]:
@@ -51,7 +51,7 @@ class Geometry(unittest.TestCase):
                 flyby.decode(raw.replace(before,after),899,801,datetime(1989,8,25,9,10))
 
     def test_regional_bounds(self):
-        p=solar.read(ROOT/'examples/apollo-survey.json')
+        p=solar.read(ROOT/'bodies/moon/scenes/apollo-survey.json')
         p.update(width=640,height=512,spp=1)
         plan=solar.surface_plan(p,False)
         self.assertTrue(plan['dem'])
@@ -139,7 +139,7 @@ class Inputs(unittest.TestCase):
         members=set(bundle.inventory())
         for name in studies.NOTES:
             self.assertIn(studies.guide(name),members)
-        self.assertIn('reconstructions/footprint-results.txt',members)
+        self.assertIn('gallery/footprint-results.txt',members)
         for rel in members:
             self.assertNotIn(Path(rel).parts[0],['.build','requests','results','proofs'])
             self.assertNotIn(Path(rel).suffix,['.so','.png','.rgb','.raw','.zip','.pyc'])

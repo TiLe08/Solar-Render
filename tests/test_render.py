@@ -1,7 +1,7 @@
 import sys, tempfile,unittest,contextlib,io
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import run as r
+from engine import cloud, run as r
 import numpy as np
 from PIL import Image
 
@@ -27,7 +27,7 @@ class Regression(unittest.TestCase):
             self.assertGreater(np.ptp(a[:,:,1]),0)
             if dem:self.assertGreater(np.ptp(a[:,:,0]),1000)
  def test_general(self):
-    plans=r.parse((r.ROOT/'examples/worlds.json').read_text())
+    plans=[r.json.loads((r.ROOT/'bodies'/n/'scenes/default.json').read_text()) for n in cloud.WORLDS]
     for p in plans:
         r.validate(p);g=r.custom(p,False)
         self.assertGreater(g['sun']['el'],0)

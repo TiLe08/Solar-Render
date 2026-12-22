@@ -3,8 +3,8 @@ import json
 from pathlib import Path
 import unittest
 import numpy as np
-from pillan import model, plume
-import sky
+from bodies.io.pillan import model, plume
+from observations import sky
 
 
 class PillanTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class PillanTests(unittest.TestCase):
         self.assertEqual(scene['camera']['az'], 342)
 
     def test_floor_site(self):
-        from pillan import ground
+        from bodies.io.pillan import ground
         station=json.loads((Path(model.__file__).parent/'station.json').read_text())
         g=sky.custom(station,False)
         self.assertAlmostEqual(g['sun']['el'],28.46,places=2)
@@ -51,7 +51,7 @@ class PillanTests(unittest.TestCase):
         self.assertTrue(-38.<(az-station['camera']['az']+180)%360-180<0.)
 
     def test_ground_spectrum(self):
-        from pillan import ground
+        from bodies.io.pillan import ground
         rgb=ground.spectrum(np.arange(300,1901),.104)
         self.assertTrue(np.all(np.isfinite(rgb)))
         self.assertTrue(np.all(rgb>=0))
@@ -67,7 +67,7 @@ class PillanTests(unittest.TestCase):
         self.assertAlmostEqual(max(float(z[0]) for _,z in track),118.,delta=.01)
 
     def test_reflected_color(self):
-        from pillan import materials as m
+        from bodies.io.pillan import materials as m
         np.testing.assert_allclose(m.W.sum(axis=0),np.ones(3),atol=1.e-9)
         np.testing.assert_allclose(np.full(len(m.NM),.18)@m.W,[.18]*3,atol=1.e-9)
         palette=m.palette()
@@ -77,7 +77,7 @@ class PillanTests(unittest.TestCase):
         self.assertGreater(palette['dust'][0],palette['basalt'][0])
 
     def test_photopic_energy(self):
-        from pillan import materials as m
+        from bodies.io.pillan import materials as m
         t=np.array([950.,1300.,1650.])
         ratio=np.expm1(14387770./(5772*m.NM))/np.expm1(14387770./(t[:,None]*m.NM))
         y=np.array([.2126,.7152,.0722])
@@ -85,7 +85,7 @@ class PillanTests(unittest.TestCase):
         self.assertTrue(np.all(m.emission(t,.104)>=0))
 
     def test_near_geometry(self):
-        from pillan import ground
+        from bodies.io.pillan import ground
         root = Path(model.__file__).parent
         site = json.loads((root/'near.json').read_text())
         ref = json.loads((root/'station.json').read_text())
@@ -114,7 +114,7 @@ class PillanTests(unittest.TestCase):
             self.skipTest('requires g++')
         code = r"""
 #define PILLAN_NO_MAIN
-#include "pillan/falls.cpp"
+#include "bodies/io/pillan/falls.cpp"
 int main(){
  using namespace pillan;
  using namespace pillan::surface;

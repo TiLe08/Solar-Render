@@ -6,13 +6,13 @@ import unittest
 import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
-FULL=(ROOT/'toolkit/cluster_lens/field.so').is_file()
+FULL=(ROOT/'galaxies/cluster_lens/field.so').is_file()
 
 @unittest.skipUnless(importlib.util.find_spec('scipy'), 'install optional lens dependencies')
 class TestClusterLens(unittest.TestCase):
     def setUp(self):
-        from toolkit.cluster_lens.model import population
-        self.scene=json.loads((ROOT/'projects/supercluster/scene.json').read_text())
+        from galaxies.cluster_lens.model import population
+        self.scene=json.loads((ROOT/'galaxies/cluster_lens/scenes/supercluster.json').read_text())
         self.lens,_=population(self.scene)
 
     def test_scaling(self):
@@ -35,7 +35,7 @@ class TestClusterLens(unittest.TestCase):
                 np.testing.assert_allclose((b-a)/2e-5,(np.eye(2)-J)[:,i],atol=1e-6)
 
     def test_circular_mass_limit(self):
-        from toolkit.cluster_lens.model import Lens,G,C,AS
+        from galaxies.cluster_lens.model import Lens,G,C,AS
         l=Lens(.447,2.805,[[0,0,.1,80,240]],[0,0,0])
         np.testing.assert_array_equal(l.terms([0,0])[0],[0,0])
         r=1e7
@@ -44,7 +44,7 @@ class TestClusterLens(unittest.TestCase):
         self.assertEqual(a[1],0)
 
     def test_source_brightness(self):
-        from toolkit.cluster_lens.light import Plane
+        from galaxies.cluster_lens.light import Plane
         y,x=np.indices((64,64),dtype='f')
         im=np.zeros((64,64,3),'f')
         Plane(im,np.abs(x-31.5),y).galaxy(7,12.,32.,6.,.8,.4,23,[1,1,1],'host')
@@ -61,7 +61,7 @@ class TestClusterLens(unittest.TestCase):
 
     @unittest.skipUnless(FULL,'build field.so first')
     def test_reference(self):
-        from toolkit.cluster_lens.check import winding
+        from galaxies.cluster_lens.check import winding
         l=self.lens
         self.assertAlmostEqual(l.critical(2,n=601,pix=.2)[1],23.10,delta=.1)
         p=self.scene['quasar']
@@ -72,7 +72,7 @@ class TestClusterLens(unittest.TestCase):
         self.assertEqual(len(winding(l,p,1001,.1)),9)
 
     def test_optics(self):
-        from toolkit.cluster_lens.camera import psf
+        from galaxies.cluster_lens.camera import psf
         p=psf(.025,720)
         self.assertAlmostEqual(float(p.sum()),1,places=5)
         self.assertTrue(np.all(p>=0))

@@ -1,0 +1,22 @@
+{
+ "id": 605,
+ "name": "Rhea",
+ "parent": 699,
+ "disk": {
+  "color": [0.8, 0.788, 0.764],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Saturn/Rhea/Cassini/Rhea_32ppd.tif.ovr",
+   "west": 0,
+   "credit": "NASA/JPL/Space Science Institute/USGS, Cassini ISS mosaic, 32 ppd",
+   "contrast": 0.4
+  }
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.68, 0.672, 0.656],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 0.88
+ }
+}

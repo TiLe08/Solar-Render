@@ -7,9 +7,9 @@ import unittest
 
 import numpy as np
 
-from lensing.fit import derive
-from lensing.geometry import check
-from lensing.render import crossing, MODEL, prepare, trace
+from black_holes.lensing.fit import derive
+from black_holes.lensing.geometry import check
+from black_holes.lensing.render import crossing, MODEL, prepare, trace
 
 
 class LensTests(unittest.TestCase):

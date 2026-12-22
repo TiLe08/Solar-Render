@@ -1,0 +1,28 @@
+{
+  "name": "mars",
+  "body": 499,
+  "lat": 18.42,
+  "east": 77.45,
+  "utc": "2025-01-02T09:00Z",
+  "material": "rock",
+  "albedo": [
+    0.28,
+    0.134,
+    0.068
+  ],
+  "exposure": 2.4,
+  "sky_rgb": [
+    1,
+    0.52,
+    0.3
+  ],
+  "haze": 1.8,
+  "camera": {
+    "az": 45,
+    "el": 3,
+    "hfov": 70
+  },
+  "features": [],
+  "pack": "auto",
+  "notes": "MOLA. Geodetic input converted to planetocentric latitude for the DEM. Illustrative dust and sky."
+}

@@ -1,0 +1,22 @@
+{
+ "id": 604,
+ "name": "Dione",
+ "parent": 699,
+ "disk": {
+  "color": [0.84, 0.827, 0.802],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Saturn/Dione/Cassini/Dione_64ppd.tif",
+   "west": 0,
+   "credit": "NASA/JPL/Space Science Institute/USGS, Cassini ISS mosaic, 64 ppd",
+   "contrast": 0.4
+  }
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.714, 0.706, 0.689],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 0.84
+ }
+}

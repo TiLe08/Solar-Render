@@ -1,0 +1,21 @@
+{
+ "id": 503,
+ "name": "Ganymede",
+ "parent": 599,
+ "disk": {
+  "color": [0.44, 0.41, 0.36],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+   "west": 0,
+   "credit": "NASA/JPL/USGS, Voyager and Galileo color mosaic"
+  }
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.42, 0.39, 0.35],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 0.8,
+  "exposure": 1.43
+ }
+}

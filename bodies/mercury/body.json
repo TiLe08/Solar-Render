@@ -1,0 +1,32 @@
+{
+ "id": 199,
+ "name": "Mercury",
+ "parent": 10,
+ "disk": {
+  "color": [0.155, 0.138, 0.122],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Mercury/Messenger/Mercury_MESSENGER_MDIS_ClrMosaic_global_665m_v3.tif.ovr",
+   "west": -180,
+   "credit": "NASA/JHUAPL/Carnegie, MESSENGER MDIS color mosaic, USGS"
+  }
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.13, 0.118, 0.106],
+  "roughness": 0.8,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 4.62
+ },
+ "elevation": [
+  {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mercury_Messenger_USGS_DEM_Global_665m_v2.tif",
+   "scale": 0.5,
+   "credit": "NASA/USGS, MESSENGER stereo DEM, 665 m"
+  }
+ ],
+ "places": {
+  "caloris": [30.5, 170.2],
+  "rembrandt": [-32.9, 87.9]
+ }
+}

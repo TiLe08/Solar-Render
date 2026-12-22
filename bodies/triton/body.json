@@ -1,0 +1,28 @@
+{
+ "id": 801,
+ "name": "Triton",
+ "parent": 899,
+ "disk": {
+  "color": [0.8, 0.735, 0.69],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Neptune/Triton/Voyager2/Triton_Voyager2_ClrMosaic_GlobalFill_600m_span.vrt.ovr",
+   "west": -180,
+   "credit": "NASA/JPL/USGS/LPI, Voyager 2 color mosaic. Unseen north is filled.",
+   "span": 540,
+   "contrast": 0.35
+  }
+ },
+ "ground": {
+  "material": "ice",
+  "albedo": [0.79, 0.766, 0.75],
+  "roughness": 1,
+  "fragment_density": 0.27,
+  "craters": 0.05,
+  "exposure": 0.69,
+  "haze": 0.23
+ },
+ "places": {
+  "hili": [-57.0, 35.0],
+  "mahilani": [-50.5, 359.5]
+ }
+}

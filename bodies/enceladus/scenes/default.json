@@ -1,0 +1,30 @@
+{
+  "name": "enceladus",
+  "body": 602,
+  "lat": 27,
+  "east": 354,
+  "utc": "2025-01-02T00:00Z",
+  "targets": [
+    {
+      "id": 699
+    }
+  ],
+  "material": "ice",
+  "camera": {
+    "az": 175,
+    "el": 38,
+    "hfov": 108
+  },
+  "features": [
+    {
+      "type": "ridge",
+      "east": -140,
+      "north": -830,
+      "radius": 150,
+      "height": 46,
+      "length": 1700,
+      "az": 67
+    }
+  ],
+  "notes": "Generic terrain study. All relief and surface colors are illustrative."
+}

@@ -1,0 +1,44 @@
+{
+  "name": "europa",
+  "body": 502,
+  "lat": -18,
+  "east": 346,
+  "utc": "2025-01-01T12:00Z",
+  "targets": [
+    {
+      "id": 599
+    }
+  ],
+  "material": "ice",
+  "albedo": [
+    0.72,
+    0.65,
+    0.54
+  ],
+  "camera": {
+    "az": 38,
+    "el": 30,
+    "hfov": 104
+  },
+  "features": [
+    {
+      "type": "ridge",
+      "east": 260,
+      "north": 430,
+      "radius": 120,
+      "height": 50,
+      "length": 900,
+      "az": 108
+    },
+    {
+      "type": "ridge",
+      "east": 350,
+      "north": 725,
+      "radius": 110,
+      "height": 73,
+      "length": 1100,
+      "az": 108
+    }
+  ],
+  "notes": "Generic terrain study. All relief and surface colors are illustrative."
+}

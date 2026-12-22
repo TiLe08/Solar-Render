@@ -1,0 +1,16 @@
+{
+ "id": 699,
+ "name": "Saturn",
+ "parent": 10,
+ "disk": {
+  "color": [0.63, 0.53, 0.36],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Saturn/Saturn/orig/saturn.jpg",
+   "west": 0,
+   "credit": "NASA/JPL/Space Science Institute, Cassini map served by USGS",
+   "encoding": "sRGB"
+  },
+  "rings": [74500, 137000, 0.72],
+  "atmosphere_limb": 0.35
+ }
+}

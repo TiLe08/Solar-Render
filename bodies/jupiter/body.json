@@ -1,0 +1,15 @@
+{
+ "id": 599,
+ "name": "Jupiter",
+ "parent": 10,
+ "disk": {
+  "color": [0.62, 0.52, 0.41],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/wms_basemaps/Jupiter/Jupiter/originals/jupiter_rgb_cyl_www.jpg",
+   "west": 0,
+   "credit": "NASA/JPL/Space Science Institute, Cassini map of December 2000 (PIA07782). Cloud positions are of that date.",
+   "encoding": "sRGB"
+  },
+  "atmosphere_limb": 0.35
+ }
+}
