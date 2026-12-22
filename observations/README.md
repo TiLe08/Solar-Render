@@ -8,6 +8,9 @@ How the toolkit gets real measurements, and how to add more. Nothing here needs 
 | `sky.py` | Where the Sun and other bodies stand. Uses JPL Horizons, and falls back to `ephemeris.py` |
 | `ephemeris.py` | The same answer computed from public SPICE kernels, 1900 to 2099, for the Sun, the planets, Pluto and their larger moons |
 | `scout.py` | Finds when and where a target is well placed. Costs milliseconds, so use it before rendering |
+| `earth.py` | Present-day Earth around one spot: height, ground color, land cover and single trees, from open archives |
+| `satellite.py` | Sentinel-2 passes near a date with a cloud mask, for the color of the season |
+| `weather.py` | ERA5 weather of any hour since 1940 at one point. Reads only the needed 100 kB blocks |
 | `raster.py` | Reads small windows of huge GeoTIFF mosaics by HTTP range. `Field` samples one at any latitude and longitude |
 | `shape.py` | Reads plate models of irregular bodies from SPICE DSK files |
 | `remote.py` | Byte-range reader with a cache on disk in `.build/remote`. Records the address, revision and a digest of what was read |

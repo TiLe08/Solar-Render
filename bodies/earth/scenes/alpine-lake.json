@@ -1,0 +1,8 @@
+{
+ "landscape": "earth",
+ "lat": 47.456,
+ "east": 10.965,
+ "utc": "2024-09-20T08:00Z",
+ "weather": "real",
+ "camera": {"az": 165, "el": 9, "hfov": 60}
+}

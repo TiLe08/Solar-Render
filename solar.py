@@ -60,15 +60,19 @@ def preset(name):
     return read(ROOT/'bodies'/name/'scenes/default.json')
 
 
-def visit(args):
-    """A scene on any body in bodies/, from the place options on the command line."""
-    from engine import place
+def placements(texts):
     models=[]
-    for text in args.model or []:
+    for text in texts or []:
         name,*rest=text.split(',')
         numbers=[float(x) for x in rest]
         models.append(dict(name=name,**dict(zip(('east','north','az','scale'),numbers))))
-    p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,models,args.online)
+    return models
+
+
+def visit(args):
+    """A scene on any body in bodies/, from the place options on the command line."""
+    from engine import place
+    p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,placements(args.model),args.online)
     if args.stops is not None:p['stops']=args.stops
     return p
 
@@ -149,11 +153,33 @@ def surface_plan(p, online):
                 pack_sha256=digest(path) if path else None,grid_spacing_m=sp,sources=sources)
 
 
+def landscape_plan(args, model):
+    """Present-day Earth has its own renderer, with air, weather and plants."""
+    from engine import landscape
+    if args.target or args.strict or args.also:
+        raise ValueError('An Earth landscape takes --at, --utc, --look sun or moon, --view, --lens, --model and --stops')
+    if model is not None:
+        p=dict(model)
+    else:
+        p=landscape.scene(args.at,args.utc,args.look,args.view or 'landscape',args.lens,placements(args.model),args.stops)
+    width,spp=landscape.QUALITY[args.quality]
+    if args.size:
+        p['width'],p['height']=args.size
+    p.setdefault('width',width)
+    p.setdefault('height',round(p['width']*.8))
+    p.setdefault('spp',spp)
+    if args.linear:
+        p['linear']=True
+    return landscape.plan(p,args.online)
+
+
 def plan(args):
     name=args.name
     quality=args.quality
     width,spp=QUALITY[quality]
     model=read(args.file) if args.file else None
+    if isinstance(model,dict) and 'landscape' in model or name=='earth' and not args.file:
+        return landscape_plan(args,model)
     if args.file and not isinstance(model,dict):
         raise ValueError('Expected one JSON object. Use run.py for batches.')
     placing=any((args.at,args.utc,args.look,args.lens,args.model,args.also,args.stops is not None))
@@ -211,6 +237,9 @@ def plan(args):
 
 
 def summary(p):
+    if 'landscape' in p:
+        from engine import landscape
+        return landscape.summary(p)
     if 'study' in p:
         return f"{p['scope']} | {p['guide']} | network={p['requires_network']} | missing={p['missing']}"
     if 'observer' in p:
@@ -255,6 +284,9 @@ def review(p, stats, meta):
             warnings.append(name+' >2% at channel maximum')
         if stat['dark']>.995:
             warnings.append(name+' >99.5% near black')
+    if 'landscape' in p:
+        from engine import landscape
+        warnings+=landscape.review(p,meta)
     if 'scene' in p:
         target=p['scene'].get('compose')
         audit=meta['audit']
@@ -323,6 +355,10 @@ def run_job(args,p):
                             png.with_suffix('.npy').rename(stage/'image.npy')
                         for file in ('contact.jpg','batch.json'):
                             (stage/file).unlink()
+                    elif 'landscape' in p:
+                        from engine import landscape
+                        meta=landscape.draw(p,stage/'image.png',args.online)
+                        write(stage/'image.json',meta)
                     elif 'observer' in p:
                         from engine import flyby
                         meta=flyby.render(p['spec'],p['observer'],p['width'],args.quality=='final',stage)
@@ -384,7 +420,7 @@ def main():
     a=q.parse_args()
     if a.command=='list':
         from observations import atlas,worlds
-        print('Any place |',' '.join(d['key'] for d in atlas.bodies().values() if 'ground' in d),'| '+' '.join(f'{k}-{p}' for k,s in worlds.systems().items() for p in s['planets']))
+        print('Any place |',' '.join(d['key'] for d in atlas.bodies().values() if 'ground' in d or d['key']=='earth'),'| '+' '.join(f'{k}-{p}' for k,s in worlds.systems().items() for p in s['planets']))
         print('  python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online')
         print('Surface presets |',' '.join(SURFACES),'| survey | surface --file JOB.json | flyby | voyager | artemis [online first run]')
         for k,v in studies.NOTES.items():
@@ -408,12 +444,19 @@ def main():
         from observations import atlas,scout
         from engine import place
         from datetime import datetime,timezone
+        if a.argument=='earth' and not a.look:
+            from engine import landscape
+            if not a.at:
+                raise ValueError('Use: scout earth --at LAT EAST --online. It finds free views within 900 m')
+            for r in landscape.viewpoints(*place.site(atlas.body('earth'),a.at),a.online):
+                print(f"--at {r['lat']:.5f} {r['east']:.5f} | {r['elevation_m']} m high, {r['away_m']} m away | best view toward {r['az']} deg | score {r['score']:.1f}")
+            return 0
         if not a.argument or not a.look:
             raise ValueError('Use: scout BODY --look TARGET [--at LAT EAST] [--utc START] [--days N] --online')
         d,t=atlas.body(a.argument),atlas.body(a.look)
         start=a.utc or datetime.now(timezone.utc).strftime('%Y-%m-%dT00:00Z')
         for r in place.suggest(d,t,start,place.site(d,a.at) if a.at else None,a.online,a.days)[:6]:
-            print(f"--at {r['lat']:g} {r['east']:g} --utc {r['utc']} | Sun {r['sun_el']} deg | {t['name']} {r['target_el']} deg high, {r['diameter_deg']} deg wide, {r['lit']:.0%} lit")
+            print(f"--at {r['lat']:.5f} {r['east']:.5f} --utc {r['utc']} | Sun {r['sun_el']} deg | {t['name']} {r['target_el']} deg high, {r['diameter_deg']} deg wide, {r['lit']:.0%} lit")
         return 0
     if a.command=='doctor':
         doctor()
@@ -440,7 +483,7 @@ def main():
         a.quality='final'
     p=plan(a)
     if a.save:
-        write(a.save,p['scene'])
+        write(a.save,p['landscape'] if 'landscape' in p else p['scene'])
     if a.plan:
         print(json.dumps(p,separators=(',',':')) if a.json else summary(p))
         return 0

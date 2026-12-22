@@ -1,6 +1,6 @@
 # Solar Render
 
-Stand anywhere in the solar system, at any minute from 1900 to 2099, and take a physically correct picture. Real terrain from mission elevation data, real maps on the planets overhead, real sky geometry. It runs on an ordinary CPU, without a GPU, an API key or an image model.
+Stand anywhere in the solar system, Earth included, at any minute from 1900 to 2099, and take a physically correct picture. Real terrain from mission elevation data, real maps on the planets overhead, real sky geometry. On Earth also the real weather, trees and season. It runs on an ordinary CPU, without a GPU, an API key or an image model.
 
 Give a coding agent [this repository](https://github.com/TiLe08/Solar-Render) and describe the view:
 
@@ -23,7 +23,7 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online
 | [`observations/`](observations/README.md) | Sky geometry, elevation, mosaics and shape models from public archives, and how to adopt more |
 | `engine/` | The renderers and camera |
 | `black_holes/`, `galaxies/` | Light bending near black holes, gravitational lensing by clusters |
-| `guides/` | [Scene settings](guides/ground-scenes.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
+| `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
 | `gallery/` | Archived finished pictures |
 
 ## Quick start
@@ -35,6 +35,7 @@ python -m pip install -r requirements.txt
 python solar.py doctor
 python solar.py hili --target neptune                                   # offline
 python solar.py moon --at shackleton-rim --look earth --online          # the scout picks a date
+python solar.py earth --at stowe-vermont --utc 2023-10-12T14:00Z --online     # autumn, with the clouds of that hour
 python solar.py moon --at 5 60 --utc 2025-03-14T06:58Z --look earth --online   # a lunar eclipse, seen from the Moon
 ```
 
@@ -64,7 +65,9 @@ git sparse-checkout set --no-cone '/*' '!/gallery/*' '/gallery/footprint-results
 
 What it handles: nested terrain out to 500 km or the edge of a small body, irregular moons, craters below the resolution of the data, eclipses, nights lit by a planet or by the stars alone, 130,000 real stars and the Milky Way, ring shadows, and the opaque skies of Venus and Titan.
 
-What it does not: landscapes of present-day Earth, zodiacal light, weather of a given day, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
+[Present-day Earth](guides/earth.md) has its own renderer with air, twilight, clouds, water, snow and plants. It reads the height, ground color, tree map and hourly weather of the chosen place.
+
+What it does not: buildings and roads, rain and fog, zodiacal light, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
 
 ## Ready scenes and studies
 

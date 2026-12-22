@@ -10,12 +10,15 @@ Open the PNG at full size. The checks in the report catch clipping, darkness and
 - Is the terrain measured or synthetic here, and does the caption say so? `terrain.spacing_m` is the finest detail that is real.
 - Are unmapped regions of a disk, such as the far side of Pluto or Triton's north, in view? They are filled with a flat color.
 
+- On Earth: is the season right, does the skyline match the place, and are missing buildings mentioned? More in [earth.md](earth.md).
+
 **As a physicist**
 
 - Black sky and hard shadows without air. No Sun, planet or star visible from the ground of Venus or Titan.
 - Is the brightness plausible for one exposure? A sunlit planet and a dark moon can not both be perfectly exposed.
 - Are there stars above a sunlit landscape? Then the exposure is wrong. Say so if someone asks for both: one exposure can not show them.
 - During an eclipse or at night, does `light.kind` name the source you expect?
+- Clouds, haze, wind and light on Earth belong to one weather situation.
 - Plumes, falling water and dust follow gravity and pressure of that body.
 
 **As somebody who dislikes CGI**

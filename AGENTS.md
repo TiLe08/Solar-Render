@@ -25,6 +25,7 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --final  
 |---|---|
 | To stand on a moon or planet | `python solar.py BODY --at LAT EAST --utc TIME --look BODY` |
 | A close look at a planet from there | add `--view detail` |
+| A landscape of present-day Earth, with its real weather | `python solar.py earth --at LAT EAST --utc TIME`, see [guides/earth.md](guides/earth.md) |
 | Stars and the Milky Way | Choose a time when Sun and planet are down, then `--lens`. In sunlight the sky stays black, as in real photos |
 | A landscape without a sky target | `--lens AZIMUTH ELEVATION FIELD` instead of `--look` |
 | A lander or rover in the scene | `--model NAME,EAST,NORTH,HEADING` from `library/models` |
@@ -35,7 +36,7 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --final  
 
 ## Where things are
 
-`bodies/` holds one folder per world ([index](bodies/README.md)). `library/` holds models and exoplanets. `observations/` gets real data and documents how to adopt more. `engine/` renders. `black_holes/` and `galaxies/` hold relativistic optics. `guides/` explains scenes, science and review. `gallery/` is an archive, not an input.
+`bodies/` holds one folder per world ([index](bodies/README.md)). `library/` holds models and exoplanets. `observations/` gets real data and documents how to adopt more. `engine/` renders. `black_holes/` and `galaxies/` hold relativistic optics. `guides/` explains scenes, Earth landscapes, science and review. `gallery/` is an archive, not an input.
 
 ## Save effort
 
