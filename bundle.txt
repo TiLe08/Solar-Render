@@ -306,10 +306,13 @@ engine/closeup/views.json
 engine/cloud.py
 engine/comet.py
 engine/earth/bvh.hpp
+engine/earth/flora.hpp
 engine/earth/land.hpp
 engine/earth/main.cpp
 engine/earth/plants.hpp
+engine/earth/soil.hpp
 engine/earth/stones.hpp
+engine/exomoon.py
 engine/flyby.py
 engine/fragments.hpp
 engine/framing.py
@@ -333,6 +336,7 @@ engine/render.cpp
 engine/rock/basics.hpp
 engine/rock/craters.hpp
 engine/rock/erosion.hpp
+engine/rock/landforms.hpp
 engine/rock/pyramid.hpp
 engine/rock/relief.hpp
 engine/rock/stones.hpp
@@ -401,6 +405,7 @@ galaxies/portrait.py
 galaxies/sky/galaxy.cpp
 gallery/footprint-results.txt
 guides/earth.md
+guides/exomoons.md
 guides/ground-scenes.md
 guides/review.md
 guides/science.md
@@ -436,6 +441,10 @@ library/comets/mcnaught.json
 library/comets/neowise.json
 library/comets/siding-spring.json
 library/comets/tsuchinshan-atlas.json
+library/exomoons/ember.json
+library/exomoons/scenes/ember-night.json
+library/exomoons/scenes/ember-sunrise.json
+library/exomoons/scenes/ember-sunset.json
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json
@@ -552,6 +561,7 @@ tests/closeup/check_polar.cpp
 tests/test_closeup.py
 tests/test_cluster_lens.py
 tests/test_devonian.py
+tests/test_exomoon.py
 tests/test_fragments.py
 tests/test_framing.py
 tests/test_ground.py

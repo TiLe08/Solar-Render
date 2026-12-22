@@ -286,7 +286,7 @@ def draw(g,params,exe,out,online=False):
         if heaven and (params.get('comets') or g['sun']['el']<0):seen=lights.sky(g,cam,w,h,path.parent,params.get('comets',()),seed,online)
         if params.get('plumes'):
             lights.write(path.parent/'close',cam,*smoke)
-        values+=surface.numbers(params.get('surface'),g,base,material,air or haze>.6,w,spp,ground)
+        values+=surface.numbers(params.get('surface'),g,base,material,air or haze>.6,w,spp,ground,air)
         subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats'),str(path.parent)],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
         if not np.isfinite(a).all():raise ValueError('Non-finite output')

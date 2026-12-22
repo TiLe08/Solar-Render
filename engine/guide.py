@@ -33,6 +33,9 @@ def index():
     for k, s in worlds.systems().items():
         for q in s['planets']:
             yield 'world', f'{k}-{q}', s['title']+' exoplanet planet star', ('invented planet, ' if s.get('invented') else 'planet around another star, ')+s['title'], f'python solar.py {k}-{q}'
+    for p in sorted((ROOT/'library/exomoons').glob('*.json')):
+        m = json.loads(p.read_text(encoding='utf-8'))
+        yield 'exomoon', p.stem, m['title']+' exomoon habitable alien', m['title'], f'"world": {{"name": "{p.stem}"}} in a scene, see guides/exomoons.md'
     for k, title in dict(home='the Sun seen from another star', **{'milky-way': 'Milky Way', 'andromeda': 'Andromeda galaxy'}, **{k: n['title'] for k, n in galaxy.nebulas().items()}).items():
         yield 'sky', k, title+(' nebula' if k in galaxy.nebulas() else ''), title, f'python solar.py trappist-1-e --look {k}'
     for k, g in galaxy.galaxies().items():
@@ -148,6 +151,12 @@ def notes(plan, meta, report, command):
         model.append('Rocks and all relief finer than the data')
     else:
         model.append('The whole landscape. No elevation data were used')
+    if t and t.get('note'):
+        model.append(t['note'])
+    if 'surface' in p and g['body'] in known and not p.get('world'):
+        from engine import place
+        body = known[g['body']]
+        sources += ['Shape of the ground: '+x for x in [*body.get('basis', []), *(r['basis'] for r in place.regions(body, [g['lat'], g['east']]) if 'basis' in r)]]
     if p.get('weather') or p.get('air'):
         model.append('The air, its dust and its clouds. Light in them is computed, the amounts are a chosen weather, not that day'+"'s record")
     model.append('Ground color between mapped points, camera response and exposure')
@@ -185,8 +194,27 @@ def notes(plan, meta, report, command):
     return '\n'.join(lines)
 
 
+def world_notes(meta, report, command):
+    """The same page for a landscape borrowed for an invented world."""
+    g, cam, land, q = meta['geometry'], meta['camera'], meta['land'], meta['world']
+    s, p, f = g['sun'], g['planet'], q['facts']
+    lines = [f"# {q['title']}", '',
+             f"The star is {q['star']['teff_k']} K hot, {s['diameter']:.2f} degrees wide and stands {s['el']:.1f} degrees high. The planet is {p['diameter']:.1f} degrees wide, {p['el']:.1f} degrees high, "
+             f"{p['from_star']:.0f} degrees from the star and {p['lit']:.0%} lit. The moon receives {f['light_received_earth']:.2f} times the light of Earth. Its day lasts {f['day_days']:.2f} Earth days, "
+             f"the planet's year {f['year_days']:.1f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide.", '']
+    sources = [f"{x['credit'].rstrip('.')}. {x['products'][0]['url'] if x.get('products') else x.get('url', '')}" for x in meta['sources']]
+    lines += ['## Real', '', f"- The shape of the land, on a grid of {land['spacing_m']:g} m. It belongs to a place on Earth and stands in for this moon", '']
+    for title, rows in (('Modeled or invented', meta['modeled']), ('Sources', sources), ('Look at this before you deliver', report['review'])):
+        if rows:
+            lines += [f'## {title}', '', *(f'- {r}' for r in dict.fromkeys(rows)), '']
+    lines += ['## Again', '', '```sh', command, '```', '', 'A computer rendering of an invented place, not a photograph. All numbers are in image.json.', '']
+    return '\n'.join(lines)
+
+
 def earth_notes(meta, report, command):
     """The same page for a landscape of present-day Earth."""
+    if 'world' in meta:
+        return world_notes(meta, report, command)
     g, cam, land, w = meta['geometry'], meta['camera'], meta['land'], meta['weather']
     moon = next((t for t in g['targets'] if t['id'] == 301), None)
     real = ['Direction and size of the Sun and Moon, from JPL ephemerides',

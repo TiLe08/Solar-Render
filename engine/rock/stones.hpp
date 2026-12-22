@@ -11,7 +11,7 @@ inline bool enters(const Box &b,P o,P inv,float far){
  return in<=out*1.00001f;
 }
 inline P inverse(P d){auto f=[](float t){return std::abs(t)<1e-20f?1e20f:1/t;};return {f(d.x),f(d.y),f(d.z)};}
-enum Kind{ANGULAR,SLAB,WORN,BUBBLY,KINDS};
+enum Kind{ANGULAR,SLAB,WORN,BUBBLY,PEBBLE,KINDS};
 struct Shape{
  struct Tri{int a,b,c;};
  std::vector<P> at,normal;std::vector<Tri> tri;std::vector<Box> nodes;float foot=0; // foot: how far below the center it rests.
@@ -33,17 +33,21 @@ struct Shape{
    for(int i=0;i<sets;i++){P n=i?(ball()-bed*float(.75*d())).unit():bed;float w=i?float(d(.62,.98)):kind==SLAB?float(d(.20,.34)):float(d(.46,.74));
      cuts.push_back({n,w});cuts.push_back({((n*-1.f)+ball()*.16f).unit(),w*float(d(.8,1.2))});}
    for(int i=0,c=kind==WORN?3:7;i<c;i++){P n=ball();cuts.push_back({n,float(d(.70,.97))*(kind==SLAB?std::max(.32f,1-.72f*std::abs(n.z)):1.f)});} // Corners knocked off.
-   float hard=kind==ANGULAR?26:kind==SLAB?30:kind==BUBBLY?13:7,size=1.02f;P shift=ball()*37.f;
+   if(kind==PEBBLE){ // A river rolled it until only an uneven egg was left.
+     cuts.clear();P b=ball(),c=b.cross(ball()).unit();const P axes[3]={bed,(b-bed*b.dot(bed)).unit(),bed.cross((b-bed*b.dot(bed)).unit())};const float half[3]={float(d(.42,.72)),float(d(.70,.98)),1.f};
+     for(int i=0;i<3;i++){cuts.push_back({axes[i],half[i]*float(d(.92,1.08))});cuts.push_back({axes[i]*-1.f,half[i]*float(d(.92,1.08))});}
+     if(d()<.6)cuts.push_back({c,float(d(.70,.9))});}
+   float hard=kind==PEBBLE?float(d(2.3,3.4)):kind==ANGULAR?26:kind==SLAB?30:kind==BUBBLY?13:7,size=1.02f;P shift=ball()*37.f;
    auto radius=[&](P u){
      float s=std::pow(size,-hard);for(auto &c:cuts){float q=u.dot(c.n);if(q>.02f)s+=std::pow(q/c.at,hard);}
      float r=std::pow(s,-1/hard);P p=u*r;
      float broad=waves(p*1.7f+shift,2,key),fine=waves(p*5.3f+shift,4,key+9,.55f),level=p.dot(bed);
      // Broken faces step along the bedding. Worn ones are only wavy.
-     float step=0;if(kind!=WORN){float a=level*(kind==SLAB?17:8)+1.1f*wave(p*2.1f+shift,key+5),f=a-std::floor(a);step=float(ease(.0,.28,f))-f*.9f;}
-     float rough=kind==WORN?.022f:kind==SLAB?.020f:.036f;
-     r*=1+(kind==WORN?.085f:.045f)*broad+rough*fine+.026f*step*float(ease(-.2,.5,broad));
+     float step=0;if(kind!=WORN&&kind!=PEBBLE){float a=level*(kind==SLAB?17:8)+1.1f*wave(p*2.1f+shift,key+5),f=a-std::floor(a);step=float(ease(.0,.28,f))-f*.9f;}
+     float rough=kind==PEBBLE?.007f:kind==WORN?.022f:kind==SLAB?.020f:.036f;
+     r*=1+(kind==WORN?.085f:kind==PEBBLE?.05f:.045f)*broad+rough*fine+.026f*step*float(ease(-.2,.5,broad));
      // A few hollows where splinters came off.
-     float chip=wave(p*3.1f+shift+P{7,3,1},key+21);if(kind!=WORN)r*=1-.085f*float(ease(.28,.50,chip));
+     float chip=wave(p*3.1f+shift+P{7,3,1},key+21);if(kind!=WORN&&kind!=PEBBLE)r*=1-.085f*float(ease(.28,.50,chip));
      if(kind==BUBBLY){float pit=wave(p*9.f+shift,key+31),pit2=wave(p*19.f+shift,key+32);r*=1-.050f*float(ease(.25,.55,pit))-.026f*float(ease(.25,.55,pit2));}
      return r;};
    P side[6][3]={{{1,0,0},{0,1,0},{0,0,1}},{{-1,0,0},{0,0,1},{0,1,0}},{{0,1,0},{0,0,1},{1,0,0}},{{0,-1,0},{1,0,0},{0,0,1}},{{0,0,1},{1,0,0},{0,1,0}},{{0,0,-1},{0,1,0},{1,0,0}}};

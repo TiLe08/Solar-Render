@@ -4,7 +4,7 @@ from math import log10
 import re
 
 from black_holes.portrait import portrait
-from engine import aurora, models, plume, skies, surface
+from engine import aurora, exomoon, models, plume, skies, surface
 from engine.bundle import ROOT, inventory
 from observations import atlas, comets, galaxy, worlds
 
@@ -71,9 +71,15 @@ def check_body(name):
         ground(d['ground'])
     if 'surface' in d:
         surface.check(d['surface'])
+    for r in d.get('regions', []):
+        need(len(r.get('near', [])) == 3 and r['near'][2] > 0 and set(r) <= {'near', 'surface', 'ground', 'basis'}, 'a region needs near with LAT, EAST and radius in km, and may set surface, ground and basis')
+        surface.check(r.get('surface', {}))
+        ground({**d['ground'], **r.get('ground', {})})
     if 'atmosphere' in d:
         color(d['atmosphere']['beam'], 'atmosphere beam')
         color(d['atmosphere']['sky_rgb'], 'atmosphere sky_rgb')
+        need(all(x > 0 for x in d['atmosphere'].get('sight_rgb_m', [1])), 'sight_rgb_m is three distances in meters')
+        need(0 <= d['atmosphere'].get('toward_sun', 0) <= 1, 'toward_sun runs from 0 to 1')
         need(d['atmosphere']['sight_m'] > 0, 'sight_m is a distance in meters')
     if 'air' in d:
         skies.check_air(d['air'])
@@ -209,10 +215,17 @@ def check_hole(name):
     return h['title']
 
 
+def check_exomoon(name):
+    f = exomoon.facts(exomoon.load(name))
+    return (f"{f['light_received_earth']:.2f} of Earth's light, day {f['day_days']:.2f} d, year {f['year_days']:.1f} d, planet {f['planet_diameter_deg']:.1f} deg, "
+            f"star {f['star_diameter_deg']:.2f} deg, {f['orbit_in_hill_radii']:.2f} Hill radii")
+
+
 def entries():
     yield from (('body', d['key'], check_body) for d in atlas.bodies().values())
     yield from (('model', p.parent.name, check_model) for p in sorted(models.LIBRARY.glob('*/model.json')))
     yield from (('world', k, check_world) for k in worlds.systems())
+    yield from (('exomoon', k, check_exomoon) for k in exomoon.names())
     yield from (('cloud', k, skies.check_type) for k in skies.names())
     yield from (('weather', k, check_weather) for k in skies.names(skies.WEATHER))
     yield from (('nebula', k, check_nebula) for k in galaxy.nebulas())

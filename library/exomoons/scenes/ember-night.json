@@ -1,0 +1,56 @@
+{
+ "name": "ember-night",
+ "landscape": "earth",
+ "lat": 22.17702,
+ "east": -159.64523,
+ "world": {
+  "name": "ember",
+  "lat": 60,
+  "east": 45,
+  "star_el": -19.5,
+  "evening": false,
+  "turn": 0
+ },
+ "camera": {
+  "az": 245,
+  "el": 8,
+  "hfov": 72
+ },
+ "weather": {
+  "clouds": [
+   {
+    "type": "cirrus",
+    "cover": 0.35
+   }
+  ],
+  "wind_m_s": 7,
+  "wind_from": 200,
+  "temperature_c": 19
+ },
+ "seed": 3,
+ "stone_share": 0.22,
+ "roughness": 2.1,
+ "aod": 0.13,
+ "stops": 0.25,
+ "shade": 0.6,
+ "plants": [
+  {"type": "parasol", "at": [276, 26], "height_m": 8},
+  {"type": "parasol", "at": [270, 44], "height_m": 9.5},
+  {"type": "plume", "at": [279, 17], "height_m": 5},
+  {"type": "plume", "at": [252.5, 36], "height_m": 6.2},
+  {"type": "plume", "at": [249.5, 47], "height_m": 7},
+  {"type": "rosette", "at": [238.5, 6.3], "height_m": 0.45},
+  {"type": "rosette", "at": [230.8, 7.9], "height_m": 0.7},
+  {"type": "fern", "at": [222, 7.5], "height_m": 1.1},
+  {"type": "fern", "at": [251.5, 8.2], "height_m": 0.95},
+  {"type": "fern", "at": [234.5, 9.5], "height_m": 1.0},
+  {"type": "lantern", "at": [244.5, 5.2], "height_m": 0.8},
+  {"type": "lantern", "at": [254.5, 6.2], "height_m": 0.75},
+  {"type": "lantern", "at": [256, 7.4], "height_m": 0.8},
+  {"type": "cushion", "at": [243, 5.0], "height_m": 0.13},
+  {"type": "cushion", "at": [236, 5.4], "height_m": 0.12},
+  {"type": "cushion", "at": [252, 5.3], "height_m": 0.14},
+  {"type": "cushion", "at": [257, 6], "height_m": 0.13},
+  {"type": "fern", "at": [263, 7.4], "height_m": 0.9}
+ ]
+}

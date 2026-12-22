@@ -213,6 +213,26 @@ def park(models, az, hfov, beside=False):
     return out
 
 
+def local(d, at, online=False):
+    """Ground and surface settings of a site. Regions of a body differ from the rest of it."""
+    ground, own = dict(d['ground']), dict(d.get('surface', {}))
+    for r in regions(d, at, online):
+        ground.update(r.get('ground', {}))
+        own.update(r.get('surface', {}))
+    return ground, own
+
+
+def regions(d, at, online=False):
+    """The special regions of a body that a site lies in."""
+    out, a = [], np.radians([at[0], at[1]])
+    for r in d.get('regions', []):
+        b = np.radians(r['near'][:2])
+        away = np.arccos(np.clip(np.sin(a[0])*np.sin(b[0])+np.cos(a[0])*np.cos(b[0])*np.cos(a[1]-b[1]), -1, 1))
+        if away*np.mean(ephemeris.shared(online).radii(d['id'])) <= r['near'][2]:
+            out.append(r)
+    return out
+
+
 def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=None, models=(), online=False, erupting=()):
     if worlds.find(name):
         if erupting:
@@ -222,6 +242,7 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
     if 'ground' not in d:
         raise ValueError(f"{d['name']} has no supported solid surface. Look at it from a moon, or use flyby")
     air = d.get('atmosphere')
+    chosen = look is None
     for k in erupting:
         plume.check(k, d['id'])
     if erupting and not look and not lens:
@@ -230,7 +251,7 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
         if high < 1:
             raise ValueError(f"{erupting[0]} is below the horizon, {away:.0f} km away. Leave out --at to have a site chosen")
         lens = lens['az'], lens['el'], lens['hfov']
-    if look is None and d['parent'] != 10 and not lens and not air:
+    if chosen and d['parent'] != 10 and not lens and not air:
         look = atlas.bodies()[d['parent']]['key']
     far = look if look in galaxy.landmarks() or look in comets.comets() else None
     if far and (not at or not utc):
@@ -242,8 +263,13 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
     if target and not air and (utc is None or where is None):
         start = utc or begin(d)
         # A fixed minute searches the whole surface. An open date searches the next half year.
-        best = suggest(d, target, start, where, online, .0007 if utc else 180.)[0]
-        utc, where = utc or best['utc'], where or [best['lat'], best['east']]
+        try:
+            best = suggest(d, target, start, where, online, .0007 if utc else 180.)[0]
+            utc, where = utc or best['utc'], where or [best['lat'], best['east']]
+        except ValueError:
+            if not chosen or where is None:
+                raise
+            target = None  # Nobody asked for the parent planet, and it never rises here. Show the landscape.
     if where is None and d.get('places'):
         where = next(iter(d['places'].values()))
     if where is None and 'shape' in d:
@@ -254,7 +280,7 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
         # Grains of a plume shine most with the Sun low behind them.
         utc = daylight(d, where, online, 7., lens[0]) if erupting else daylight(d, where, online)
         print(f'No time given. Chose {utc}, when the Sun stands low over this site.')
-    ground = d['ground']
+    ground, own = local(d, where, online)
     p = dict(name=d['key'], body=d['id'], lat=where[0], east=where[1], utc=utc)
     ids = []
     for t in ([target] if target else [])+[atlas.body(a) for a in also]:
@@ -270,7 +296,7 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
         p['compose'] = dict(target=target['id'], view=view)
     else:
         p['camera'] = overlook(d, where, table(d['id'], 10, where[0], where[1], 1.6, utc, online) if not air else dict(az=0.), online)
-    p.update(ground, exposure='auto', surface={**surface.defaults(ground, bool(air)), **d.get('surface', {})})
+    p.update(ground, exposure='auto', surface={**surface.defaults(ground, bool(air)), **own})
     if erupting:
         p['plumes'] = list(erupting)
     if look in comets.comets():

@@ -16,6 +16,13 @@
  {"name": "eclipse-from-moon", "title": "Total lunar eclipse seen from the Moon, 14 March 2025", "words": "earth red ring sunset", "run": "moon --at 5 60 --utc 2025-03-14T06:58Z --look earth --online"},
  {"name": "saturn-from-mimas", "title": "Saturn and its rings from Mimas", "words": "ring moon", "run": "mimas --look saturn --online"},
  {"name": "jupiter-from-europa", "title": "Jupiter from Europa", "words": "ice moon", "run": "europa --look jupiter --online"},
+ {"name": "europa-chaos", "title": "A broad crescent of Jupiter behind the broken ice blocks of Conamara Chaos on Europa", "words": "ice moon rafts cliffs", "run": "europa --at conamara --utc 2027-01-03T09:00Z --lens 290 -5 62 --online"},
+ {"name": "europa-crescent", "title": "Thin crescent of Jupiter over shadowed ice cliffs on Europa", "words": "ice moon chaos conamara backlight", "run": "europa --at conamara --utc 2027-01-03T17:00Z --lens 285 -4 60 --online"},
+ {"name": "europa-ridges", "title": "Ridged plains near Yelland Linea on Europa, from measured heights", "words": "ice moon double ridge galileo", "run": "europa --at yelland-ridges --online"},
+ {"name": "venus-lava-plain", "title": "Cracked lava slabs at the landing site of Venera 13 on Venus", "words": "venera lander hot orange basalt", "run": "venus --at venera13 --utc 2027-01-01T03:01Z --lens 105 -14 60 --online"},
+ {"name": "titan-pebbles", "title": "Ice pebbles at the landing site of Huygens on Titan", "words": "cassini lander haze river stones", "run": "titan --at huygens --utc 2005-01-14T12:40Z --lens 160 -8 50 --online"},
+ {"name": "titan-shore", "title": "Methane sea at the southern shore of Ligeia Mare on Titan", "words": "lake liquid haze beach", "run": "titan --at ligeia-shore --utc 2017-06-01T00:00Z --lens 20 -8 60 --online"},
+ {"name": "titan-dunes", "title": "Dark dunes of the Belet sand sea on Titan", "words": "sand desert haze", "run": "titan --at belet --utc 2026-12-27T18:11Z --lens 60 -4 55 --online"},
  {"name": "neptune-from-triton", "title": "Neptune over a dark plume on Triton in 1989", "words": "voyager geyser hili", "run": "hili --target neptune"},
  {"name": "charon-from-pluto", "title": "Charon over the plains of Pluto", "words": "new horizons dwarf planet", "run": "pluto --look charon --online"},
  {"name": "lava-planet", "title": "The giant star over the lava planet 55 Cancri e", "words": "exoplanet hot super earth sun", "run": "55-cancri-e"},
@@ -37,5 +44,8 @@
  {"name": "io-prometheus", "title": "The Prometheus plume of Io, still in sunlight after sunset", "words": "volcano eruption umbrella jupiter moon", "run": "io --plume prometheus --utc 2026-12-22T19:32Z --online"},
  {"name": "shadow-of-m87", "title": "The black hole in galaxy M87, sharper than any telescope can see", "words": "event horizon telescope ring radio", "run": "blackhole m87"},
  {"name": "milky-way-around-a-black-hole", "title": "The Milky Way bent around Gaia BH1, the nearest known black hole", "words": "einstein ring lens stars", "run": "blackhole gaia-bh1"},
- {"name": "amber-disk", "title": "An invented giant black hole with a glowing disk, almost edge-on", "words": "black hole interstellar gargantua accretion", "run": "blackhole amber-giant"}
+ {"name": "amber-disk", "title": "An invented giant black hole with a glowing disk, almost edge-on", "words": "black hole interstellar gargantua accretion", "run": "blackhole amber-giant"},
+ {"name": "ember-sunset", "title": "Sunset on an invented moon like Earth, with a gas giant, a red dwarf and black plants", "words": "exomoon alien flora planet star evening coast ocean", "run": "earth --file library/exomoons/scenes/ember-sunset.json --online"},
+ {"name": "ember-sunrise", "title": "Morning light on the cliffs of an invented moon, with a gibbous gas giant", "words": "exomoon alien flora planet star coast ocean sunrise", "run": "earth --file library/exomoons/scenes/ember-sunrise.json --online"},
+ {"name": "ember-night", "title": "Night on an invented moon, lit by its full gas giant, with the shadow of the moon on the clouds of the planet", "words": "exomoon alien planet midnight eclipse planetshine", "run": "earth --file library/exomoons/scenes/ember-night.json --online"}
 ]
