@@ -5,7 +5,7 @@ Scenes without the setting keep the older ground, so that finished pictures stay
 """
 KINDS = ('angular', 'slab', 'worn', 'bubbly')
 RANGES = dict(gullies=(0, 2), ripples=(0, 1), bedrock=(0, 1), mountains=(0, 9000), wind=(-360, 360), dust=(0, 1),
-              stones=(0, .5), opposition=(0, 2))
+              stones=(0, .5), opposition=(0, 2), cliffs=(0, 1))
 
 
 def defaults(ground, dense=False):
@@ -20,7 +20,7 @@ def defaults(ground, dense=False):
     if ice:
         shades = [(1., .1), (1.08, .2), (.86, .1)]
     return dict(gullies=.55 if windy else 0., ripples=.45 if windy else 0., bedrock=.35 if windy else 0., mountains=0., wind=70.,
-                dust=.55 if windy else 0., stones=min(.5, .045*rocky if windy else .03*rocky**2.2), opposition=.15 if dense else .4 if windy else 1.,
+                dust=.55 if windy else 0., stones=min(.5, .045*rocky if windy else .03*rocky**2.2), opposition=.15 if dense else .4 if windy else 1., cliffs=0. if rocky > 2 else 1.,
                 kinds=[4, 3, 3, 1.5] if windy else [6, 1, 3, 1] if not ice else [7, 2, 2, 0],
                 colors=[[round(min(1., k*((1-m)*c+m*gray)), 4) for c in albedo] for k, m in shades])
 
@@ -47,5 +47,5 @@ def numbers(s, geometry, base, material, windy, width, spp, terrain):
         return [0]
     grid = (terrain or {}).get('grid_m', [])
     fine = width*min(3, spp**.5) > 2600
-    return [1, 2049 if fine else 1025, int(bool(windy)), *(float(s[k]) for k in ('gullies', 'ripples', 'bedrock', 'mountains', 'wind', 'dust', 'stones', 'opposition')),
+    return [1, 2049 if fine else 1025, int(bool(windy)), *(float(s[k]) for k in ('gullies', 'ripples', 'bedrock', 'mountains', 'wind', 'dust', 'stones', 'opposition', 'cliffs')),
             *map(float, s['kinds']), len(s['colors']), *(float(x) for c in s['colors'] for x in c), *map(float, grid)]

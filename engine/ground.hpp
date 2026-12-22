@@ -4,12 +4,14 @@
 // then stones. Light comes from the Sun, from the whole sky and from one bounce off the ground around.
 #include "rock/pyramid.hpp"
 #include "rock/erosion.hpp"
+#include "rock/craters.hpp"
 #include "rock/stones.hpp"
+#include "rock/relief.hpp"
 namespace ground{
 using terra::P;using terra::ease;using terra::clip;
 struct Style{bool on=false,air=false;int n=1025;
- double gullies=0,ripples=0,bedrock=0,mountains=0,wind=0,dust=0,share=0,opposition=0,kinds[4]{};vector<V> palette;vector<double> grid;} style;
-terra::Pyramid pyramid;terra::Field field;
+ double gullies=0,ripples=0,bedrock=0,mountains=0,wind=0,dust=0,share=0,opposition=0,cliffs=0,kinds[4]{};vector<V> palette;vector<double> grid;} style;
+terra::Pyramid pyramid;terra::Field field;rock::Style strata;bool walls=false; // walls: something steep enough is near.
 V dome[64*24],domeUp{},around{};double zero=0; // Height of the ground at the camera, m.
 P narrow(V v){return {float(v.x),float(v.y),float(v.z)};}
 V widen(P p){return {p.x,p.y,p.z};}
@@ -18,7 +20,7 @@ int read(){
  if(readnum()==0)return 0;
  style.on=true;style.n=readnum();style.air=readnum()>0;
  style.gullies=readnum();style.ripples=readnum();style.bedrock=readnum();style.mountains=readnum();style.wind=readnum()*rad;
- style.dust=readnum();style.share=readnum();style.opposition=readnum();for(double &k:style.kinds)k=readnum();
+ style.dust=readnum();style.share=readnum();style.opposition=readnum();style.cliffs=readnum();for(double &k:style.kinds)k=readnum();
  int colors=readnum();for(int i=0;i<colors;i++)style.palette.push_back(readv());
  for(size_t i=0;i<levels.size();i++)style.grid.push_back(readnum());
  return 0;
@@ -64,7 +66,7 @@ void shape(const terra::Pyramid::Level &l,const terra::Pyramid::Level *outer,dou
  double hard=max(ease(.58,.85,steep),.0);
  if(size<=min(limit*1.25,levels.empty()?900.:1e9)){
    // Ordinary roughness. Loose soil is smoother than rock at every size, and creeps smooth below the size of a hill.
-   double soil=size>4?.0085:.0085+.026*ease(4,.12,size),a=(soil+.030*steep*ease(.1,.6,steep)*(style.air?1:.45)+.045*hard)*rough;
+   double soil=size>4?.0085:.0085+.026*ease(4,.12,size),a=(soil+.030*steep*ease(.1,.6,steep)*(style.air?1:.32)+.045*hard)*rough;
    double n=terra::wave(X/size,Y/size,key);if(hard>0)n=mix(n,1-2*abs(terra::wave(X/size*1.1+5,Y/size*1.1,key+2)),hard*.8);
    z+=size*a*miss*n;
    if(style.gullies>0&&size>1.5)z+=size*style.gullies*miss*.115*terra::gullies(X,Y,size*.9,gx,gy,key+11)*(size<10?.6:1);
@@ -94,10 +96,24 @@ void shape(const terra::Pyramid::Level &l,const terra::Pyramid::Level *outer,dou
  }
 }
 void raise(double az,double hfov,V key){
- zero=0;zero=base0(0,0);double wide=levels.empty()?60000:levels.back().edge/1.001;
  double first=style.n>=2049?.004:.008;
+ if(levels.empty()){ // Nobody measured this ground, so stand on a rise with an open view instead of in a hollow.
+   auto tall=[&](double x,double y){double z=0,rock=0;for(double s=first;s<6000;s*=2)if(s*16>150){terra::Pyramid::Level l;l.step=s;shape(l,nullptr,x,y,z,rock);}return z;};
+   double best=-1e9,bx=0,by=0;terra::Dice d{terra::stir(seed+5)};
+   for(int i=0;i<40;i++){
+     double x=i?(d()-.5)*5000:0,y=i?(d()-.5)*5000:0,z=tall(x,y),most=-1e9;
+     for(int k=0;k<8;k++)for(double q:{250.,1100.})most=max(most,(tall(x+q*sin(k*PI/4),y+q*cos(k*PI/4))-z)/q);
+     if(-most>best){best=-most;bx=x;by=y;}}
+   offx+=bx;offy+=by;
+ }
+ zero=0;zero=base0(0,0);double wide=levels.empty()?60000:levels.back().edge/1.001;
  pyramid.build(first,style.n,wide,base0,shape);reach=pyramid.reach;
+ strata.seed=seed+77;strata.beds=style.air?1.25f:.35f;strata.joints=.8f;if(!style.air){strata.block=60;strata.bed=26;}
+ if(style.cliffs>0)for(auto &l:pyramid.levels)if(l.step>2||&l==&pyramid.levels.back())for(int j=4;j<l.n-4&&!walls;j+=4)for(int i=4;i<l.n-4;i+=4){
+   const float *p=&l.z[size_t(j)*l.n+i];if(hypot(p[1]-p[-1],p[l.n]-p[-l.n])>.8*l.step){walls=true;break;}}
 }
+struct Wall{V out;double steep=0,lean=1;};
+Wall wall(double x,double y);
 double facet(double x,double y,double e){return hypot(pyramid.height(x+e,y)-pyramid.height(x-e,y),pyramid.height(x,y+e)-pyramid.height(x,y-e))/(2*e);}
 // Stones by size class, each as far out as it is larger than a pixel and a half. Only in view, plus a margin for shadows.
 void scatter(const function<bool(double,double,double)> &taken,double az,double hfov){
@@ -108,21 +124,22 @@ void scatter(const function<bool(double,double,double)> &taken,double az,double 
  for(double a=.004;a<30;a*=1.4142){
    double b=a*1.4142,mid=sqrt(a*b),count=mid<top?terra::census(max(a,.004),b,style.share,style.air):0;
    // Under a centimeter or two the landing site counts end. Gravel goes on with a gentler law.
-   if(a<.03)count=min(count,terra::census(.03,.0424,style.share,style.air)*pow(.0357/mid,2.1));
+   if(a<.03)count=min(count,terra::census(.03,.0424,style.share,style.air)*pow(.0357/mid,style.air?3.3:2.6)*(style.air?1.6:1.3));
    if(boulders>0&&a>=3)count+=boulders*.00026*1.0*(pow(a/10,-2.9)-pow(b/10,-2.9)); // Census of Bennu, DellaGiustina et al. 2019.
    if(count<=0)continue;
    double far=min({mid/(1.3*px),mid<.03?14.:4000.,reach*.6}),near=1.1+1.9*b,area=half*(far*far-near*near);if(area<=0)continue;
-   long total=min(260000.,count*area*2.2+terra::part(terra::stir(seed+int(a*1000))));
+   long total=min(420000.,count*area*2.2+terra::part(terra::stir(seed+int(a*1000))));
    terra::Dice d{terra::stir(seed*7u+uint32_t(a*100000))};
    for(long i=0;i<total;i++){
      double t=az*rad+(2*d()-1)*half,r=sqrt(mix(near*near,far*far,d())),x=r*sin(t),y=r*cos(t),D=mix(a,b,sq(d())),pick=d();
      double X=x+offx,Y=y+offy,patch=terra::waves(X/11,Y/11,4,seed+61,.7)+.6*terra::wave(X/1.7,Y/1.7,seed+67)*ease(.5,.1,mid);
      double S=facet(x,y,max(.6*D,.05)),sand=0;
-     double keep=clamp(.42+.62*patch,.02,1.)*(1+.9*ease(.35,.6,S)*ease(.95,.7,S))*ease(1.15,.8,S)*(1-sand);
+     double keep=clamp(.36+.95*patch,.03,1.)*(1+.9*ease(.35,.6,S)*ease(.95,.7,S))*ease(1.15,.8,S)*(1-sand);
      if(pick>keep||(taken&&taken(x,y,D*.5)))continue;
+     if(walls&&wall(x,y).steep>.04)continue; // Nothing rests on a broken wall.
      double e=D*.4,h=pyramid.height(x,y);P up=P{float(pyramid.height(x-e,y)-pyramid.height(x+e,y)),float(pyramid.height(x,y-e)-pyramid.height(x,y+e)),float(2*e)}.unit();
      double low=min({h,pyramid.height(x-e,y),pyramid.height(x+e,y),pyramid.height(x,y-e),pyramid.height(x,y+e)});
-     field.set(x,y,mix(h,low,.6),up,D,mix(.06,.62,pow(d(),1.2)),d,D/r<26*px);
+     field.set(x,y,mix(h,low,.6),up,D,mix(D>1.5?.24:.06,.62,pow(d(),1.2)),d,D/r<26*px);
    }
  }
  // Soil banks up against stones that have lain for long.
@@ -163,9 +180,38 @@ void light(){
  bodies.swap(planets);solarRad=keep;px=pixel;
  around=base*(domeUp+(overcast?V{}:beam*max(0.,sun.z))); // The mean lit ground.
 }
-bool shaded(V p,V to,double skip=0){
+// Broken walls, see rock::carve. The smooth ground is found first, then the ray walks on until it is inside the rock.
+Wall wall(double x,double y){
+ P n=pyramid.normal(x,y,max(6.,3*pyramid.around(x,y).step));Wall w;w.lean=sqrt(1-n.z*n.z)/max(.02f,n.z);w.out=V{n.x,n.y,0}.unit();
+ // A coarse map smears a wall into a ramp, so there a gentler slope already means rock.
+ double smear=style.air?ease(60,500,known(max(abs(x),abs(y)))):0;w.steep=style.cliffs*ease(mix(.68,.42,smear),mix(1.15,.80,smear),w.lean);return w;
+}
+double cut(V p,double foot,const Wall &w){return w.steep*rock::carve(p.x+offx,p.y+offy,p.z+zero+(p.x*p.x+p.y*p.y)/(2*R),max(foot,.26),strata);}
+bool solid(V p,double foot,const Wall &w,double &c){c=w.steep>0?cut(p,foot,w):0;return p.z<pyramid.height(p.x+w.out.x*c,p.y+w.out.y*c);}
+double find(V o,V d,double far,double foot,double spread,double skip=0){
+ double t=pyramid.trace(o.x,o.y,o.z,d.x,d.y,d.z,far,skip);if(!walls)return t;
+ for(int turn=0;turn<24&&t>=0;turn++){
+   V p=o+d*t;Wall w=wall(p.x,p.y);double f=foot+spread*t,before=t;if(w.steep<=0||f>12)return t;
+   bool left=false;
+   for(int i=0;i<140;i++){
+     p=o+d*t;w=wall(p.x,p.y);double over=p.z-pyramid.height(p.x,p.y),c;if(over>0&&i){left=true;break;}
+     if(solid(p,f,w,c)){
+       double a=before,b=t;if(i)for(int s=0;s<6;s++){double m=.5*(a+b),e;V q=o+d*m;if(solid(q,f,wall(q.x,q.y),e))b=m;else a=m;}
+       return i?a:t;}
+     before=t;t+=max(max(f,.04)*(1+.04*i),.25*(c+over/max(.5,w.lean)));if(t>far)return -1;
+   }
+   if(!left)return t;
+   t=pyramid.trace(o.x,o.y,o.z,d.x,d.y,d.z,far,t);
+ }
+ return t;
+}
+V wallNormal(V p,double foot,const Wall &w){
+ V n=widen(pyramid.normal(p.x,p.y,max(4.,3*pyramid.around(p.x,p.y).step)));double e=max(.004,.7*foot),c=cut(p,foot,w);
+ return (n+V{cut(p+V{e,0,0},foot,w)-c,cut(p+V{0,e,0},foot,w)-c,cut(p+V{0,0,e},foot,w)-c}*(1/e)).unit();
+}
+bool shaded(V p,V to,double foot=0){
  if(models.blocks(p,to))return true;
- if(pyramid.trace(p.x,p.y,p.z,to.x,to.y,to.z,1e9,skip)>=0)return true;
+ if((foot>0?find(p,to,1e9,foot,0):pyramid.trace(p.x,p.y,p.z,to.x,to.y,to.z,1e9))>=0)return true;
  return field.trace(p.x,p.y,p.z,narrow(to),1e6,true).stone>=0;
 }
 V tint(double x,double y){V m=sampleGrid<true>(x,y);double v=m.dot({.26,.62,.12});return mix(white,m*(1/max(.03,v)),.46)*(.64+.36*v);}
@@ -181,20 +227,27 @@ V soil(double x,double y,double z,double foot,V n,double rock,V &bump){
  auto seen=[&](double size){return ease(1.6,5,size/foot);}; // Nothing finer than a pixel.
  double broad=terra::waves(X/60,Y/60,3,seed+71,.6)*seen(30),mid=terra::waves(X/4.3,Y/4.3,3,seed+73,.6)*seen(2),fine=terra::waves(X/.21,Y/.21,3,seed+79,.65)*seen(.10),grain=terra::waves(X/.013,Y/.013,2,seed+83,.8)*seen(.009);
  double wideP=terra::waves(X/700,Y/700,4,seed+69,.6)*seen(300);
- double v=1+.07*wideP+.09*broad+.10*mid+.12*fine+.20*grain;
+ double grit=terra::waves(X/.055,Y/.055,2,seed+81,.8)*seen(.035),vast=terra::waves(X/2600,Y/2600,4,seed+67,.6)*seen(900);
+ double v=1+.12*vast+.11*wideP+.11*broad+.09*mid+.09*fine+.11*grit+.20*grain;
  V loose=c*v;
  // Dark sand collects in hollows, bright dust on what is left alone.
- double sand=style.dust*ease(-.1,.9,terra::waves(X/17+4,Y/17,3,seed+89,.6)+.4*mid);loose=mix(loose,loose*V{.66,.72,.80},.75*sand*seen(6));
+ double sand=style.dust*ease(-.1,.9,terra::waves(X/17+4,Y/17,3,seed+89,.6)+.4*mid);sand=max(sand,style.dust*ease(.15,.8,vast+.5*wideP));loose=mix(loose,loose*V{.62,.68,.76},.8*sand);
+ // Beds crop out on slopes of worlds with wind. The lower the slope, the more debris hides them.
+ if(style.air&&style.bedrock>0){
+   double S=sqrt(max(0.,1-n.z*n.z))/max(.2,n.z),out=ease(.10,.42,S+.10*broad+.08*wideP)*(1-rock);
+   if(out>0){double level=z+.04*X-.02*Y+6*terra::wave(X/400,Y/400,seed+95),bed=terra::wave(level/23,X/3000,seed+99)*seen(20)+.8*terra::wave(level/6.5,X/1200,seed+100)*seen(6)+.5*terra::wave(level/1.9,X/400,seed+102)*seen(1.8);
+     loose=loose*max(.4,1+.34*out*bed);}
+ }
  if(rock>0){
    double level=z+.05*X-.03*Y+2*terra::wave(X/90,Y/90,seed+97),bed=terra::wave(level/3.1,X/400,seed+101)*seen(3)+.7*terra::wave(level/.8,X/150,seed+103)*seen(.8);
    double stain=terra::waves(X/1.3,(Y+z)/1.3,4,seed+107,.6)*seen(.6);
-   V stone=mix(c,V{1,1,1}*c.dot({.3,.5,.2}),style.air?.30:0)*(1.02+.16*bed+.16*stain+.6*(v-1));
+   V stone=mix(c,V{1,1,1}*c.dot({.3,.5,.2}),style.air?.12:0)*((style.air?.88:1.02)+.16*bed+.16*stain+.6*(v-1));
    double lie=style.air?ease(.72,.97,n.z+.12*mid)*.72:.5;
    loose=mix(loose,mix(stone,loose,lie),rock);
  }
  // Finer tilt than the grid holds.
  double step=pyramid.around(x,y).step;double a=0,b=0,s=4*step;
- for(int k=0;k<4&&s>2.5*foot;k++,s*=.5){double w=(.15+.12*rock)*rough*seen(s);if(s<.006)w*=2.2;a+=w*terra::wave(X/s,Y/s,seed+109+k);b+=w*terra::wave(X/s+17.3,Y/s+5.1,seed+113+k);}
+ for(int k=0;k<5&&s>2.*foot;k++,s*=.5){double w=(.17+.12*rock)*rough*seen(s);if(s<.006)w*=2.2;a+=w*terra::wave(X/s,Y/s,seed+109+k);b+=w*terra::wave(X/s+17.3,Y/s+5.1,seed+113+k);}
  bump={a,b,0};
  return {max(.001,loose.x),max(.001,loose.y),max(.001,loose.z)};
 }
@@ -211,12 +264,14 @@ V stoneColor(const terra::Seen &h,V p,double foot,V &n){
  c=mix(c,dirt,clip(lie));
  P e1=q*95.f+o,e2=q*310.f+o;float w1=.15f*seen(.011),w2=.17f*seen(.0032),w0=.10f*seen(s.size*.12);P e0=h.local*11.f+o;
  V t{w0*terra::wave(e0,1)+w1*terra::wave(e1,2)+w2*terra::wave(e2,3),w0*terra::wave(e0,4)+w1*terra::wave(e1,5)+w2*terra::wave(e2,6),w0*terra::wave(e0,7)+w1*terra::wave(e1,8)+w2*terra::wave(e2,9)};
+ // Every size between the shape of a large boulder and its grain.
+ for(float l=s.size*.05f;l>.03f;l*=.45f){float w=.11f*seen(l);if(w<=0)break;P e=q*(1/l)+o;t=t+V{w*terra::wave(e,11),w*terra::wave(e,12),w*terra::wave(e,13)};c=c*(1+.8f*w*terra::wave(e,14));}
  n=(n+t*(1-.55*clip(lie))).unit();
  return {max(.001,c.x),max(.001,c.y),max(.001,c.z)};
 }
 V color(V d,V key,DiskCount *counts,unsigned long long &seenGround,V behind){
  const V eyeAt{0,0,eye};
- double t=pyramid.trace(0,0,eye,d.x,d.y,d.z,1e9);
+ double t=find(eyeAt,d,1e9,.002,px);
  auto hit=field.trace(0,0,eye,narrow(d),t>0?t:1e9);
  double near=hit.stone>=0?hit.t:t>0?t:1e20;auto solid=models.trace(eyeAt,d,near);
  if(neighbor>=0&&solid.index>=0&&models.faces[solid.index].id>=nearby)return neighborLight(solid,d,key,counts);
@@ -225,26 +280,37 @@ V color(V d,V key,DiskCount *counts,unsigned long long &seenGround,V behind){
  if(!foreground||!planets.empty())col=sky(d,counts,foreground,behind);
  if(solid.index>=0){col=modelLight(solid.index,d,solid.t,overcast?V{0,0,1}:key);t=solid.t;}
  else if(foreground){
-   t=near;V p=eyeAt+d*t;double foot=t*px;V n,smoothN,albedo;double dark=.55;
+   t=near;V p=eyeAt+d*t;double foot=t*px;V n,smoothN,albedo;double dark=.55,rough0=0;Wall w;
    if(hit.stone>=0){n=smoothN=widen(hit.normal);albedo=stoneColor(hit,p,foot,n);dark=.35;}
    else{
+     if(walls)w=wall(p.x,p.y);
+     if(w.steep>.02&&foot<12){ // Bare rock wall.
+       rough0=max(.004,foot);n=smoothN=wallNormal(p,rough0,w);double X=p.x+offx,Y=p.y+offy,Z=p.z+zero;
+       // Broken faces are rough at every size that carve() leaves out.
+       double hollow=0;{V t{};double l=2.6,k=.17;for(int q=0;q<9&&l>1.6*foot;q++,l*=.47,k=min(.42,k*1.32)){double g=k*ease(1.6,3,l/foot);
+         t=t+V{g*rock::wave(X/l,Y/l,Z/l,seed+500+q),g*rock::wave(X/l,Y/l,Z/l,seed+520+q),g*rock::wave(X/l,Y/l,Z/l,seed+540+q)};hollow+=.30*g*rock::wave(X/l,Y/l,Z/l,seed+560+q);}
+         n=(n+t).unit();}
+       rock::Tone tone=rock::tone(X,Y,Z,clip(w.steep*2),rough0,strata);V c=base*tint(p.x,p.y),bare=mix(c,white*c.dot({.3,.5,.2}),style.air?.22:0)*(style.air?.66:1.05)*(1+hollow);
+       double much=style.air?1.25:.5,dirt=ease(.74,.95,smoothN.z+.4*hollow)*.85;bare=bare*(1+much*(tone.light-1))*V{1+.10*much*tone.warm,1,1-.10*much*tone.warm};
+       albedo=mix(bare,c,max(dirt,1-clip(w.steep*2.5)));dark=.25;
+     }else{
      p.z=pyramid.height(p.x,p.y);n=widen(pyramid.normal(p.x,p.y,foot));smoothN=n;V bump;
-     double rock=pyramid.rock(p.x,p.y);albedo=soil(p.x,p.y,p.z,foot/max(.12,min(1.,-n.dot(d)*1.4)),n,rock,bump);n=(n+bump).unit();
+     double rock=pyramid.rock(p.x,p.y);albedo=soil(p.x,p.y,p.z,foot/sqrt(max(.04,min(1.,-n.dot(d)*1.4))),n,rock,bump);n=(n+bump).unit();}
    }
    if(material==0)dark*=.45; // Bright ice scatters many times.
    if(n.dot(d)>-.02)n=(n-d*(n.dot(d)+.02)).unit();
-   double lift=max(2e-4,t*1.5e-6)+(hit.stone>=0?.004*field.stones[hit.stone].size:0);V o=p+smoothN*lift;
+   double lift=max(2e-4,t*1.5e-6)+(hit.stone>=0?.004*field.stones[hit.stone].size:0);if(rough0>0)lift=max(lift,1.5*rough0);V o=p+smoothN*lift;
    V in{};
    if(!overcast&&key.z>-.05){
      double f=reflect(n,key,d,dark);
-     if(f>0&&smoothN.dot(key)>-.02&&!shaded(o,key))in=beam*f;
+     if(f>0&&smoothN.dot(key)>-.02&&!shaded(o,key,rough0))in=beam*f;
    }
    // Light from every other direction: sky where it is open, lit ground where it is not.
    uint32_t seq=uint32_t(fabs(d.x)*4.1e6)*7919u^uint32_t(fabs(d.y)*4.1e6)*104729u^uint32_t(fabs(d.z)*4.1e6);terra::Dice dice{terra::stir(seq)};
    const int rays=spp==1?6:spp<=4?3:2;V sum{},a=(abs(n.z)<.8?V{n.y,-n.x,0}:V{0,n.z,-n.y}).unit(),b{n.y*a.z-n.z*a.y,n.z*a.x-n.x*a.z,n.x*a.y-n.y*a.x};
    for(int i=0;i<rays;i++){
      double u=(i+dice())/rays,w=2*PI*dice(),r=sqrt(u);V q=a*(r*cos(w))+b*(r*sin(w))+n*sqrt(1-u);if(q.dot(smoothN)<=0){sum=sum+albedo*domeUp*.3;continue;}
-     double g=pyramid.trace(o.x,o.y,o.z,q.x,q.y,q.z,3000);auto s=field.trace(o.x,o.y,o.z,narrow(q),g>0?g:60.);
+     double g=rough0>0?find(o,q,400,max(rough0,.12),.04):pyramid.trace(o.x,o.y,o.z,q.x,q.y,q.z,3000);auto s=field.trace(o.x,o.y,o.z,narrow(q),g>0?g:60.);
      if(s.stone<0&&g<0){sum=sum+skyward(q);continue;}
      double at=s.stone>=0?s.t:g;V e=o+q*at,m=s.stone>=0?widen(s.normal):widen(pyramid.normal(e.x,e.y,at*.05));
      V tone=s.stone>=0&&!style.palette.empty()?style.palette[0]*.6+base*.4:base*tint(e.x,e.y),lit=domeUp*(.35+.3*m.z);

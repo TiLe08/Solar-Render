@@ -1,5 +1,5 @@
 #pragma once
-// What wind, water and impacts do to a surface below the grid of the height data.
+// What wind and water do to a surface below the grid of the height data.
 // Every function answers for one point alone, so terrain can be made anywhere in any order.
 #include "basics.hpp"
 namespace terra{
@@ -34,24 +34,6 @@ inline double ripples(double x,double y,double size,double wx,double wy,uint32_t
  double a=std::atan2(s.flank,s.crest)/TAU;a-=std::floor(a); // Position along one ripple.
  double h=a<.62?a/.62:(1-a)/.38;double clean=std::min(1.,std::hypot(s.crest,s.flank)*1.3);
  return (h*h*(3-2*h)-.5)*clean;
-}
-// Impact craters with diameters between size and half of it. Depth and rim after Pike 1977,
-// shallower with age. Counts as on a surface where new craters erase old ones, at abundance 1.
-inline double craters(double x,double y,double size,double abundance,uint32_t key,double *fresh=nullptr){
- double pitch=size*1.9,u=x/pitch,v=y/pitch,z=0;int64_t i=std::floor(u),j=std::floor(v);
- for(int q=-1;q<=1;q++)for(int p=-1;p<=1;p++){
-   uint32_t h=cell(i+p,j+q,key);Dice d{h};if(d()>.60*abundance)continue;
-   double a=(i+p+d())*pitch-x,b=(j+q+d())*pitch-y,radius=.25*size*std::pow(2.,square(d())); // Small ones are more common.
-   double r=std::hypot(a,b)/radius;if(r>2.4)continue;
-   double age=std::pow(d(),.55),turn=std::atan2(b,a),e=d()*TAU;
-   r*=1+(.03+.07*age)*std::sin(2*turn+e)+.045*std::sin(3*turn+2.1*e)+.05*wave(a/radius*1.7+e,b/radius*1.7,h);
-   double depth=radius*lerp(.40,.05,age),rim=radius*lerp(.072,.012,age),flat=lerp(2.1,3.2,part(stir(h,3)));
-   double bowl=-depth+(depth+rim)*std::pow(std::min(r,1.),flat),apron=r>1?rim*std::pow(r,-3.2)*ease(2.4,1.3,r):0;
-   // An old crater has no edge left.
-   double soft=.03+.16*age;double t=ease(1-soft,1+soft,r);z+=lerp(bowl,apron,t);
-   if(fresh)*fresh=std::max(*fresh,(1-age)*ease(2.2,.9,r));
- }
- return z;
 }
 // Flat bedrock broken into plates. Returns height in units of the plate size, and how deep in a joint the point is.
 struct Plate{double z,joint;uint32_t id;};
