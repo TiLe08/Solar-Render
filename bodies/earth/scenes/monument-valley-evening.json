@@ -4,5 +4,5 @@
  "east": -110.117,
  "utc": "2024-10-14T00:15Z",
  "weather": "real",
- "camera": {"az": 168, "el": 7, "hfov": 62}
+ "camera": {"az": 168, "el": 11, "hfov": 62}
 }

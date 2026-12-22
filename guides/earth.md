@@ -56,7 +56,7 @@ Slopes that lay in mountain shadow during a satellite pass have no usable color.
 ## Modeled
 
 - **Rock, soil and relief finer than the height data.** Steep rock gets beds, ledges and joints of plausible size. They are not the real ones, and the rock type is unknown to the renderer.
-- **Clouds.** Amount, base and water come from the record. Thickness, type and the shape and place of each cloud are invented.
+- **Clouds.** Amount, base and water come from the record. Thickness, type and the shape and place of each cloud are invented. Low cloud up to 70% is drawn as cumulus, grown from rising plumes on one level base. More than that, and middle cloud, is a sheet of cells. High cloud is a thin veil of ice. Light in them is an estimate for many scatterings, not a full simulation. `seed` moves the clouds.
 - **Plants.** Crown shape, species, grass and shrubs. Conifer share follows the vegetation type of ERA5, latitude and altitude.
 - **Haze.** Clean background air that swells with humidity, desert dust over desert. Smoke, smog and Saharan outbreaks are not known. Set `aod`.
 - **Waves.** Slopes from wind speed after Cox and Munk (1954). No surf, swell or tide.

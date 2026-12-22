@@ -209,16 +209,23 @@ def forecast(p, online, notes):
 def layers(w, elevation, lat):
     """Cloud layers for the renderer from cover, base height and liquid water. Thickness is modeled."""
     out = []
+    water = w['cloud_water_kg_m2'] or .06
     if w['cloud_low'] > .04:
+        sheet = w['cloud_low'] > .7
         base = max(w['model_ground_m']+(w['cloud_base_m'] or 1000), elevation+(180 if w['cloud_low'] > .82 else 700))
-        if w['cloud_low'] > .82:
-            tau = min(40, max(5, 150*(w['cloud_water_kg_m2'] or .08)))
-            out.append((base, 480, w['cloud_low'], tau/480, 5200, 1))
+        if sheet:
+            out.append((base, 480, w['cloud_low'], min(40, max(6, 150*water))/480, 1500, 1))
         else:
-            out.append((base, 700+900*w['cloud_low'], w['cloud_low'], .028, 7400, 0))
+            # Heaps: the more there are, the wider and taller the largest.
+            out.append((base, 700+1300*w['cloud_low'], w['cloud_low'], .06, 1300+2600*w['cloud_low'], 0))
     if w['cloud_mid'] > .06:
-        base = max(3600-600*(abs(lat) > 55), elevation+700, out[-1][0]+out[-1][1]+500 if out else 0)
-        out.append((base, 420, w['cloud_mid'], .010 if w['cloud_mid'] < .9 else .02, 4200, 1))
+        base = 3600-600*(abs(lat) > 55)
+        if not out and w['cloud_base_m']:  # The lowest cloud in the record is this one.
+            base = min(6500, max(base, w['model_ground_m']+w['cloud_base_m']))
+        base = max(base, elevation+700, out[-1][0]+out[-1][1]+500 if out else 0)
+        # Optical depth 1.5 x water / (density x 8 micron drops), for the cloudy part of the sky.
+        tau = min(25, max(2.5, 190*water/w['cloud_mid'])) if not out else 6 if w['cloud_mid'] < .9 else 12
+        out.append((base, 320, w['cloud_mid'], tau/320, 620, 1))
     if w['cloud_high'] > .06:
         base = max(7200+4200*cos(radians(lat))**2, elevation+2500)
         out.append((base, 500, w['cloud_high'], .0011, 16000, 2))

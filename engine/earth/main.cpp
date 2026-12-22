@@ -387,8 +387,8 @@ int main(int argc,char**argv){
  }
  plant();
  // Clouds: base and thickness in m above sea level.
- deck.R=ground.R;deck.src=sources;deck.a=&atmosphere;deck.wind=blow;
- {auto &q=conf["clouds"];for(size_t i=0;i+5<q.size();i+=6)deck.layers.push_back({float(q[i]),float(q[i+1]),float(q[i+2]),float(q[i+3]),float(q[i+4]),int(q[i+5]),0,q[i+5]==0?.20f:q[i+5]==1?.24f:.45f});}
+ deck.R=ground.R;deck.src=sources;deck.a=&atmosphere;deck.pixel=px;deck.wind=blow;
+ {auto &q=conf["clouds"];for(size_t i=0;i+5<q.size();i+=6)deck.layers.push_back({float(q[i]),float(q[i+1]),float(q[i+2]),float(q[i+3]),float(q[i+4]),int(q[i+5])});}
  if(!deck.layers.empty())deck.init(noise,scramble(seed,9));
  for(int k=0;k<Dome::w*Dome::h;k++)scattered+=space(Dome::dir(k%Dome::w,k/Dome::w),false)*(.5f*(2*(k/Dome::w)+1)/float(sq(Dome::h))/Dome::w);
  // The sky dome twice: first clear, to light the clouds, then with them.
@@ -404,11 +404,11 @@ int main(int argc,char**argv){
    vector<double> stops{3000,8000,15000,30000,60000,120000,1e7};
    #pragma omp parallel for schedule(dynamic)
    for(int k=0;k<Dome::w*Dome::h;k++){
-     V d=Dome::dir(k%Dome::w,k/Dome::w);auto c=deck.march(eye,d,1e9,.5f,32);if(c.through>.999f)continue;
+     V d=Dome::dir(k%Dome::w,k/Dome::w);auto c=deck.march(eye,d,1e9,.5f,0);if(c.through>.999f)continue;
      V l,t;stops[0]=max(1.f,min(c.far,9e5f));vector<double> two{stops[0],1e7};atmosphere.march(eye.z,d,sources,two,[&](int i,V a,V b){if(!i){l=a;t=b;}});
      dome.a[k]=l+t*c.light+(clear[k]-l)*c.through;
    }
-   float open=0;for(auto &s:sources){open=exp(-.5f*deck.shade(eye,s.dir));break;}
+   float open=0;for(auto &s:sources){open=exp(-.5f*deck.shade(eye,&s-&sources[0]));break;}
    dome.gather();dome.under=below(open);dome.gather();
  }
  level=dome.on({0,0,1});float cap=5*level.top();for(auto &s:sources)cap+=5*atmosphere.beam(eye.z,s.dir,s.power).top();
@@ -433,13 +433,13 @@ int main(int argc,char**argv){
      float t=hit?s.t:1e7f;veil.find(i+u,j+v,t,L,T);
      const clouds::Result *cloud=nullptr;
      if(!deck.layers.empty()){
-       if(!hit){if(!haveOpen){open=deck.march(eye,d,1e9,r(),90);haveOpen=true;}cloud=&open;}
-       else if(s.t>1500){if(!haveBehind||abs(s.t-behindAt)>.2f*behindAt){behind=deck.march(eye,d,s.t,r(),60);haveBehind=true;behindAt=s.t;}cloud=&behind;}
+       if(!hit){if(!haveOpen){open=deck.march(eye,d,1e9,r(),2);haveOpen=true;}cloud=&open;}
+       else if(s.t>1500){if(!haveBehind||abs(s.t-behindAt)>.2f*behindAt){behind=deck.march(eye,d,s.t,r(),1);haveBehind=true;behindAt=s.t;}cloud=&behind;}
      }
      if(hit){
        solid++;wet+=s.water;leafy+=s.kind==1;nearest=min(nearest,s.t);
        V p=eye+d*s.t;
-       for(size_t k=0;k<sources.size();k++)if(tau[k]<0)tau[k]=deck.layers.empty()?0:deck.shade(p,sources[k].dir);
+       for(size_t k=0;k<sources.size();k++)if(tau[k]<0)tau[k]=deck.layers.empty()?0:deck.shade(p,k);
        c=L+T*shade(eye,d,s,r,tau,true);
      }else c=L+T*space(d,true)+scattered*(V{1,1,1}-T);
      if(!hit&&sunUp&&d.dot(sunDir)>cos(sunSize)&&(!cloud||cloud->through>.02f))sunSeen++;
@@ -463,7 +463,7 @@ int main(int argc,char**argv){
      V d=stars[i].dir;float c=d.dot(F);if(c<.05f||d.z<-.01f)continue;
      x[i]=.5f*W+d.dot(right)/c/px;y[i]=.5f*H-d.dot(up)/c/px;if(x[i]<-4||y[i]<-4||x[i]>W+4||y[i]>H+4)continue;
      Seen s;if(look(eye,d,far_,s,false))continue;
-     float t=1;if(!deck.layers.empty())t=deck.march(eye,d,1e9,.5f,40).through;
+     float t=1;if(!deck.layers.empty())t=deck.march(eye,d,1e9,.5f,1).through;
      V L,T;veil.find(x[i],y[i],1e7,L,T);seen[i]=stars[i].light*T*(t/(px*px*c*c*c));shown++;
    }
    for(size_t i=0;i<stars.size();i++){
@@ -474,6 +474,7 @@ int main(int argc,char**argv){
    }
  }
  double n=double(W)*H*spp;V sky=dome.on({0,0,1});
+ for(auto &l:deck.layers)if(l.found>=0)printf("cover_%s %.4f\n",l.kind?"sheet":"heaps",l.found);
  printf("ground_elevation %.2f\nground_fraction %.6f\nwater_fraction %.6f\nleaf_fraction %.6f\nsun_pixels %.2f\nmoon_visible %.4f\nstars_traced %d\ncloud_in_sky %.4f\nnearest_m %.3f\n",
    base,solid/n,wet/n,leafy/n,sunSeen/double(spp),moonAll?double(moonSeen)/moonAll:-1.,shown,n>solid?cloudy/(n-solid):0.,nearest);
  V b{};for(auto &s:sources)b+=atmosphere.beam(eye.z,s.dir,s.power)*max(0.f,s.dir.z);
