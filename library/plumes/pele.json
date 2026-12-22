@@ -1,0 +1,31 @@
+{
+ "title": "Pele, the giant plume of Io, 300 km high",
+ "words": "volcano umbrella eruption voyager jupiter moon",
+ "body": 501,
+ "vents": [
+  [
+   -18.7,
+   104.7
+  ]
+ ],
+ "speed_km_s": 0.98,
+ "spread": 0.3,
+ "angle_deg": 44,
+ "optical_depth": 0.05,
+ "forward": 0.45,
+ "fine": 0.6,
+ "color": [
+  0.8,
+  0.92,
+  1.0
+ ],
+ "streams": 0.7,
+ "source": {
+  "credit": "Geissler and Goldstein 2007, Plumes and their deposits, in Io After Galileo; Spencer et al. 2007, Io volcanism seen by New Horizons",
+  "url": "https://doi.org/10.1126/science.1147621"
+ },
+ "assumptions": [
+  "Grain size, speed range and streams inside the plume are typical values",
+  "The plume is shown active at any date. Real ones come and go"
+ ]
+}

@@ -1,0 +1,128 @@
+{
+ "title": "Ice jets from the tiger stripes of Enceladus",
+ "words": "geyser cassini saturn moon south pole water",
+ "body": 602,
+ "vents": [
+  [
+   -73.0,
+   145.0,
+   1.39
+  ],
+  [
+   -75.64,
+   135.47,
+   1.02
+  ],
+  [
+   -77.75,
+   122.24,
+   1.18
+  ],
+  [
+   -79.0,
+   105.0,
+   1.17
+  ],
+  [
+   -80.0,
+   120.0,
+   1.23
+  ],
+  [
+   -81.37,
+   110.41,
+   1.19
+  ],
+  [
+   -82.42,
+   97.71,
+   1.44
+  ],
+  [
+   -83.0,
+   82.0,
+   0.56
+  ],
+  [
+   -83.0,
+   65.0,
+   1.19
+  ],
+  [
+   -86.0,
+   250.0,
+   1.33
+  ],
+  [
+   -87.93,
+   298.14,
+   1.37
+  ],
+  [
+   -86.66,
+   2.24,
+   0.72
+  ],
+  [
+   -83.93,
+   20.16,
+   0.73
+  ],
+  [
+   -80.98,
+   26.7,
+   0.99
+  ],
+  [
+   -78.0,
+   30.0,
+   1.25
+  ],
+  [
+   -80.0,
+   300.0,
+   0.87
+  ],
+  [
+   -80.61,
+   316.07,
+   1.27
+  ],
+  [
+   -80.43,
+   332.97,
+   1.17
+  ],
+  [
+   -79.5,
+   348.05,
+   1.21
+  ],
+  [
+   -78.0,
+   0.0,
+   0.93
+  ]
+ ],
+ "speed_km_s": 0.19,
+ "spread": 0.85,
+ "angle_deg": 11,
+ "optical_depth": 0.02,
+ "forward": 0.75,
+ "fine": 0.1,
+ "color": [
+  0.97,
+  0.99,
+  1.0
+ ],
+ "streams": 0.5,
+ "source": {
+  "credit": "Porco et al. 2014, How the geysers, tidal stresses, and thermal emission across the south polar terrain of Enceladus are related",
+  "url": "https://doi.org/10.1088/0004-6256/148/3/45"
+ },
+ "assumptions": [
+  "Twenty jets along straight lines near the four fractures stand for about a hundred real ones on curved fractures",
+  "Grain size, speed range and streams inside the plume are typical values"
+ ],
+ "slow": 0.45
+}

@@ -58,6 +58,7 @@ V sun,base,hue;
 #include "fragments.hpp"
 #include "mesh.hpp"
 #include "weather/layer.hpp"
+#include "lights.hpp"
 fragments::Field clasts;
 mesh::Scene models;
 // Light that reaches the ground: color relative to unobstructed sunlight, zero in a total eclipse.
@@ -390,8 +391,11 @@ V bodies(V d,DiskCount *counts,bool foreground,V behind={}){
  }
  return col;
 }
+lights::Layer distant,close; // Comets beyond all planets, and plumes or aurora in front of them.
 V sky(V d,DiskCount *counts,bool foreground,V behind={}){
- V col=bodies(d,counts,foreground,behind);if(!aether.on)return col;
+ V col=bodies(d,counts,foreground,behind);
+ if(close.on&&!foreground){auto l=close.at(d.x,d.y,d.z);col=col*l.through+V{l.r,l.g,l.b};}
+ if(!aether.on)return col;
  weather::Color L,T;aether.open(d.x,d.y,d.z,L,T);return col*V{T.r,T.g,T.b}+V{L.r,L.g,L.b};
 }
 V plume(V col,V d,double limit,const Feature& f){
@@ -631,6 +635,7 @@ bool load(const string &path,void *to,size_t bytes){
 }
 // Settings that follow the original parameter list. Large arrays come from files in a folder.
 int extend(string folder,V &key,double &keyRad){
+ distant.load(folder+"/distant");close.load(folder+"/close");
  if(aether.load(folder+"/air")){ // Mean light of the sky on level ground.
    for(int j=0;j<16;j++)for(int i=0;i<32;i++){double z=sqrt((j+.5)/16),a=2*PI*(i+.5)/32,r=sqrt(1-z*z);auto c=aether.around(r*sin(a),r*cos(a),z);aetherUp=aetherUp+V{c.r,c.g,c.b}*(1/512.);}
  }
@@ -781,6 +786,7 @@ int main(int argc,char**argv){
      V d=(F+right*((i+u-.5*W)*px)+up*((.5*H-j-v)*px)).unit();
      auto counts=planets.empty()? nullptr : &rows[j*planets.size()];
      V behind{};
+     if(distant.on){auto l=distant.at(d.x,d.y,d.z);behind=V{l.r,l.g,l.b}*clear(d);}
      if(glow.w){
        // The samples of one pixel share the moments of a long exposure.
        int n=min(200,1+int(sqrt(drift.dot(drift))/.0035));n=(n+spp-1)/spp;

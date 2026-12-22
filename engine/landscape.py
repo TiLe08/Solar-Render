@@ -15,8 +15,8 @@ import tempfile
 import numpy as np
 from PIL import Image, PngImagePlugin
 
-from engine import framing, lighting, models, skies
-from observations import atlas, earth, satellite, sky, stars, weather
+from engine import aurora, framing, lighting, lights, models, skies
+from observations import atlas, comets, earth, satellite, sky, stars, weather
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT/'engine/earth'
@@ -37,7 +37,7 @@ def number(v, lo, hi, name):
 
 def validate(p):
     known = {'name', 'landscape', 'lat', 'east', 'utc', 'camera', 'compose', 'weather', 'color', 'models', 'width', 'height', 'spp', 'seed',
-             'notes', 'linear', *SETTINGS}
+             'notes', 'linear', 'aurora', 'comets', *SETTINGS}
     if set(p)-known:
         raise ValueError(f'Unknown Earth settings {sorted(set(p)-known)}')
     if p.get('landscape') != 'earth':
@@ -54,8 +54,12 @@ def validate(p):
         raise ValueError('color is season (satellite passes near the date) or year (cloud-free yearly mean)')
     if 'camera' in p and 'compose' in p:
         raise ValueError('Use compose or camera, never both')
-    if 'compose' in p and (set(p['compose'])-{'target', 'view'} or p['compose'].get('target') not in (10, 301, 'milky-way')):
-        raise ValueError('compose has target (10 for the Sun, 301 for the Moon, or milky-way) and view')
+    if 'compose' in p and (set(p['compose'])-{'target', 'view'} or p['compose'].get('target') not in (10, 301, 'milky-way', *comets.comets())):
+        raise ValueError('compose has target (10 for the Sun, 301 for the Moon, milky-way or the name of a comet) and view')
+    if 'aurora' in p:
+        aurora.check(p['aurora'])
+    if set(p.get('comets', []))-set(comets.comets()):
+        raise ValueError('comets lists names from library/comets')
     cam = p.get('camera', {})
     if set(cam)-{'az', 'el', 'hfov'}:
         raise ValueError('camera has az, el and hfov')
@@ -85,7 +89,7 @@ def check_weather(w):
                 number(v, *WEATHER[k], k)
 
 
-def scene(at, utc, look=None, view='landscape', lens=None, placed=(), stops=None, weather='real'):
+def scene(at, utc, look=None, view='landscape', lens=None, placed=(), stops=None, weather='real', glow=None):
     """A complete job from the command line options."""
     if not at or not utc:
         raise ValueError('An Earth landscape needs --at LAT EAST (or a named place) and --utc')
@@ -95,10 +99,12 @@ def scene(at, utc, look=None, view='landscape', lens=None, placed=(), stops=None
     if lens:
         p['camera'] = dict(zip(('az', 'el', 'hfov'), lens))
     elif look:
-        targets = {'sun': 10, 'moon': 301, 'milky-way': 'milky-way'}
+        targets = {'sun': 10, 'moon': 301, 'milky-way': 'milky-way', **{k: k for k in comets.comets()}}
         if look not in targets:
-            raise ValueError('From the ground on Earth --look takes sun, moon or milky-way. Planets appear as points of light at night')
+            raise ValueError('From the ground on Earth --look takes sun, moon, milky-way or a comet of library/comets. Planets appear as points of light at night')
         p['compose'] = dict(target=targets[look], view=view)
+    if glow:
+        p['aurora'] = glow
     if placed:
         p['models'] = list(placed)
     if stops is not None:
@@ -313,6 +319,10 @@ def plan(p, online=False):
         if cam['el'] < 8 or sun['el'] > -12:
             raise ValueError(f"The middle of the Milky Way stands at {cam['el']:.0f} degrees and the Sun at {sun['el']:.0f}. It needs more than 8 and less than -12")
         cam['el'] = min(cam['el'], 32.)
+    elif p.get('compose', {}).get('target') in comets.comets():
+        if sun['el'] > -6:
+            notes.append('the Sun is less than 6 degrees below the horizon, so twilight hides most of the comet')
+        cam = lights.aim(g, p['compose']['target'], p['compose'].get('view'), online)
     elif 'compose' in p:
         target = p['compose']['target']
         body = sun if target == 10 else moon
@@ -324,7 +334,7 @@ def plan(p, online=False):
             field = min(100., max(50., 2.3*body['el']))
             cam = dict(az=body['az'], el=max(2., body['el']*.55), hfov=field)
     else:
-        cam = {**choose(levels, sun), **p.get('camera', {})}
+        cam = {**(aurora.aim(p['aurora'], p['lat'], p['east'], p.get('seed', 84)) if 'aurora' in p and 'camera' not in p else choose(levels, sun)), **p.get('camera', {})}
     share, _, by = lighting.eclipse(g['sun'], g['targets'])
     if by and sun['el'] > -1:
         if share < .02:
@@ -370,6 +380,13 @@ def plan(p, online=False):
         notes.append('built-up area: houses and roads are not drawn, only the ground color from above')
     if near['cover'][n, n] == earth.WATER:
         notes.append('the camera stands on water')
+    if 'aurora' in p:
+        polar = aurora.place(aurora.check(p['aurora']), p['lat'], p['east'])
+        notes.append('the aurora is a preset, not a record of this night')
+        if polar['highest_deg'] < 2:
+            notes.append(f"this aurora stays below the {polar['toward']} horizon here. Choose a higher Kp or go toward the pole")
+        if sun['el'] > -8:
+            notes.append('the sky is too bright for aurora. The Sun should stand more than 8 degrees below the horizon')
     if sun['el'] < -1 and moon['el'] < 0:
         notes.append('no Sun and no Moon: light from twilight, stars and airglow only. City light is missing')
     return dict(landscape=dict(p, width=width, height=height), camera={k: float(v) for k, v in cam.items()}, geometry=shown, weather=w,
@@ -390,7 +407,7 @@ def summary(q):
 
 
 def build():
-    files = sorted([*SOURCE.glob('*.[ch]pp'), *(ROOT/'engine/weather').glob('*.hpp'), *(ROOT/'engine/rock').glob('*.hpp')])
+    files = sorted([*SOURCE.glob('*.[ch]pp'), *(ROOT/'engine/weather').glob('*.hpp'), *(ROOT/'engine/rock').glob('*.hpp'), ROOT/'engine/lights.hpp'])
     digest = hashlib.sha256(b''.join(f.read_bytes() for f in files)).hexdigest()[:16]
     work = ROOT/'.build'
     work.mkdir(exist_ok=True)
@@ -450,6 +467,15 @@ def draw(q, out, online=False):
         chart.astype('f').tofile(folder/'moon')
         lines.update(moon_pole=pole, moon_prime=meridian*cos(a)-np.cross(pole, meridian)*sin(a), moon_w=chart.shape[1], moon_h=chart.shape[0])
         heaven = night(q, online)
+        dark, seen, polar = sun['el'] < -4, [], None
+        asked = [*p.get('comets', []), *([p['compose']['target']] if p.get('compose', {}).get('target') in comets.comets() else [])]
+        if dark or asked:
+            seen = lights.sky(g, cam, w, h, folder, asked, p.get('seed', 84), online)
+        if 'aurora' in p:
+            sheet = aurora.check(p['aurora'])
+            shine, dome = aurora.paint(sheet, p['lat'], p['east'], cam, w, h, q['elevation_m']/1000, p.get('seed', 84))
+            lights.write(folder/'close', cam, shine, dome=dome)
+            polar = dict(sheet, **aurora.place(sheet, p['lat'], p['east']))
         if heaven:
             heaven['rows'].tofile(folder/'stars')
             heaven['glow'].tofile(folder/'glow')
@@ -471,7 +497,7 @@ def draw(q, out, online=False):
     info.add_text('Description', 'Scientific visualization, not a photograph. See the paired JSON for evidence and assumptions.')
     Image.fromarray(develop(a*exposure, p.get('seed', 84))).save(out, pnginfo=info)
     return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], sky_objects=dict(moon_map=source, stars=heaven and heaven['report']), placed_models=placed,
-                weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'],
+                weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'], comets=seen, aurora=polar,
                 settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'], color=q['color'], sources=[*q['land']['sources'], *([dict(credit=q['color']['credit'])] if q['color'] else []), q['weather']['source']],
                 measured=['Terrain height down to its stated spacing', 'Ground color per 10 m, from the listed satellite passes or the yearly mean of 2021', 'Land cover per 10 m',
                           'Tree positions and heights within 1 km where the 1 m map has data', 'Cloud amount, wind, temperature, air pressure and ozone per 28 km and hour',

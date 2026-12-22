@@ -5,6 +5,7 @@
 #include "../weather/heaven.hpp"
 #include "plants.hpp"
 #include "stones.hpp"
+#include "../lights.hpp"
 #include <iostream>
 #include <unistd.h>
 #include <map>
@@ -33,10 +34,16 @@ struct Glow{int w=0,h=0;vector<V> a;V x,y,z;
 struct Moon{bool on=false;V dir,light,pole,prime,ninety;float size=0,squash=1;int w=0,h=0;vector<float> map;} moon;
 float sunSize=.00465f,sunSquash=1;V sunDir;bool sunUp=false;
 V airglow{},scattered{}; // Night glow of the high air, and the part of it that the lower air sends down again.
+lights::Layer distant,before; // Comets behind the Moon, aurora in front of everything beyond the clouds.
+V bare(V d,bool disks);
 // What lies beyond the air and the clouds.
 V space(V d,bool disks){
+ V c=bare(d,disks);if(!before.on)return c;auto l=before.at(d.x,d.y,d.z);return c*float(l.through)+V{float(l.r),float(l.g),float(l.b)};
+}
+V bare(V d,bool disks){
  V c=glow.at(d)+airglow*(1/(max(0.f,d.z)+.25f));
  auto offset=[&](V to,float squash){V up=(V{0,0,1}-to*to.z).unit(),side=to.cross(up);return array<float,2>{d.dot(side),d.dot(up)/squash};};
+ if(distant.on){auto l=distant.at(d.x,d.y,d.z);c+=V{float(l.r),float(l.g),float(l.b)};}
  if(!disks)return c;
  if(sunUp&&d.dot(sunDir)>.9998f){
    auto q=offset(sunDir,sunSquash);float r=hypot(q[0],q[1])/sunSize;
@@ -387,6 +394,7 @@ int main(int argc,char**argv){
    glow.w=num("glow_w",0);glow.h=num("glow_h",0);glow.x=vec("glow_x");glow.y=vec("glow_y");glow.z=vec("glow_z");
    if(glow.w){auto raw=load<float>("glow",size_t(glow.w)*glow.h*3);for(size_t i=0;i<raw.size();i+=3)glow.a.push_back({raw[i],raw[i+1],raw[i+2]});}
  }
+ distant.load("distant");before.load("close");
  plant();
  bed.lay(ground,scramble(seed,31),px,num("stone_share",0),az,atan(.5*W*px));printf("stones %d\n",int(bed.field.stones.size()));
  // Clouds: base and thickness in m above sea level.

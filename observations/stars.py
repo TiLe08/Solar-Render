@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from observations import ephemeris, galaxy
+from observations import ephemeris, galaxy, zodiacal
 from observations.remote import Offline
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,9 +167,10 @@ def sky(g, online=False, cam=None, width=1000):
         u = u/np.linalg.norm(u, axis=1, keepdims=True)
         rows = np.hstack([u@local.T, color*light[:, None]])
         axes = GALACTIC@local.T
-        glow = low = measured()
+        eye = (e.state(g['body'], et)[0]+m.T@pos-e.state(10, et)[0])/ephemeris.AU
+        glow = low = measured()+zodiacal.chart(eye, GALACTIC, measured().shape[:2])
         scale = pi*g['sun']['au']**2
-        note = dict(kind='measured from the Sun', planets=planet_note)
+        note = dict(kind='measured from the Sun', planets=planet_note, zodiacal_light='modeled dust cloud, brightness of Leinert et al. 1998')
     rows[:, 3:] *= scale
     # Tenth-magnitude stars per square degree, to radiance.
     unit = 10**(-.4*(10-SUN))*scale/radians(1)**2

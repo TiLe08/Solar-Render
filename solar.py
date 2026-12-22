@@ -84,8 +84,10 @@ def placements(texts):
 def visit(args):
     """A scene on any body in bodies/, from the place options on the command line."""
     from engine import place
-    p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,placements(args.model),args.online)
+    p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,placements(args.model),args.online,args.plume or ())
     from observations import atlas,worlds
+    if args.aurora:
+        raise ValueError('Aurora is set up for Earth landscapes only')
     if args.weather=='real':
         raise ValueError('Recorded weather exists for Earth only. Use clear, a file from library/weather, or settings in a scene file')
     if args.weather or not worlds.find(args.name) and 'air' in atlas.body(args.name):
@@ -178,12 +180,12 @@ def landscape_plan(args, model):
     from engine import landscape
     if camera_settings(args):
         raise ValueError('Long exposures and fixed camera settings do not work for Earth landscapes yet. Use --stops')
-    if args.target or args.strict or args.also:
-        raise ValueError('An Earth landscape takes --at, --utc, --look sun, moon or milky-way, --view, --lens, --model and --stops')
+    if args.target or args.strict or args.also or args.plume:
+        raise ValueError('An Earth landscape takes --at, --utc, --look sun, moon, milky-way or a comet, --view, --lens, --model, --aurora and --stops')
     if model is not None:
         p=dict(model)
     else:
-        p=landscape.scene(args.at,args.utc,args.look,args.view or 'landscape',args.lens,placements(args.model),args.stops,args.weather or 'real')
+        p=landscape.scene(args.at,args.utc,args.look,args.view or 'landscape',args.lens,placements(args.model),args.stops,args.weather or 'real',args.aurora)
     width,spp=landscape.QUALITY[args.quality]
     if args.size:
         p['width'],p['height']=args.size
@@ -204,7 +206,7 @@ def plan(args):
         return landscape_plan(args,model)
     if args.file and not isinstance(model,dict):
         raise ValueError('Expected one JSON object. Use run.py for batches.')
-    placing=any((args.at,args.utc,args.look,args.lens,args.model,args.also,args.stops is not None,camera_settings(args)))
+    placing=any((args.at,args.aurora,args.plume,args.utc,args.look,args.lens,args.model,args.also,args.stops is not None,camera_settings(args)))
     if not placing and name in studies.NOTES:
         if any((args.size,args.target,args.strict,args.linear,args.view,quality=='standard')):
             raise ValueError('Studies have dedicated settings. Use preview or final and see '+studies.guide(name))
@@ -450,6 +452,8 @@ def parser():
     q.add_argument('--lens',nargs=3,type=float,metavar=('AZ','EL','HFOV'),help='aim the camera by hand')
     q.add_argument('--model',action='append',metavar='NAME,EAST,NORTH,AZ',help='stand a library model on the ground')
     q.add_argument('--weather',metavar='NAME',help='real, clear, or a file from library/weather such as thunderstorm')
+    q.add_argument('--aurora',metavar='NAME[,KP]',help='Earth: aurora from library/auroras, such as curtains or substorm,6')
+    q.add_argument('--plume',action='append',metavar='NAME',help='Io, Enceladus: a plume from library/plumes, such as prometheus')
     q.add_argument('--stops',type=float,help='expose longer (+) or shorter (-) than automatic, in factors of two')
     q.add_argument('--shutter',type=float,metavar='SECONDS',help='how long the shutter stays open. Stars leave trails as the ground turns')
     q.add_argument('--fstop',type=float,help='aperture, 2.8 if left out')

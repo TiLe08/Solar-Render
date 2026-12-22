@@ -1,0 +1,44 @@
+{
+ "title": "Comet Hyakutake, C/1996 B2",
+ "words": "great comet 1996 green ion tail",
+ "orbit": {
+  "q_au": 0.2302209699078882,
+  "e": 0.9998930643842762,
+  "inclination_deg": 124.9230161376776,
+  "node_deg": 188.0452224383437,
+  "argument_deg": 130.1754368196462,
+  "perihelion_jd": 2450204.894027474,
+  "valid_days": 400,
+  "credit": "JPL Horizons, osculating elements of C/1996 B2 on 1996-03-25"
+ },
+ "brightness": {
+  "H": 5.0,
+  "n": 4,
+  "forward": false,
+  "credit": "Total magnitude 0 on 25 March 1996. H and n are chosen by hand to give about that"
+ },
+ "dust": {
+  "share": 0.45,
+  "beta": [
+   0.002,
+   1.2
+  ],
+  "days": 20,
+  "speed_km_s": 0.4,
+  "bands": 0.1
+ },
+ "ion": {
+  "share": 0.2,
+  "length_au": 0.35,
+  "rays": 22
+ },
+ "source": {
+  "credit": "NASA/JPL Horizons",
+  "url": "https://ssd.jpl.nasa.gov/horizons/"
+ },
+ "assumptions": [
+  "Sizes, speeds and release times of the dust are typical values, not a fit to this comet",
+  "Rays of the gas tail, dust bands and striae have random places",
+  "A steady solar wind of 400 km/s"
+ ]
+}

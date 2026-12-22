@@ -1,0 +1,44 @@
+{
+ "title": "Comet Hale-Bopp, C/1995 O1",
+ "words": "great comet 1997 blue ion tail",
+ "orbit": {
+  "q_au": 0.9141695067003728,
+  "e": 0.9951314746156473,
+  "inclination_deg": 89.43017155012487,
+  "node_deg": 282.470602866853,
+  "argument_deg": 130.587252485453,
+  "perihelion_jd": 2450539.633099368,
+  "valid_days": 400,
+  "credit": "JPL Horizons, osculating elements of C/1995 O1 on 1997-04-01"
+ },
+ "brightness": {
+  "H": -1.0,
+  "n": 4,
+  "forward": false,
+  "credit": "Total magnitude -0.8 at the end of March 1997. H and n are chosen by hand to give about that"
+ },
+ "dust": {
+  "share": 0.85,
+  "beta": [
+   0.002,
+   1.3
+  ],
+  "days": 110,
+  "speed_km_s": 0.35,
+  "bands": 0.35
+ },
+ "ion": {
+  "share": 0.09,
+  "length_au": 0.3,
+  "rays": 26
+ },
+ "source": {
+  "credit": "NASA/JPL Horizons",
+  "url": "https://ssd.jpl.nasa.gov/horizons/"
+ },
+ "assumptions": [
+  "Sizes, speeds and release times of the dust are typical values, not a fit to this comet",
+  "Rays of the gas tail, dust bands and striae have random places",
+  "A steady solar wind of 400 km/s"
+ ]
+}
