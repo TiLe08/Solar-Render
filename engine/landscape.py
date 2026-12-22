@@ -579,10 +579,11 @@ def draw(q, out, online=False):
     info = PngImagePlugin.PngInfo()
     info.add(b'sRGB', b'\x00')
     info.add_text('Description', 'Scientific visualization, not a photograph. See the paired JSON for evidence and assumptions.')
-    Image.fromarray(develop(a*exposure, p.get('seed', 84), shade=p.get('shade'), **(dict(keep=.75, strange=True, dark=1. if sun['visible'] == 0 else .6 if sun['visible'] < .5 else 0.) if 'world' in q else {}))).save(out, pnginfo=info)
+    Image.fromarray(develop(a*exposure, p.get('seed', 84), shade=p.get('shade'), **(dict(keep=.75, strange=True, most=2400. if sun['visible'] == 0 else 25000. if sun['visible'] < .5 else None) if 'world' in q else {}))).save(out, pnginfo=info)
     if 'world' in q:
         return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], placed_models=placed, world=q['world'], weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'],
                     settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'],
+                    sky_objects=dict(stars=heaven and heaven['report']),
                     sources=[*q['land']['sources'], dict(credit=source['credit']+' Pattern only.'), dict(credit=q['world']['source'])],
                     measured=['Shape of the land, from a real place on Earth that stands in for this moon'],
                     modeled=['The star, planet and moon, from their masses, sizes and orbits', 'Color of the light, from the temperature of the star, and its path through the air',
@@ -644,7 +645,7 @@ def balance(a, strength=.14):
     return a*np.exp(strength*(np.log(.18)-base))[..., None].astype('f')
 
 
-def develop(a, seed, keep=.65, strange=False, shade=None, dark=0.):
+def develop(a, seed, keep=.65, strange=False, shade=None, most=None):
     """Lens glare, film-like tone curve and a trace of sensor noise.
 
     keep is the share of the curve that works on brightness alone. More of it keeps deep orange from turning yellow.
@@ -652,16 +653,16 @@ def develop(a, seed, keep=.65, strange=False, shade=None, dark=0.):
     shade opens the shadows and holds back the sky, from 0 (not at all) to about .6.
     """
     a = np.maximum(a, 0)
-    if dark:  # During an eclipse, what is far too bright for the exposure keeps its hue in the glare, fully or in part.
-        a = a*np.minimum(1, 2400/np.maximum(a.max(2, keepdims=True), 1e-9))**dark
-    a = np.minimum(a, 4000.)
+    if most:  # During an eclipse, what is far too bright for the exposure keeps its hue in the glare.
+        a = a*np.minimum(1, most/np.maximum(a.max(2, keepdims=True), 1e-9))
+    a = np.minimum(a, max(4000., most or 0))
     if strange:  # The color filters of a sensor overlap, so no channel stays empty.
         a = a@np.array([[.95, .04, .02], [.05, .92, .09], [0, .04, .89]], 'f')
     wide = np.zeros_like(a)
     unit = max(1., a.shape[1]/1200) if strange else 1.
     for size, share in ((round(3*unit), .9), (round(10*unit), .5), (round(40*unit), .35)) if strange else ((8, .6), (24, .4)):
         h, w = (max(1, n//size) for n in a.shape[:2])
-        small = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., k], 2500 if strange else 600)).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
+        small = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., k], max(2500., most or 0) if strange else 600)).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
         for _ in range(3):
             q = np.pad(small, ((2, 2), (2, 2), (0, 0)), 'edge')
             q = (q[:-4]+4*q[1:-3]+6*q[2:-2]+4*q[3:-1]+q[4:])/16

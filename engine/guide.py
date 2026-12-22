@@ -169,6 +169,11 @@ def world_notes(meta, report, command):
              f"{p['from_star']:.0f} degrees from the star and {p['lit']:.0%} lit. The moon receives {f['light_received_earth']:.2f} times the light of Earth. Its day lasts {f['day_days']:.2f} Earth days, "
              f"the planet's year {f['year_days']:.1f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide.", '']
     sources = [f"{x['credit'].rstrip('.')}. {x['products'][0]['url'] if x.get('products') else x.get('url', '')}" for x in meta['sources']]
+    if s.get('visible', 1) < 1:
+        lines += [f"The planet covers the star. {s['visible']:.1%} of its light passes. The thin arc is starlight scattered in the air above the clouds of the planet, with an assumed amount of haze.", '']
+    dark = (meta.get('sky_objects') or {}).get('stars')
+    if dark:
+        sources.append(f"Stars: {dark['sources']}. Their directions against this world are chosen")
     lines += ['## Real', '', f"- The shape of the land, on a grid of {land['spacing_m']:g} m. It belongs to a place on Earth and stands in for this moon", '']
     for title, rows in (('Modeled or invented', meta['modeled']), ('Sources', sources), ('Look at this before you deliver', report['review'])):
         if rows:
