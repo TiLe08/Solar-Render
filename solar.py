@@ -413,9 +413,10 @@ def run_job(args,p):
                         elapsed_s=round(time.monotonic()-start,2),versions=versions,
                         toolkit_sha256=hashlib.sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest(),
                         files={f.name:digest(f) for f in stage.iterdir() if f.is_file()})
-            if 'scene' in p:
+            if 'scene' in p or 'landscape' in p:
                 from engine import guide
-                (stage/'notes.md').write_text(guide.notes(p,meta,report,args.repeat),encoding='utf-8')
+                text=guide.notes(p,meta,report,args.repeat) if 'scene' in p else guide.earth_notes(meta,report,args.repeat)
+                (stage/'notes.md').write_text(text,encoding='utf-8')
                 report['files']['notes.md']=digest(stage/'notes.md')
             write(stage/'report.json',report)
             verify(stage,key)

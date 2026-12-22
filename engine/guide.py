@@ -147,3 +147,29 @@ def notes(plan, meta, report, command):
         lines += ['## Look at this before you deliver', '', *(f'- {w}' for w in report['review']), '']
     lines += ['## Again', '', '```sh', command, '```', '', 'A computer rendering, not a photograph. All numbers are in image.json.', '']
     return '\n'.join(lines)
+
+
+def earth_notes(meta, report, command):
+    """The same page for a landscape of present-day Earth."""
+    g, cam, land, w = meta['geometry'], meta['camera'], meta['land'], meta['weather']
+    moon = next((t for t in g['targets'] if t['id'] == 301), None)
+    real = ['Direction and size of the Sun and Moon, from JPL ephemerides',
+            f"Terrain on a grid of {land['spacing_m']:g} m, land cover and ground color from satellites"]
+    model = ['Shape and place of each cloud', 'Single plants, stones, waves and all relief finer than the grid', 'Exposure and white balance']
+    # Any note that weather was changed, missing or replaced means it is not the record of that hour.
+    if any('weather' in x or 'clouds' in x for x in report['review']):
+        model.insert(0, 'The weather. It was chosen or only partly recorded, see the remarks below')
+    else:
+        real.append(f"Cloud amount, wind, humidity and temperature: weather record of {w['source']['hour']}" if w.get('source') else 'No weather record was used')
+    sources = [f"{s['credit'].rstrip('.')}. {s['products'][0]['url'] if s.get('products') else s.get('url', '')}" for s in land['sources']]
+    if w.get('source'):
+        sources.append(f"{w['source']['credit']}. {w['source']['url']}")
+    sources += [f"Model {m['name']}: {m['credit']}" for m in meta.get('placed_models') or []]
+    lines = [f"# Earth, {g['utc']}", '',
+             f"Latitude {g['lat']:.4f}, east longitude {g['east']:.4f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide. "
+             f"The Sun stands at {g['sun']['el']:.1f} degrees"+(f", the Moon at {moon['el']:.1f} degrees." if moon else '.'), '']
+    for title, rows in (('Measured', real), ('Modeled or assumed', model), ('Sources', sources), ('Look at this before you deliver', report['review'])):
+        if rows:
+            lines += [f'## {title}', '', *(f'- {r}' for r in dict.fromkeys(rows)), '']
+    lines += ['## Again', '', '```sh', command, '```', '', 'A computer rendering, not a photograph. All numbers are in image.json.', '']
+    return '\n'.join(lines)
