@@ -1,0 +1,44 @@
+{
+ "title": "Halley's Comet, 1P, in 1986",
+ "words": "halley 1986 giotto",
+ "orbit": {
+  "q_au": 0.5871043233466323,
+  "e": 0.967276924096592,
+  "inclination_deg": 162.2422164433193,
+  "node_deg": 58.86006449246173,
+  "argument_deg": 111.8657316644956,
+  "perihelion_jd": 2446470.95896735,
+  "valid_days": 400,
+  "credit": "JPL Horizons, osculating elements of 1P on 1986-03-20"
+ },
+ "brightness": {
+  "H": 3.4,
+  "n": 4,
+  "forward": false,
+  "credit": "Total magnitude 2 to 3 in March and April 1986. H and n are chosen by hand to give about that"
+ },
+ "dust": {
+  "share": 0.7,
+  "beta": [
+   0.002,
+   1.2
+  ],
+  "days": 40,
+  "speed_km_s": 0.4,
+  "bands": 0.3
+ },
+ "ion": {
+  "share": 0.12,
+  "length_au": 0.25,
+  "rays": 22
+ },
+ "source": {
+  "credit": "NASA/JPL Horizons",
+  "url": "https://ssd.jpl.nasa.gov/horizons/"
+ },
+ "assumptions": [
+  "Sizes, speeds and release times of the dust are typical values, not a fit to this comet",
+  "Rays of the gas tail, dust bands and striae have random places",
+  "A steady solar wind of 400 km/s"
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "title": "Cygnus X-1, a star that became a black hole, with its hot disk",
+ "words": "cyg x-1 stellar disk accretion x-ray binary blue",
+ "kind": "disk",
+ "mass_suns": 21.2,
+ "distance_pc": 2220,
+ "galactic": [
+  71.335,
+  3.067
+ ],
+ "spin": 0.998,
+ "tilt": 27.5,
+ "width": 84,
+ "disk": {
+  "share_of_limit": 0.02,
+  "outer": 60,
+  "thickness": 0.02,
+  "depth": 8,
+  "rough": 0.9
+ },
+ "source": [
+  "Mass, distance, tilt and spin: Miller-Jones et al. 2021, doi 10.1126/science.abb3363",
+  "Temperature of the disk by radius: Page and Thorne 1974, doi 10.1086/152990"
+ ],
+ "assumptions": [
+  "The eddies of the gas are invented",
+  "The disk is cut off at 60 gravitational radii and the companion star left out",
+  "Shown as visible light. Most of its light is X-rays",
+  "The surface is bright enough to burn any camera, so the exposure is extremely short and no star shows"
+ ],
+ "distance": 90
+}

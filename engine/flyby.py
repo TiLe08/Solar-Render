@@ -11,7 +11,7 @@ import urllib.parse
 import numpy as np
 from PIL import Image, PngImagePlugin
 
-from engine import imaging
+from engine import imaging, plume
 from observations.remote import Offline
 from observations.sky import API, ROOT, NoReply, ask
 
@@ -69,10 +69,35 @@ def decode(result, target, center, dt):
                 native_longitude=pole[1], reported_diameter_deg=diameter)
 
 
+def stationed(spec, online):
+    """An invented spacecraft at from: [latitude, east longitude, km from the center], with the true Sun of that minute."""
+    from observations import atlas, ephemeris
+    if 'center' in spec or 'table' in spec or spec.get('map') != 'atlas':
+        raise ValueError('A camera set by "from" needs "map": "atlas" and no center or table')
+    lat, east, distance = spec['from']
+    e, et = ephemeris.shared(online), ephemeris.seconds(spec['utc'])
+    axes = [float(x) for x in e.radii(spec['body'])]
+    if not -90 <= lat <= 90 or not axes[0]*1.02 < distance < 1e8:
+        raise ValueError('from is latitude, east longitude and distance to the center in km, outside the body')
+    s = e.frame(spec['body'], et)@e.apparent(*e.state(spec['body'], et), 10, et)[1]
+    sun = [degrees(np.arctan2(s[1], s[0])) % 360, degrees(asin(s[2]))]
+    d = vector(east, lat, axes)
+    d_map = atlas.bodies()[spec['body']]
+    half = axes[0]/distance/sqrt(1-(axes[0]/distance)**2)
+    hfov = spec.get('hfov', degrees(2*atan(half/.8)))
+    return dict(target=d_map['name'], observer='invented spacecraft', axes_km=axes, distance_km=float(distance), observer_east_lat=[east % 360, lat], sun_east_lat=sun,
+                phase_deg=degrees(np.arccos(np.clip(d@s, -1, 1))), phase_error_deg=0., native_longitude='East', reported_diameter_deg=degrees(2*asin(axes[0]/distance)),
+                hfov=hfov, disk_fits=bool(half <= tan(radians(hfov/2))) or 'look' in spec, sources=[d_map['disk']['map']])
+
+
 def resolve(spec, online=False):
-    allowed = {'body','center','utc','table','map','color','exposure','hfov'}
+    allowed = {'body','center','utc','table','map','color','exposure','hfov','from','plumes','look','shine'}
     if set(spec)-allowed:
         raise ValueError('Unknown flyby settings: '+str(sorted(set(spec)-allowed)))
+    for k in spec.get('plumes', []):
+        plume.check(k, spec['body'])
+    if 'from' in spec:
+        return stationed(spec, online)
     target, center = spec['body'], spec['center']
     if type(target)!=int or type(center)!=int or target<=0 or center==target:
         raise ValueError('Use distinct numeric Horizons body and center IDs')
@@ -186,10 +211,24 @@ def render(spec, model, width, final, out):
     inv=1/np.square(axes)
     c=origin@(origin*inv)-1
     scale=2*tan(radians(model['hfov']/2))/width
-    if spec.get('map')=='lroc-lola':
+    if 'look' in spec:
+        # Point the camera at a place on or above the ground: [latitude, east longitude, km above it].
+        lat, east, high = spec['look']
+        ahead = vector(east, lat, axes)*(axes[0]+high)-origin
+        ahead /= np.linalg.norm(ahead)
+        up = vector(east, lat, axes)
+        right = np.cross(ahead, up)
+        right /= np.linalg.norm(right)
+        up = np.cross(right, ahead)
+        direction = -ahead
+    if spec.get('map')=='atlas':
+        from observations import atlas
+        albedo, model['map_record'] = atlas.disk(atlas.bodies()[spec['body']], 4*axes[0]/model['distance_km']/scale*1.6, True)
+        model['west'] = -180.
+    elif spec.get('map')=='lroc-lola':
         from bodies.moon import lunar
         return lunar.render(spec,model,width,final,out,direction,light,right,up,scale)
-    if 'map' in spec:
+    elif 'map' in spec:
         with np.load(ROOT/'data'/(spec['map']+'.npz')) as pack:
             albedo=pack['albedo']
     frame=np.zeros((width,width,3),'f')
@@ -218,14 +257,22 @@ def render(spec, model, width, final, out):
                     color=sample(albedo,model['west'],lon,lat)
                 else:
                     color=np.asarray(spec['color'])
+                if 'shine' in spec:
+                    # Light of the planet on the night side, from longitude 0 of a moon that always shows it one face.
+                    mu=mu+spec['shine']*np.maximum(0,n[:,0]/np.linalg.norm(n,axis=1))
                 block[hit]+=color*mu[:,None]*(spec.get('exposure',1)/side**2)
                 counts[0]+=int(hit.sum())
                 counts[1]+=int((mu>0).sum())
     if not counts[0]:
         raise ValueError('No disk samples. Check angular scale.')
+    if spec.get('plumes'):
+        def where(v):
+            return vector(v[1], v[0], [1, 1, 1])
+        glow, through = plume.march(spec['plumes'], spec['body'], where, origin, (-direction, right, up), light, scale*width, width, width, 72, 4 if final else 2)
+        frame = (frame*through[..., None]+glow*spec.get('exposure', 1)).astype('f')
     meta=PngImagePlugin.PngInfo()
     meta.add_text('Description','Numerical reconstruction. Apparent Horizons subpoints, north up.')
     Image.fromarray(imaging.develop(frame,72)).save(out/'flyby.png',pnginfo=meta)
     return dict(observer=model, settings=spec, disk_samples=counts[0], lit_samples=counts[1],
                 assumptions='Projected body north up. Lambert reflectance, no relief, atmosphere, rings, '
-                            'cast shadows, other bodies or instrument attitude. No absolute calibration.')
+                            'cast shadows, other bodies or instrument attitude. Plumes, if any, follow library/plumes. No absolute calibration.')

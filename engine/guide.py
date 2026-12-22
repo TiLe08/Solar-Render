@@ -33,10 +33,25 @@ def index():
     for k, s in worlds.systems().items():
         for q in s['planets']:
             yield 'world', f'{k}-{q}', s['title']+' exoplanet planet star', ('invented planet, ' if s.get('invented') else 'planet around another star, ')+s['title'], f'python solar.py {k}-{q}'
+    for p in sorted((ROOT/'library/exomoons').glob('*.json')):
+        m = json.loads(p.read_text(encoding='utf-8'))
+        yield 'exomoon', p.stem, m['title']+' exomoon habitable alien', m['title'], f'"world": {{"name": "{p.stem}"}} in a scene, see guides/exomoons.md'
     for k, title in dict(home='the Sun seen from another star', **{'milky-way': 'Milky Way', 'andromeda': 'Andromeda galaxy'}, **{k: n['title'] for k, n in galaxy.nebulas().items()}).items():
         yield 'sky', k, title+(' nebula' if k in galaxy.nebulas() else ''), title, f'python solar.py trappist-1-e --look {k}'
     for k, g in galaxy.galaxies().items():
         yield 'galaxy', k, g['title']+' galaxy spiral from outside any side', g['title']+' from any side', f'python solar.py galaxy {k} --tilt 50 --turn 30'
+    from black_holes.portrait import portrait
+    for k, h in portrait.holes().items():
+        yield 'black hole', k, h['title']+' '+h['words']+' blackhole black hole', h['title'], f'python solar.py blackhole {k}'
+    from engine import aurora, plume
+    from observations import comets
+    for k, c in comets.comets().items():
+        yield 'comet', k, c['title']+' '+c.get('words', '')+' comet tail', c['title'], f'python solar.py earth --look {k} --utc TIME --online'
+    for k in aurora.names():
+        c = aurora.preset(k)
+        yield 'aurora', k, c['title']+' '+c.get('words', '')+' aurora northern southern lights polar', c['title'], f'add --aurora {k} to an earth landscape at night'
+    for k, c in plume.plumes().items():
+        yield 'plume', k, c['title']+' '+c.get('words', '')+' volcano eruption plume geyser jet', c['title'], f"python solar.py {known[c['body']]['key']} --plume {k} --online"
     for p in sorted(models.LIBRARY.glob('*/model.json')):
         m = json.loads(p.read_text(encoding='utf-8'))
         yield 'model', p.parent.name, m['title']+' '+m.get('words', '')+' 3d model', f"{m['title']}, {m['size_m'][1]:g} m long", f'add --model {p.parent.name}'
@@ -47,7 +62,7 @@ def index():
             yield kind, p.stem, f'{title} {kind}', title[:90], f'add --weather {p.stem}' if kind == 'weather' else f'"type": "{p.stem}" under clouds, see guides/weather.md'
     for k, v in studies.NOTES.items():
         yield 'study', k, v+' '+studies.guide(k), v, f'python solar.py {k}'+(' --online' if k in studies.NETWORK else '')
-    for p in [*sorted((ROOT/'guides').glob('*.md')), ROOT/'CONTRIBUTING.md', ROOT/'observations/README.md', ROOT/'galaxies/README.md']:
+    for p in [*sorted((ROOT/'guides').glob('*.md')), ROOT/'CONTRIBUTING.md', ROOT/'observations/README.md', ROOT/'galaxies/README.md', ROOT/'black_holes/README.md']:
         heads = ' '.join(x.strip('# ') for x in p.read_text(encoding='utf-8').splitlines() if x.startswith('#'))
         yield 'guide', p.stem.lower(), heads, heads[:70], f'read {p.relative_to(ROOT)}'
 
@@ -91,6 +106,27 @@ def origin(model):
     return json.loads(path.read_text(encoding='utf-8'))['source'] if path.exists() else ''
 
 
+def lights_evidence(meta, real, model, sources):
+    """What the captions say about comets, aurora, plumes and zodiacal light."""
+    from observations import comets
+    for c in meta.get('comets') or []:
+        q = comets.comets()[c['name']]
+        real.append(f"Place of {q['title']} in the sky and direction of its tails, from its orbit by JPL")
+        model += [f"{q['title']}: {x}" for x in [*q['assumptions'], q['brightness']['credit']]]
+        sources.append(f"{q['orbit']['credit']}. {q['source']['url']}")
+    a = meta.get('aurora')
+    if a:
+        real.append('Direction and tilt of the auroral rays, from the dipole of the magnetic field')
+        model += ['The aurora. It is a chosen kind, not a record of that night', *a['assumptions']]
+        sources.append(f"{a['source']['credit']}. {a['source']['url']}")
+    for q in (meta.get('plumes') or {}).values():
+        model += [f"{q['title']}: {x}" for x in q['assumptions']]
+        sources.append(f"{q['source']['credit']}. {q['source']['url']}")
+    stars = meta.get('stars') or (meta.get('sky_objects') or {}).get('stars') or {}
+    if stars.get('zodiacal_light'):
+        model.append('Zodiacal light: '+stars['zodiacal_light'])
+
+
 def notes(plan, meta, report, command):
     """Caption and evidence for one picture, ready to hand over."""
     p, g, cam = plan['scene'], plan['geometry'], plan['camera']
@@ -115,6 +151,12 @@ def notes(plan, meta, report, command):
         model.append('Rocks and all relief finer than the data')
     else:
         model.append('The whole landscape. No elevation data were used')
+    if t and t.get('note'):
+        model.append(t['note'])
+    if 'surface' in p and g['body'] in known and not p.get('world'):
+        from engine import place
+        body = known[g['body']]
+        sources += ['Shape of the ground: '+x for x in [*body.get('basis', []), *(r['basis'] for r in place.regions(body, [g['lat'], g['east']]) if 'basis' in r)]]
     if p.get('weather') or p.get('air'):
         model.append('The air, its dust and its clouds. Light in them is computed, the amounts are a chosen weather, not that day'+"'s record")
     model.append('Ground color between mapped points, camera response and exposure')
@@ -123,6 +165,7 @@ def notes(plan, meta, report, command):
         if m.get('modeled_blocks'):
             model.append(f"The places and shapes of {m['modeled_blocks']} blocks on {m['name']}. How many there are of each size is measured")
             sources.append(f"Blocks on {m['name']}: {m['blocks_credit']}")
+    lights_evidence(meta, real, model, sources)
     for s in meta.get('sky_models') or []:
         if s.get('map'):
             sources.append(f"Map of {known.get(s['id'], {}).get('name', s['id'])}: {known.get(s['id'], {}).get('disk', {}).get('map', {}).get('credit', 'see image.json')}")
@@ -151,8 +194,32 @@ def notes(plan, meta, report, command):
     return '\n'.join(lines)
 
 
+def world_notes(meta, report, command):
+    """The same page for a landscape borrowed for an invented world."""
+    g, cam, land, q = meta['geometry'], meta['camera'], meta['land'], meta['world']
+    s, p, f = g['sun'], g['planet'], q['facts']
+    lines = [f"# {q['title']}", '',
+             f"The star is {q['star']['teff_k']} K hot, {s['diameter']:.2f} degrees wide and stands {s['el']:.1f} degrees high. The planet is {p['diameter']:.1f} degrees wide, {p['el']:.1f} degrees high, "
+             f"{p['from_star']:.0f} degrees from the star and {p['lit']:.0%} lit. The moon receives {f['light_received_earth']:.2f} times the light of Earth. Its day lasts {f['day_days']:.2f} Earth days, "
+             f"the planet's year {f['year_days']:.1f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide.", '']
+    sources = [f"{x['credit'].rstrip('.')}. {x['products'][0]['url'] if x.get('products') else x.get('url', '')}" for x in meta['sources']]
+    if s.get('visible', 1) < 1:
+        lines += [f"The planet covers the star. {s['visible']:.1%} of its light passes. The thin arc is starlight scattered in the air above the clouds of the planet, with an assumed amount of haze.", '']
+    dark = (meta.get('sky_objects') or {}).get('stars')
+    if dark:
+        sources.append(f"Stars: {dark['sources']}. Their directions against this world are chosen")
+    lines += ['## Real', '', f"- The shape of the land, on a grid of {land['spacing_m']:g} m. It belongs to a place on Earth and stands in for this moon", '']
+    for title, rows in (('Modeled or invented', meta['modeled']), ('Sources', sources), ('Look at this before you deliver', report['review'])):
+        if rows:
+            lines += [f'## {title}', '', *(f'- {r}' for r in dict.fromkeys(rows)), '']
+    lines += ['## Again', '', '```sh', command, '```', '', 'A computer rendering of an invented place, not a photograph. All numbers are in image.json.', '']
+    return '\n'.join(lines)
+
+
 def earth_notes(meta, report, command):
     """The same page for a landscape of present-day Earth."""
+    if 'world' in meta:
+        return world_notes(meta, report, command)
     g, cam, land, w = meta['geometry'], meta['camera'], meta['land'], meta['weather']
     moon = next((t for t in g['targets'] if t['id'] == 301), None)
     real = ['Direction and size of the Sun and Moon, from JPL ephemerides',
@@ -166,6 +233,7 @@ def earth_notes(meta, report, command):
     sources = [f"{s['credit'].rstrip('.')}. {s['products'][0]['url'] if s.get('products') else s.get('url', '')}" for s in land['sources']]
     if w.get('source'):
         sources.append(f"{w['source']['credit']}. {w['source']['url']}")
+    lights_evidence(meta, real, model, sources)
     sources += [f"Model {m['name']}: {m['credit']}" for m in meta.get('placed_models') or []]
     lines = [f"# Earth, {g['utc']}", '',
              f"Latitude {g['lat']:.4f}, east longitude {g['east']:.4f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide. "

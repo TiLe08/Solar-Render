@@ -37,7 +37,9 @@ struct Pyramid{
  }
  // Fill from coarse to fine. base(x, y) is the measured height. detail(level, coarser level or null, x, y, extra, rock)
  // starts with the invented relief of the coarser level and adds the sizes that this one can hold.
- template<class B,class D> void build(double first,int n,double wide,B base,D detail){
+ // finish(x, y, step, z, rock) adds whole landforms, computed afresh for every grid so that their edges stay sharp.
+ struct Plain{void operator()(double,double,double,double&,double&)const{}};
+ template<class B,class D,class F=Plain> void build(double first,int n,double wide,B base,D detail,F finish={}){
    int count=1;for(double h=first*(n/2-1);h<wide;h*=2)count++;
    levels.resize(count);
    for(int k=count-1;k>=0;k--){
@@ -46,7 +48,7 @@ struct Pyramid{
      #pragma omp parallel for schedule(dynamic,8)
      for(int j=0;j<n;j++)for(int i=0;i<n;i++){
        double x=(i-n/2)*l.step,y=(j-n/2)*l.step,more=outer?curve(*outer,x,y,nullptr,nullptr,true):0,rock=0;detail(l,outer,x,y,more,rock);
-       double z=base(x,y)+more,r=std::max(std::abs(x),std::abs(y))/l.half;
+       double z=base(x,y)+more;finish(x,y,l.step,z,rock);double r=std::max(std::abs(x),std::abs(y))/l.half;
        if(outer&&r>.86)z=lerp(z,flat(*outer,x,y),ease(.86,.985,r)); // No step at the seam.
        size_t q=size_t(j)*n+i;l.z[q]=z;l.extra[q]=more;l.rock[q]=uint8_t(255*clip(rock)+.5);
      }

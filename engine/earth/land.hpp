@@ -2,6 +2,7 @@
 #pragma once
 #include "../rock/relief.hpp"
 #include "../weather/core.hpp"
+#include <functional>
 namespace land{
 enum{TREES=10,SHRUB=20,GRASS=30,CROP=40,BUILT=50,BARE=60,SNOW=70,WATER=80,WETLAND=90,MANGROVE=95,MOSS=100};
 struct Data{int n;float step;vector<float> z,rgb;vector<uint8_t> cover,trees;vector<float> low,high,room,rise;float half()const{return step*(n/2);}};
@@ -9,7 +10,8 @@ struct Mix{float water=0,forest=0,grass=0,bare=0,built=0,shrub=0,crop=0,wet=0,mo
 struct Level{int n;float step,half;vector<float> z;vector<vector<float>> top;vector<int> size;};
 struct Ground{
  vector<Data> data;vector<Level> levels;const Noise *noise=nullptr;
- double R=7400000;float rough=1,reach=0,snowfall=0,fine=30;
+ double R=7400000;float rough=1,reach=0,snowfall=0,fine=30,crumble=0; // crumble: more relief below half a meter, for loose soil.
+ std::function<float(float,float,float,float,float)> cut; // Gullies by place, slope and grid step.
  // Coarser data take over near the edge of each grid.
  template<class F> auto pick(float x,float y,F f)const{
    float r=std::max(std::abs(x),std::abs(y));
@@ -56,7 +58,7 @@ struct Ground{
    k=mix(k,.006f+.02f*step(.8f,1.4f,slope),snow);
    float h=0,l=fine*1.1f;int i=0;float steep=step(.45f,.9f,slope);
    for(;l>cell*2.4f&&i<14;l*=.52f,i++){
-     float a=k*l*(l<.4f?1.25f:1.f);if(a<.00004f)break;
+     float a=k*l*(l<.4f?1.25f:1.f)*(1+crumble*step(.7f,.25f,l)*(1-steep));if(a<.00004f)break;
      float c=std::cos(1.3f*i+.4f),s=std::sin(1.3f*i+.4f);double u=(x*c+y*s)/l+13.7*i,v=(y*c-x*s)/l+5.1*i;
      float n=(*noise)(u,v);
      if(steep>0){V p{float(u),float(v),z/l*1.7f};float q=1-2*std::abs(noise->at(p));n=mix(n,.9f*q,steep);}
@@ -131,6 +133,10 @@ struct Ground{
          if(l.step<20&&slope>.18f&&rough>0){
            Mix m=cover(x,y);V c=color(x,y);float stony=std::max(sat(m.bare+.6f*m.moss+.4f*m.shrub+.3f*m.grass),step(.9f,1.4f,slope))*step(.18f,.38f,slope)*std::min(1.f,rough);
            if(stony>0&&!isWater(x,y,m,c))z=cliff(x,y,z,stony*(1-.5f*std::max(snowy(c),snowfall)),l.step);
+         }
+         if(cut&&l.step<9&&slope>.1f){
+           float w=14,ax=(raw(x+w,y)-raw(x-w,y))/(2*w),ay=(raw(x,y+w)-raw(x,y-w))/(2*w),near=step(35,140,std::hypot(x,y));
+           if(near>0&&!isWater(x,y,cover(x,y),color(x,y)))z+=near*cut(x,y,ax,ay,l.step);
          }
          if(l.step*2.4f<fine*1.1f){
            Mix m=cover(x,y);V c=color(x,y);float dry=isWater(x,y,m,c)?0:step(.5f,.12f,m.water);

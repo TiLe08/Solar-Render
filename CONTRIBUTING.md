@@ -11,18 +11,23 @@ Not building it yourself? [Open a request](https://github.com/TiLe08/Solar-Rende
 | A 3D model, such as a lander or rover | `library/models/NAME/` | `python solar.py adopt FILE.glb NAME --length METERS`, or `new model NAME` for one you write | It stands on the ground in a render |
 | A planetary system from a paper | `library/worlds/NAME.json` | `python solar.py new world NAME` | Its star and siblings appear in a render |
 | Shapes of heaped clouds and storms | `library/clouds/grown/NAME.cloud` | `python -m engine.grown grow ...`, then `pack` | They look right near and far, at most 2 MB each, see [guides/weather.md](guides/weather.md) |
+| An invented moon with air and plants | `library/exomoons/NAME.json` | copy `ember.json` | `python solar.py check NAME` finds a stable orbit, see [guides/exomoons.md](guides/exomoons.md) |
+| A plant of another world | `engine/earth/flora.hpp`, `PLANTS` in `engine/landscape.py` | copy a neighbor | It stands in a scene through `plants` and shows no flat facets at full size |
 | A type of cloud | `library/clouds/NAME.json` | `python solar.py new cloud NAME` | `--weather` with it looks right near and far, see [guides/weather.md](guides/weather.md) |
 | Ready weather | `library/weather/NAME.json` | `python solar.py new weather NAME` | `--weather NAME` renders |
 | The air of a world | `air` in its `body.json` | [guides/weather.md](guides/weather.md) | Its sky has the color seen by a lander |
 | A nebula | `library/nebulas/NAME.json` | `python solar.py new nebula NAME` | A planet near it shows its shape, and the checker finds its published magnitude |
 | A galaxy | `galaxies/NAME/galaxy.json` | `python solar.py new galaxy NAME` | `check` compares its light with published photometry. Look at it from above, tilted and edge-on |
+| A comet with a tail | `library/comets/NAME.json` | `python -m observations.comets NAME "C/2020 F3" 2020-07-06` | It looks like photographs of that week, see [guides/spectacles.md](guides/spectacles.md) |
+| A kind of aurora, a plume | `library/auroras/`, `library/plumes/` | `python solar.py new aurora NAME`, `new plume NAME` | It looks like photographs of the real thing |
+| A black hole | `library/black-holes/NAME.json` | `python solar.py new blackhole NAME` | `python solar.py blackhole NAME` shows it, see [black_holes/README.md](black_holes/README.md) |
 | A body the toolkit lacks | `bodies/NAME/body.json` | `python solar.py new body NAME` | It works as a place and as a sky object |
 | An asteroid or comet | `bodies/NAME/body.json` | `python solar.py new asteroid NAME` | Same, and its orbit agrees with JPL Horizons |
 | A picture others should be able to repeat | `library/shots.json` | copy a line | `python solar.py NAME` renders it |
 | A better map or elevation product | the `disk.map` or `elevation` entry of an existing `body.json` | [observations/README.md](observations/README.md) | The new source shows up in the evidence JSON |
 | A named landing site or landmark | `places` in `body.json` | latitude and east longitude | `--at NAME` finds it |
 | An era, such as the Cretaceous | `bodies/earth/ERA/` | copy the layout of `bodies/earth/devonian/` | The study runs from `python solar.py ERA` |
-| A black hole or galaxy study | `black_holes/` or `galaxies/` | copy a neighbor | Same |
+| Another study of black holes or galaxies | `black_holes/` or `galaxies/` | copy a neighbor | Same |
 | A renderer feature | `engine/` | a failing test | Old presets stay the same, or the pull request shows what changed |
 
 Do not create a folder for a single picture. A finished picture is a scene JSON in `bodies/NAME/scenes/`, and everything reusable about it belongs in the places above.

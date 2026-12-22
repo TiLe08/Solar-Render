@@ -1,0 +1,36 @@
+{
+ "title": "One calm green arc low in the polar sky",
+ "words": "northern lights polar lights calm green",
+ "kp": 2,
+ "sheets": [
+  {
+   "mlat": 5,
+   "flux": 7,
+   "energy_kev": 3.5,
+   "width_km": 3.5,
+   "folds": 0.35,
+   "rays": 0.25,
+   "soft": 0.25,
+   "glow": 0.5
+  },
+  {
+   "mlat": 5.8,
+   "flux": 2,
+   "energy_kev": 3,
+   "width_km": 3,
+   "folds": 0.3,
+   "rays": 0.2,
+   "soft": 0.2,
+   "glow": 0.5
+  }
+ ],
+ "veil": 0.075,
+ "source": {
+  "credit": "Oval by Kp: NOAA SWPC. Heights and lines: Rees 1989, Physics and Chemistry of the Upper Atmosphere; Vallance Jones 1974, Aurora",
+  "url": "https://www.swpc.noaa.gov/content/tips-viewing-aurora"
+ },
+ "assumptions": [
+  "The place, folds and rays of each curtain are random",
+  "Brightness and electron energy are typical for this kind of aurora, not a record"
+ ]
+}

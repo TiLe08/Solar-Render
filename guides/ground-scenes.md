@@ -28,10 +28,18 @@ Translate the request into one JSON object or a JSON array, without comments. Fo
 | `cliffs` | 0 to 1 | Ledges, joints and overhangs on steep faces. 0 for rubble piles |
 | `mountains` | 0 to 9000 | Height in meters of invented mountains around, used only where no heights are measured |
 | `stones` | 0 to 0.5 | Share of the ground under stones. Mars landing sites: Viking 2 0.16, Pathfinder 0.19, Viking 1 0.07, Spirit 0.05, InSight 0.03, Phoenix 0.02 |
-| `kinds` | four shares | angular, slab, worn, bubbly |
+| `kinds` | four or five shares | angular, slab, worn, bubbly, and as an optional fifth pebble |
 | `colors` | linear RGB list | Shades of the stones |
 | `dust` | 0 to 1 | Patches of dark sand and bright dust |
 | `opposition` | 0 to 2 | Brightening with the Sun behind the camera |
+| `stone_m` | [small, large] | Diameters in meters of stones that a river sorted, as at the Huygens site. Leave it out for broken rock |
+| `lineae` | 0 to 1 | Double ridges, bands and troughs in ice, as on Europa |
+| `chaos` | 0 to 1 | Share of the country broken into drifting ice blocks with rubble between them |
+| `slabs` | 0 to 1 | Share of thin, cracked lava sheets with dark soil in the low places, as at the Venera sites |
+| `dunes` | 0 to 400 | Height in meters of long dunes along `wind`, 27 times as far apart as they are high |
+| `liquid` | 0 to 200 | A calm sea of liquid methane, this many meters below the ground at the camera. The camera walks to a shore. For worlds under a thick haze |
+
+A part of a world can differ from the rest. `"regions": [{"near": [LAT, EAST, KM], "surface": {...}, "ground": {...}}]` in `body.json` changes settings within that distance, as for the dunes, the shore and the landing site on Titan. `basis` names the paper behind such a shape, and it appears in `notes.md`. Without measured heights the camera picks a spot with an open view in its direction, so another `--lens` azimuth can stand elsewhere in the same country.
 
 Side light at 15 to 50 degrees shows rock walls best. With the Sun behind the camera they look flat, as in real photos.
 

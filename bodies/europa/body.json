@@ -14,13 +14,65 @@
  "ground": {
   "material": "ice",
   "albedo": [0.68, 0.64, 0.57],
-  "roughness": 1.5,
+  "roughness": 1.0,
   "fragment_density": 0.5,
   "craters": 0,
-  "exposure": 0.88
+  "exposure": 1.2
  },
+ "surface": {"lineae": 0.75, "cliffs": 1.0},
+ "basis": [
+  "Ridges come in pairs, 100 to 300 m high, with slopes of 10 to 40 degrees: Dameron, thesis on double ridge shapes, https://core.ac.uk/download/268803762.pdf. Where they run is invented outside the measured areas"
+ ],
+ "regions": [
+  {
+   "near": [9.7, 87.3, 60],
+   "surface": {"chaos": 0.9},
+   "basis": "Ice blocks of Conamara Chaos, on average 130 m high and 4.8 km wide: https://arxiv.org/abs/2104.12033. Their places are invented"
+  }
+ ],
+ "elevation": [
+  {
+   "url": "https://astrogeo-ard.s3.us-west-2.amazonaws.com/jupiter/europa/galileo_voyager/usgs_controlled_dtms/Yelland_Ridges/Yelland_Ridges.tif",
+   "credit": "NASA/USGS controlled Galileo stereo DTM, 60 m posts, Bland et al. 2021, doi:10.5066/P99HX1H3",
+   "detail_m": 180,
+   "inside": [-16.979, 162.843, -16.686, 163.282],
+   "island": true
+  },
+  {
+   "url": "https://astrogeo-ard.s3.us-west-2.amazonaws.com/jupiter/europa/galileo_voyager/usgs_controlled_dtms/Rhadamanthys/Rhadamanthys.tif",
+   "credit": "NASA/USGS controlled Galileo stereo DTM, 200 m posts, Bland et al. 2021, doi:10.5066/P99HX1H3",
+   "detail_m": 1800,
+   "inside": [34.051, 132.076, 36.929, 136.228],
+   "island": true
+  },
+  {
+   "url": "https://astrogeo-ard.s3.us-west-2.amazonaws.com/jupiter/europa/galileo_voyager/usgs_controlled_dtms/Cilix_Crater/Cilix_Crater.tif",
+   "credit": "NASA/USGS controlled Galileo stereo DTM, 250 m posts, Bland et al. 2021, doi:10.5066/P99HX1H3",
+   "detail_m": 1100,
+   "inside": [1.804, 177.535, 3.056, 178.894],
+   "island": true
+  },
+  {
+   "url": "https://astrogeo-ard.s3.us-west-2.amazonaws.com/jupiter/europa/galileo_voyager/usgs_controlled_dtms/Pwyll_Crater/Pwyll_Crater.tif",
+   "credit": "NASA/USGS controlled Galileo stereo DTM, 750 m posts, Bland et al. 2021, doi:10.5066/P99HX1H3",
+   "detail_m": 1500,
+   "inside": [-26.623, 85.727, -23.98, 92.094],
+   "island": true
+  },
+  {
+   "url": "https://astrogeo-ard.s3.us-west-2.amazonaws.com/jupiter/europa/galileo_voyager/usgs_controlled_dtms/Agenor/Agenor.tif",
+   "credit": "NASA/USGS controlled Galileo stereo DTM, 450 m posts, Bland et al. 2021, doi:10.5066/P99HX1H3",
+   "detail_m": 3000,
+   "inside": [-45.031, 134.633, -42.124, 149.013],
+   "island": true
+  }
+ ],
  "places": {
   "conamara": [9.7, 87.3],
-  "pwyll": [-25.2, 88.6]
+  "pwyll": [-25.2, 88.6],
+  "yelland-ridges": [-16.83, 163.06],
+  "rhadamanthys": [35.49, 134.16],
+  "cilix": [2.43, 178.23],
+  "agenor": [-43.71, 141.45]
  }
 }

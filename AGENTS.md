@@ -36,10 +36,16 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | Stars and the Milky Way | A time when Sun and planet are down, then `--lens`, or `--look milky-way`. In sunlight the sky stays black, as in real photos |
 | A long exposure, star trails | `--shutter SECONDS`, with `--track` for sharp stars. `--fstop` and `--iso` fix the brightness, otherwise it is automatic |
 | A planet around another star | `toi-700-d`, with `--at`, `--utc` and `--look` as above. The star stands above longitude 0 |
+| An Earth-like moon of a giant planet, alien plants | `ember-sunset`, then edit a copy of its scene, see [guides/exomoons.md](guides/exomoons.md) |
 | A sky far from the Sun | `trappist-1-e --look milky-way`. Also `above-the-disk-b`, `galactic-halo-b`, `andromeda-disk-b`, `orion-neighbor-b`, which are invented planets. Say so |
 | A whole galaxy from any side | `galaxy m51 --tilt 60 --turn 30`, about 20 seconds. `galaxy` alone lists the names, see [galaxies/README.md](galaxies/README.md) |
 | A body seen from a spacecraft or a planet's center | `flyby --file job.json`, see [observations/README.md](observations/README.md) |
-| Lava, plumes, ancient Earth, a black hole, a galaxy cluster | a study from `list` |
+| A comet with its tails | `earth --look hale-bopp --utc TIME`, `find comet` lists them, see [guides/spectacles.md](guides/spectacles.md) |
+| Aurora | `earth --at LAT EAST --utc TIME --aurora curtains`, on a dark night, same guide |
+| A volcano of Io, the jets of Enceladus | `io --plume prometheus`, from space with `flyby`, same guide |
+| Zodiacal light | It is in every dark sky near the Sun. `false-dusk` is a tested shot |
+| A black hole | `blackhole m87`, also `--tilt`, `--turn`, `--zoom`. `blackhole` alone lists them, see [black_holes/README.md](black_holes/README.md) |
+| Lava, ancient Earth, a fall into a black hole, a galaxy cluster | a study from `list` |
 | A 3D model of their own | `adopt FILE.glb NAME --length METERS`, see [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Something else | extend the toolkit, see below |
 
@@ -52,7 +58,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 
 ## Where things are
 
-`bodies/` holds one folder per world ([index](bodies/README.md)). `library/` holds models, clouds, weather, exoplanets, nebulas and the tested shots. `observations/` gets real data and documents how to adopt more. `engine/` renders. `galaxies/` holds whole galaxies built from telescope images, and lensing by clusters. `black_holes/` holds relativistic optics. `guides/` explains scenes, Earth landscapes, weather, science and review. `gallery/` is an archive, not an input.
+`bodies/` holds one folder per world ([index](bodies/README.md)). `library/` holds models, clouds, weather, comets, auroras, plumes, black holes, exoplanets, exomoons, nebulas and the tested shots. `observations/` gets real data and documents how to adopt more. `engine/` renders. `galaxies/` holds whole galaxies built from telescope images, and lensing by clusters. `black_holes/` renders black holes from any side. `guides/` explains scenes, Earth landscapes, weather, science and review. `gallery/` is an archive, not an input.
 
 ## When something is missing
 

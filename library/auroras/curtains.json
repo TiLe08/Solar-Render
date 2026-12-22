@@ -1,0 +1,46 @@
+{
+ "title": "Folded green curtains with rays",
+ "words": "northern lights polar lights drapery bands",
+ "kp": 3,
+ "sheets": [
+  {
+   "mlat": 5.2,
+   "flux": 130,
+   "energy_kev": 5,
+   "width_km": 2.4,
+   "folds": 1,
+   "rays": 0.7,
+   "soft": 0.2,
+   "glow": 0.35
+  },
+  {
+   "mlat": 5.9,
+   "flux": 85,
+   "energy_kev": 4,
+   "width_km": 2,
+   "folds": 1.1,
+   "rays": 0.8,
+   "soft": 0.25,
+   "glow": 0.35
+  },
+  {
+   "mlat": 7.2,
+   "flux": 50,
+   "energy_kev": 4,
+   "width_km": 2.6,
+   "folds": 0.8,
+   "rays": 0.6,
+   "soft": 0.25,
+   "glow": 0.35
+  }
+ ],
+ "veil": 0.1,
+ "source": {
+  "credit": "Oval by Kp: NOAA SWPC. Heights and lines: Rees 1989, Physics and Chemistry of the Upper Atmosphere; Vallance Jones 1974, Aurora",
+  "url": "https://www.swpc.noaa.gov/content/tips-viewing-aurora"
+ },
+ "assumptions": [
+  "The place, folds and rays of each curtain are random",
+  "Brightness and electron energy are typical for this kind of aurora, not a record"
+ ]
+}

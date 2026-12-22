@@ -25,7 +25,7 @@ python solar.py find curiosity rover                                    # what i
 | [`observations/`](observations/README.md) | Sky geometry, elevation, mosaics and shape models from public archives, and how to adopt more |
 | `engine/` | The renderers and camera |
 | [`galaxies/`](galaxies/README.md) | Real galaxies in 3D from telescope images, for pictures from any side. Gravitational lensing by clusters |
-| `black_holes/` | Light bending near black holes |
+| `black_holes/` | Black holes from any side, with bent light and glowing disks ([guide](black_holes/README.md)) |
 | `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [weather](guides/weather.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
 | `gallery/` | Archived finished pictures |
 
@@ -71,7 +71,7 @@ What it handles: nested terrain out to 500 km or the edge of a small body, irreg
 
 [Present-day Earth](guides/earth.md) has its own renderer with air, twilight, clouds, water, snow and plants. It reads the height, ground color, tree map and hourly weather of the chosen place. [Clouds, storms, fog, rain and snow](guides/weather.md) are volumes that you can also set by hand, and the same engine gives Mars its dusty sky and blue sunset.
 
-What it does not: buildings and roads, zodiacal light, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
+What it does not: buildings and roads, airglow, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
 
 ## Ready scenes and studies
 
