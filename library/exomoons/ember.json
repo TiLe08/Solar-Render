@@ -1,11 +1,11 @@
 {
  "title": "Ember, an invented moon like Earth of a gas giant at a red dwarf",
  "star": {"mass_sun": 0.35, "radius_sun": 0.35, "teff_k": 3400},
- "planet": {"mass_jupiter": 1.3, "radius_jupiter": 1.0, "a_au": 0.132, "flattening": 0.03, "color": [0.70, 0.66, 0.60], "contrast": 0.55},
+ "planet": {"mass_jupiter": 1.3, "radius_jupiter": 1.0, "a_au": 0.132, "flattening": 0.03, "color": [0.70, 0.66, 0.60], "contrast": 1.7},
  "moon": {"mass_earth": 0.95, "radius_earth": 0.98, "a_km": 430000},
- "others": [{"title": "inner rocky moon", "radius_km": 1500, "a_km": 250000, "longitude": 40, "color": [0.24, 0.21, 0.18]}],
+ "others": [{"title": "inner rocky moon", "radius_km": 1500, "a_km": 250000, "longitude": 22, "color": [0.24, 0.21, 0.18]}],
  "air": {"pressure_bar": 1.1, "ozone_du": 260},
- "flora": {"color": [0.021, 0.019, 0.023], "glow": [0.016, 0.003, 0.002], "gloss": 0.55, "litter": [0.085, 0.066, 0.052]},
+ "flora": {"color": [0.021, 0.019, 0.023], "glow": [0.006, 0.0014, 0.001], "gloss": 0.42, "litter": [0.085, 0.066, 0.052]},
  "source": "Invented. Ranges follow Heller et al. 2014 (doi:10.1089/ast.2014.1147) for habitable moons, Domingos et al. 2006 (doi:10.1111/j.1365-2966.2006.11104.x) for stable orbits, Kiang et al. 2007 (doi:10.1089/ast.2006.0108) for the color of plants",
  "assumptions": [
   "Nobody has confirmed a moon outside the solar system. This star, planet and moon do not exist.",

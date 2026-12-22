@@ -3,7 +3,7 @@ import json
 from math import log10
 import re
 
-from engine import models, skies, surface
+from engine import exomoon, models, skies, surface
 from engine.bundle import ROOT, inventory
 from observations import atlas, galaxy, worlds
 
@@ -156,10 +156,17 @@ def check_weather(name):
     return q['title']
 
 
+def check_exomoon(name):
+    f = exomoon.facts(exomoon.load(name))
+    return (f"{f['light_received_earth']:.2f} of Earth's light, day {f['day_days']:.2f} d, year {f['year_days']:.1f} d, planet {f['planet_diameter_deg']:.1f} deg, "
+            f"star {f['star_diameter_deg']:.2f} deg, {f['orbit_in_hill_radii']:.2f} Hill radii")
+
+
 def entries():
     yield from (('body', d['key'], check_body) for d in atlas.bodies().values())
     yield from (('model', p.parent.name, check_model) for p in sorted(models.LIBRARY.glob('*/model.json')))
     yield from (('world', k, check_world) for k in worlds.systems())
+    yield from (('exomoon', k, check_exomoon) for k in exomoon.names())
     yield from (('cloud', k, skies.check_type) for k in skies.names())
     yield from (('weather', k, check_weather) for k in skies.names(skies.WEATHER))
     yield from (('nebula', k, check_nebula) for k in galaxy.nebulas())

@@ -5,7 +5,7 @@
 #include "plants.hpp"
 namespace flora{
 using bvh::Mesh;using bvh::Tri;using plants::ball;
-constexpr int DEAD=6;
+constexpr int DEAD=6,BULB=7; // BULB: thin colored skin that light shines through.
 struct Skin{V color;int kind=1;float gloss=1,ao0=.35f,ao1=1;};
 inline V turn(V v,V k,float a){float c=std::cos(a),s=std::sin(a);return v*c+k.cross(v)*s+k*(k.dot(v)*(1-c));}
 // A curved leaf. up is the side that sees the sky, curl bends it down along its length in radians, fold lifts its edges.
@@ -98,6 +98,20 @@ inline Mesh litter(uint32_t seed){
  for(int i=0;i<34;i++){float a=6.283f*r(),q=.35f*std::sqrt(r()),b=6.283f*r();V p{q*std::cos(a),q*std::sin(a),.002f+.006f*r()},go=V{std::cos(b),std::sin(b),.22f*(r()-.35f)}.unit();
    if(i%6==0){V e=p+go*(.04f+.13f*r());vector<V> at{p,mix(p,e,.5f)+ball(r)*.006f,e};stem(m,at,{.0028f,.0024f,.0015f},5,BARK*(1+1.2f*r()),.8f);}
    else{float L=.03f+.075f*r();leaf(m,p,go,V{0,0,1}+ball(r)*.5f,L,L*.16f+.003f,1.4f*(r()-.4f),.3f+.4f*r(),4,1,{dry(r)*(r()<.35f?.4f:1.f),DEAD,.2f,.6f,.8f},0,1.5f,.35f);}}
+ m.finish();return m;
+}
+// Clump of wiry stalks up to 0.75 m high, each with a few hanging spore cases as thin as paper.
+inline Mesh lantern(uint32_t seed){
+ Rng r{seed};Mesh m;int n=7+int(7*r());
+ auto pod=[&](V at,float R,V c){ // Rounded, longer than wide, narrow at the stalk.
+   constexpr int A=12,B=9;vector<V> p,q;for(int j=0;j<=B;j++)for(int i=0;i<=A;i++){float b=PI*j/B,a=2*PI*i/A,rib=1+.07f*std::cos(6*a);float w=std::sin(b)*rib*(1-.28f*std::cos(b));V v{w*std::cos(a),w*std::sin(a),1.25f*std::cos(b)-1.25f};p.push_back(at+v*R);q.push_back(V{v.x,v.y,.8f*std::cos(b)}.unit());}
+   for(int j=0;j<B;j++)for(int i=0;i<A;i++){int a=j*(A+1)+i,b=a+1,e=a+A+1,f=e+1;auto one=[&](int x,int y,int z){if((p[y]-p[x]).cross(p[z]-p[x]).len()<1e-12f)return;m.normals.push_back({q[x],q[y],q[z]});float dark=(i%2?1.f:.62f)*(1-.45f*float(j)/B);m.tri.push_back({p[x],p[y]-p[x],p[z]-p[x],c*dark,q[x],.8f,BULB,.8f,int(m.normals.size())-1});};one(a,e,f);one(a,f,b);}
+ };
+ for(int i=0;i<n;i++){float a=6.283f*r(),h=.35f+.40f*r(),lean=.10f+.22f*r();V e{std::cos(a),std::sin(a),0};vector<V> at;vector<float> w;V foot=e*(.05f*r());
+   for(int k=0;k<=16;k++){float t=k/16.f;at.push_back(foot+e*(lean*h*2*t*t)+V{0,0,h*(1.28f*t-.36f*t*t*t)-.01f});w.push_back(.0024f*(1-.55f*t));}
+   stem(m,at,w,5,{.030f,.020f,.018f},.8f);int pods=1+int(3*r());
+   for(int k=0;k<pods;k++){float R=(.009f+.007f*r())*(k?.75f:1.f);V p=at[16-3*k],d=p+ball(r)*.006f+V{0,0,-.014f};stem(m,{p,d},{.0009f,.0008f},4,{.04f,.02f,.018f});V c=r()<.2f?V{.30f,.16f,.07f}:V{.34f,.075f,.030f};pod(d,R,c*(.7f+.6f*r()));}
+   for(int k=0;k<4;k++){float b=6.283f*r();leaf(m,at[2+2*k],V{std::cos(b),std::sin(b),.9f}.unit(),{0,0,1},.07f+.06f*r(),.006f,.9f,.4f,4,1,{V{1,1,1}*(.7f+.5f*r()),1,.8f,.4f,1});}}
  m.finish();return m;
 }
 // Umbrella tree, 9 m high with a crown 4.5 m in radius. Every fork splits in two, leaves sit only at the tips.

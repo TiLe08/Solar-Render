@@ -23,7 +23,7 @@ SOURCE = ROOT/'engine/earth'
 BEND = 1/.87  # Average refraction makes the ground look this much less curved.
 EVERGREEN, NEEDLES, DECIDUOUS = {3, 6}, {3: 1., 4: 1., 5: 0., 6: 0., 18: .5, 19: .5}, {4, 5, 18, 19}
 SETTINGS = dict(aod=(0, 3), eye=(.05, 500), grass_height=(0, 3), grass=(0, 2), stones=(0, 4), roughness=(0, 3), snowfall=(0, 1),
-                needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20), stone_share=(0, .5))
+                needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20), stone_share=(0, .5), cloud_seed=(0, 2**32-1))
 WEATHER = dict(cloud_low=(0, 1), cloud_mid=(0, 1), cloud_high=(0, 1), cloud_base_m=(50, 12000), wind_m_s=(0, 60), wind_from=(0, 360),
                temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20), rain_mm_h=(0, 200),
                dust_optical_depth=(0, 8))
@@ -37,7 +37,7 @@ def number(v, lo, hi, name):
 
 def validate(p):
     known = {'name', 'landscape', 'lat', 'east', 'utc', 'camera', 'compose', 'weather', 'color', 'models', 'width', 'height', 'spp', 'seed',
-             'notes', 'linear', 'world', 'plants', *SETTINGS}
+             'notes', 'linear', 'world', 'plants', 'crop', 'exposure', *SETTINGS}
     if set(p)-known:
         raise ValueError(f'Unknown Earth settings {sorted(set(p)-known)}')
     if p.get('landscape') != 'earth':
@@ -53,6 +53,12 @@ def validate(p):
             number(p[k], lo, hi, k)
     w = p.get('weather', 'real')
     check_weather(w)
+    if 'exposure' in p:
+        number(p['exposure'], 1e-6, 1e12, 'exposure')
+    if 'crop' in p:
+        c = p['crop']
+        if not isinstance(c, list) or len(c) != 4 or not (0 <= c[0] < c[2] <= 1 and 0 <= c[1] < c[3] <= 1):
+            raise ValueError('crop is left, top, right and bottom as shares of the frame, such as [0.4, 0.5, 0.7, 0.9]')
     if p.get('color', 'season') not in ('season', 'year'):
         raise ValueError('color is season (satellite passes near the date) or year (cloud-free yearly mean)')
     if 'camera' in p and 'compose' in p:
@@ -72,7 +78,7 @@ def validate(p):
             number(p[k], lo, hi, k)
 
 
-PLANTS = ('parasol', 'plume', 'fern', 'rosette')  # In the order of engine/earth/main.cpp.
+PLANTS = dict(parasol=0, plume=1, fern=2, rosette=3, cushion=5, lantern=7)  # Numbers as in engine/earth/main.cpp.
 WORLD = dict(lat=(-89, 89), east=(-180, 180), star_el=(-2, 90), turn=(-360, 360))
 
 
@@ -435,9 +441,11 @@ def plan_world(p, online):
     # star_el is where the star appears, so its true place is a little lower.
     star = dict(seen['star'], squash=raised(seen['star'], (pressure, w['temperature_c']))['squash'])
     trees = levels[1]['trees'][levels[1]['trees'] > 3]
-    set_ = dict(aod=p.get('aod', w.get('dust_optical_depth', .09)), angstrom=.9, blue_absorb=0., eye=p.get('eye', 1.6), grass=p.get('grass', 1.),
+    set_ = dict(aod=p.get('aod', w.get('dust_optical_depth', .09)), angstrom=1.4, blue_absorb=0., eye=p.get('eye', 1.6), grass=p.get('grass', 1.),
                 roughness=p.get('roughness', 1.), snowfall=p.get('snowfall', 0.), clearing=p.get('clearing', 4.), stone_share=p.get('stone_share', .10), fetch=1.,
                 tree_height=p.get('tree_height', float(np.clip(np.median(trees), 5, 14)) if len(trees) > 400 else 9.))
+    if 'cloud_seed' in p:
+        set_['cloud_seed'] = p['cloud_seed']
     facts = exomoon.facts(world)
     notes.append('invented world. The shape of the land is borrowed from a place on Earth, its plants, sky and weather are not')
     width = p.get('width', 640)
@@ -503,6 +511,8 @@ def draw(q, out, online=False):
                  sources=[x for s in q['sources'] for x in (*s['direction'], s['power'])], clouds=[x for c in q['air']['clouds'] for x in c], fog=q['air']['fog'], drops=q['air']['drops'],
                  sun_dir=sky.direction(sun['az'], sun['el']), sun_up=int(sun['el'] > -1.5), sun_size=radians(sun['diameter']/2), sun_squash=sun['squash'],
                  soil=levels[2]['rgb'].astype('f').mean((0, 1)), airglow=np.array([1., 1.1, .85])*1.6e-9)
+    left, top, right, low = crop = [round(c*n) for c, n in zip(p.get('crop', [0, 0, 1, 1]), (w, h, w, h))]
+    lines['crop'] = crop
     if moon:
         lines.update(moon=int(moon['el'] > -1), moon_dir=sky.direction(moon['az'], moon['el']), moon_light=moon['solar_enu'], moon_size=radians(moon['diameter']/2),
                      moon_squash=moon['squash'])
@@ -534,7 +544,7 @@ def draw(q, out, online=False):
             giant, flora = q['world']['planet'], q['world']['flora']
             rows = sorted([(g['planet'], giant['color'], giant['flattening'], 1), *((o, o['color'], 0, 0) for o in g['others'])], key=lambda v: v[0]['distance_km'])
             lines.update(star=q['world']['star']['teff_k'], globes=[x for v, c, f, gas in rows for x in (*v['direction'], *v['pole'], *c, v['radius'], f, gas)],
-                         globe_light=sun['direction'], chosen=[x for v in p.get('plants', []) for x in (PLANTS.index(v['type']), v['at'][1]*sin(radians(v['at'][0])), v['at'][1]*cos(radians(v['at'][0])), v['height_m'])],
+                         globe_light=sun['direction'], chosen=[x for v in p.get('plants', []) for x in (PLANTS[v['type']], v['at'][1]*sin(radians(v['at'][0])), v['at'][1]*cos(radians(v['at'][0])), v['height_m'])],
                          chart_w=chart.shape[1], chart_h=chart.shape[0], flora=1, flora_gloss=flora['gloss'],
                          **{'flora_'+k: flora[k] for k in ('color', 'glow', 'litter')})
         heaven = night(q, online)
@@ -546,18 +556,19 @@ def draw(q, out, online=False):
         text = '\n'.join(k+' '+' '.join(f'{float(x):.9g}' for x in np.ravel(v)) for k, v in lines.items())
         said = subprocess.run([str(exe), d, str(folder/'image')], input=text, text=True, check=True, stdout=subprocess.PIPE).stdout
         stats = {k: v[0] if len(v) == 1 else v for k, *v in ([k, *map(float, v)] for k, *v in map(str.split, said.splitlines()))}
-        a = np.fromfile(folder/'image', 'f').reshape(h, w, 3)
+        a = np.fromfile(folder/'image', 'f').reshape(h, w, 3)[top:low, left:right]
     if not np.isfinite(a).all():
         raise ValueError('Non-finite output')
     white = adapt(stats, stats.get('star_tint') if 'world' in q else None) if not p.get('linear') else np.ones(3, 'f')
     a = a*white
-    exposure = expose(a)*2**p.get('stops', 0)
+    exposure = p.get('exposure', None) or expose(a)
+    exposure *= 2**p.get('stops', 0)
     if p.get('linear'):
         np.save(out.with_suffix('.npy'), a*exposure)
     info = PngImagePlugin.PngInfo()
     info.add(b'sRGB', b'\x00')
     info.add_text('Description', 'Scientific visualization, not a photograph. See the paired JSON for evidence and assumptions.')
-    Image.fromarray(develop(a*exposure, p.get('seed', 84), .72 if 'world' in q else .35)).save(out, pnginfo=info)
+    Image.fromarray(develop(a*exposure, p.get('seed', 84), .75 if 'world' in q else .35)).save(out, pnginfo=info)
     if 'world' in q:
         return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], placed_models=placed, world=q['world'], weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'],
                     settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'],
@@ -595,7 +606,7 @@ def adapt(stats, home=None):
     if home:
         home = np.array(home)/(np.array(home)@np.array([.2126, .7152, .0722]))
         rest = light/home
-        gain = np.maximum(home, .02)**-.70*np.clip(rest/(rest@np.array([.2126, .7152, .0722])), .05, 20)**-.15
+        gain = np.maximum(home, .02)**-.20*np.clip(rest/(rest@np.array([.2126, .7152, .0722])), .05, 20)**-.15
         return (gain/(gain@np.array([.2126, .7152, .0722]))).astype('f')
     light = light/(light@np.array([.2126, .7152, .0722]))
     gain = light**(-.62 if light[2] > light[0] else -.25)
@@ -627,17 +638,21 @@ def develop(a, seed, keep=.35):
 
     keep is the share of the curve that works on brightness alone. More of it keeps deep orange from turning yellow.
     """
+    strange = keep > .5  # Light of another star. Its narrow reds would leave the range of any screen.
     a = np.minimum(np.maximum(a, 0), 4000.)
+    if strange:  # The color filters of a sensor overlap, so no channel stays empty.
+        a = a@np.array([[.95, .04, .02], [.05, .92, .09], [0, .04, .89]], 'f')
     wide = np.zeros_like(a)
-    for size, share in ((8, .6), (24, .4)):
+    unit = max(1., a.shape[1]/1200) if strange else 1.
+    for size, share in ((round(3*unit), .9), (round(10*unit), .5), (round(40*unit), .35)) if strange else ((8, .6), (24, .4)):
         h, w = (max(1, n//size) for n in a.shape[:2])
-        small = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., k], 600)).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
+        small = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., k], 2500 if strange else 600)).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
         for _ in range(3):
             q = np.pad(small, ((2, 2), (2, 2), (0, 0)), 'edge')
             q = (q[:-4]+4*q[1:-3]+6*q[2:-2]+4*q[3:-1]+q[4:])/16
             small = (q[:, :-4]+4*q[:, 1:-3]+6*q[:, 2:-2]+4*q[:, 3:-1]+q[:, 4:])/16
         wide += share*np.stack([np.asarray(Image.fromarray(small[..., k]).resize(a.shape[1::-1], Image.Resampling.BICUBIC)) for k in range(3)], -1)
-    a = balance(np.maximum(0, a*.985+wide*.015))
+    a = balance(np.maximum(0, a*.985+wide*(.024 if strange else .015)))
     y = a@np.array([.2126, .7152, .0722], 'f')
     if np.median(y) > .03:
         # A dull day still has something near white. Night stays dark.
@@ -651,6 +666,8 @@ def develop(a, seed, keep=.35):
     y = np.maximum(a@np.array([.2126, .7152, .0722], 'f'), 1e-9)[..., None]
     together = a*(curve(y)/y)
     out = np.clip((1-keep)*curve(a)+keep*np.minimum(together, 1.05), 0, 1)
+    if strange:  # Far beyond full, every color of a sensor clips, so the disk of a red star burns out to pale.
+        out = out+(1-out)*(.62*np.clip(np.log(y/2.5)/np.log(60), 0, 1)**1.3)
     out = np.where(out < .0031308, 12.92*out, 1.055*np.power(out, 1/2.4)-.055)
     out += np.random.default_rng(seed).normal(0, .0035, (*out.shape[:2], 1)).astype('f')
     return np.uint8(np.clip(255*out+.5, 0, 255))

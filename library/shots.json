@@ -26,5 +26,6 @@
  {"name": "alpine-lake", "title": "Lake Eibsee below the Zugspitze with the clouds of that morning", "words": "earth alps mountain bavaria landscape forest", "run": "earth --file bodies/earth/scenes/alpine-lake.json --online"},
  {"name": "desert-storm", "title": "Thunderstorm with its anvil behind Monument Valley at sunset", "words": "earth desert cumulonimbus cloud weather utah arizona", "run": "earth --file bodies/earth/scenes/desert-thunderstorm.json --online"},
  {"name": "autumn-rainbow", "title": "Double rainbow in front of a shower over autumn woods in Vermont", "words": "earth rain forest trees fall weather", "run": "earth --file bodies/earth/scenes/vermont-rainbow.json --online"},
- {"name": "mars-blue-sunset", "title": "Blue sunset in the dusty air of Mars", "words": "gale crater dust sky evening", "run": "surface --file bodies/mars/scenes/blue-sunset.json --online"}
+ {"name": "mars-blue-sunset", "title": "Blue sunset in the dusty air of Mars", "words": "gale crater dust sky evening", "run": "surface --file bodies/mars/scenes/blue-sunset.json --online"},
+ {"name": "ember-sunset", "title": "Sunset on an invented moon like Earth, with a gas giant, a red dwarf and black plants", "words": "exomoon alien flora planet star evening coast ocean", "run": "earth --file library/exomoons/scenes/ember-sunset.json --online"}
 ]

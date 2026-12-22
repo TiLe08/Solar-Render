@@ -355,6 +355,7 @@ galaxies/milky-way/galaxy.json
 galaxies/sky/galaxy.cpp
 gallery/footprint-results.txt
 guides/earth.md
+guides/exomoons.md
 guides/ground-scenes.md
 guides/review.md
 guides/science.md
@@ -374,6 +375,7 @@ library/clouds/stratocumulus.json
 library/clouds/stratus.json
 library/clouds/towering-cumulus.json
 library/exomoons/ember.json
+library/exomoons/scenes/ember-sunset.json
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json
@@ -484,6 +486,7 @@ tests/closeup/check_polar.cpp
 tests/test_closeup.py
 tests/test_cluster_lens.py
 tests/test_devonian.py
+tests/test_exomoon.py
 tests/test_fragments.py
 tests/test_framing.py
 tests/test_ground.py

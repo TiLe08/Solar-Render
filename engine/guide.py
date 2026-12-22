@@ -33,6 +33,9 @@ def index():
     for k, s in worlds.systems().items():
         for q in s['planets']:
             yield 'world', f'{k}-{q}', s['title']+' exoplanet planet star', ('invented planet, ' if s.get('invented') else 'planet around another star, ')+s['title'], f'python solar.py {k}-{q}'
+    for p in sorted((ROOT/'library/exomoons').glob('*.json')):
+        m = json.loads(p.read_text(encoding='utf-8'))
+        yield 'exomoon', p.stem, m['title']+' exomoon habitable alien', m['title'], f'"world": {{"name": "{p.stem}"}} in a scene, see guides/exomoons.md'
     for k, title in dict(home='the Sun seen from another star', **{k: g['title'] for k, g in galaxy.galaxies().items()}, **{k: n['title'] for k, n in galaxy.nebulas().items()}).items():
         yield 'sky', k, title+(' nebula' if k in galaxy.nebulas() else ''), title, f'python solar.py trappist-1-e --look {k}'
     for p in sorted(models.LIBRARY.glob('*/model.json')):
