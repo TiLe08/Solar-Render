@@ -90,7 +90,7 @@ def sky_at(q, lat, east, star_el, evening=True, turn=0.):
         d = np.linalg.norm(v)
         return dict(direction=(frame@(v/d)).tolist(), radius=asin(radius/d), distance_km=float(d), light=(frame@star).tolist(), pole=(frame@[0, 0, 1.]).tolist())
     m = q['moon']['a_km']
-    giant = globe(np.array([m, 0, 0.]), q['planet']['radius_jupiter']*JUPITER_KM)
+    giant = dict(globe(np.array([m, 0, 0.]), q['planet']['radius_jupiter']*JUPITER_KM), flattening=q['planet']['flattening'])
     others = []
     for o in q.get('others', []):
         # Longitude counts around the planet from the moon we stand on.
@@ -98,13 +98,41 @@ def sky_at(q, lat, east, star_el, evening=True, turn=0.):
         others.append(dict(globe(np.array([m-o['a_km']*cos(a), -o['a_km']*sin(a), 0]), o['radius_km']), color=o['color'], title=o['title']))
     s = frame@star
     apart = acos(float(np.clip(s@giant['direction'], -1, 1)))
-    if apart < giant['radius']:
-        raise ValueError('The planet hides the star at this place and hour. Move east or west')
+    seen, middle = uncovered(s, radians(facts(q)['star_diameter_deg']/2), giant)
 
     def point(v):
         return dict(az=degrees(atan2(v[0], v[1])) % 360, el=degrees(asin(v[2])))
-    return dict(star=dict(direction=s.tolist(), **point(s), diameter=facts(q)['star_diameter_deg']), planet=dict(giant, **point(giant['direction']), diameter=degrees(2*giant['radius']),
+    return dict(star=dict(direction=s.tolist(), **point(s), diameter=facts(q)['star_diameter_deg'], visible=seen, middle=middle, axes=[(frame@v).tolist() for v in (star, np.cross([0, 0, 1.], star), [0, 0, 1.])]), planet=dict(giant, **point(giant['direction']), diameter=degrees(2*giant['radius']),
                 lit=(1-cos(apart))/2, from_star=degrees(apart)), others=[dict(o, **point(o['direction']), diameter=degrees(2*o['radius'])) for o in others])
+
+
+def uncovered(star, size, giant, n=400):
+    """Share of the light of the star that passes the planet, limb darkening included, and where in the sky it comes from."""
+    a = unit(np.cross(star, [0, 0, 1.]))
+    b = np.cross(a, star)
+    x, y = np.meshgrid(*[(np.arange(n)+.5)/n*2-1]*2)
+    r = np.hypot(x, y)
+    light = np.where(r < 1, 1-.6*(1-np.sqrt(np.maximum(0, 1-r*r))), 0)
+    d = star+size*(x[..., None]*a+y[..., None]*b)
+    d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    pole, c = np.array(giant['pole']), np.array(giant['direction'])
+    # Stretched along its axis the planet is a ball.
+    k = 1/(1-giant.get('flattening', 0))-1
+    d2, c2 = d+(d@pole)[..., None]*pole*k, c+c@pole*pole*k
+    d2 /= np.linalg.norm(d2, axis=-1, keepdims=True)
+    along = d2@c2
+    free = light*(c2@c2-along*np.maximum(along, 0) > np.sin(giant['radius'])**2)
+    share = float(free.sum()/light.sum())
+    middle = unit((d*free[..., None]).sum((0, 1))) if share else star
+    return share, middle.tolist()
+
+
+def edge(q):
+    """The air above the clouds of the planet: radius and scale height in km, pressure in bar at the cloud tops, haze along the horizon."""
+    p = q['planet']
+    warmth = max(80., 278.5*facts(q)['light_received_earth']**.25*(1-.35)**.25)
+    gravity = 6.674e-11*p['mass_jupiter']*1.898e27/(p['radius_jupiter']*JUPITER_KM*1e3)**2
+    return dict(radius=p['radius_jupiter']*JUPITER_KM, scale=1.381e-23*warmth/(2.3*1.661e-27*gravity)/1e3, bar=.5, haze=1.)
 
 
 def clouds(q, chart):

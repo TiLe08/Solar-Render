@@ -79,7 +79,7 @@ def validate(p):
 
 
 PLANTS = dict(parasol=0, plume=1, fern=2, rosette=3, cushion=5, lantern=7)  # Numbers as in engine/earth/main.cpp.
-WORLD = dict(lat=(-89, 89), east=(-180, 180), star_el=(-60, 90), turn=(-360, 360))
+WORLD = dict(lat=(-89, 89), east=(-180, 180), star_el=(-60, 90), turn=(-360, 360), season=(0, 360))
 
 
 def check_world(p):
@@ -454,7 +454,7 @@ def plan_world(p, online):
     width = p.get('width', 640)
     return dict(landscape=dict(p, width=width, height=p.get('height', round(width*.8))), camera={k: float(v) for k, v in p['camera'].items()},
                 geometry=dict(utc='no date', sun=star, targets=[], planet=seen['planet'], others=seen['others']), world=dict(world, facts=facts), weather=w,
-                air=atmosphere(w, elevation, p['lat'], notes), sources=[dict(direction=sky.direction(star['az'], star['el']).tolist(), power=facts['light_received_earth'])] if star['el'] > -19 else [],
+                air=atmosphere(w, elevation, p['lat'], notes), sources=[dict(direction=star['middle'], power=facts['light_received_earth']*star['visible'])] if star['el'] > -19 and star['visible'] > 0 else [],
                 settings=set_, elevation_m=round(elevation, 1), pressure_hpa=round(pressure, 1), land=land, color=None, notes=notes)
 
 
@@ -462,7 +462,8 @@ def summary(q):
     g, cam, w = q['geometry'], q['camera'], q['weather']
     if 'world' in q:
         f, s, p = q['world']['facts'], g['sun'], g['planet']
-        return (f"{q['world']['title'].split(',')[0]} | star {s['diameter']:.2f}° wide at {s['el']:.1f}° az {s['az']:.0f}° | planet {p['diameter']:.1f}° wide at {p['el']:.1f}° az {p['az']:.0f}°, {p['lit']:.0%} lit | "
+        behind = '' if s['visible'] == 1 else f", {s['visible']:.1%} of it past the edge of the planet"
+        return (f"{q['world']['title'].split(',')[0]} | star {s['diameter']:.2f}° wide{behind} at {s['el']:.1f}° az {s['az']:.0f}° | planet {p['diameter']:.1f}° wide at {p['el']:.1f}° az {p['az']:.0f}°, {p['lit']:.0%} lit | "
                 f"light {f['light_received_earth']:.2f} of Earth's | day {f['day_days']:.2f} d, year {f['year_days']:.1f} d | orbit {f['orbit_in_hill_radii']:.2f} Hill radii | "
                 f"clouds {', '.join(c['type'] for c in q['air']['layers']) or 'none'} | az/el/fov {cam['az']:.1f}/{cam['el']:.1f}/{cam['hfov']:.1f}°")
     lit = g['targets'][0]
@@ -490,10 +491,16 @@ def build():
 
 def night(q, online):
     """Stars and the Milky Way as the renderer wants them, when the sky is dark enough."""
-    if q['geometry']['sun']['el'] > -5 or 'world' in q:
+    sun, g = q['geometry']['sun'], q['geometry']
+    if sun['el'] > -5 and sun.get('visible', 1) > .02:
         return None
+    if 'world' in q:
+        x, y, z = np.array(sun['axes'])
+        a = radians(q['landscape']['world'].get('season', 0))
+        # The stars turn once per year against the star of this world.
+        g = dict(axes_icrf=np.array([x*cos(a)+y*sin(a), y*cos(a)-x*sin(a), z]).T)
     try:
-        return stars.sky(q['geometry'], online, q['camera'], q['landscape']['width'])
+        return stars.sky(g, online, q['camera'], q['landscape']['width'])
     except ValueError as why:
         q['notes'].append(f'stars left out: {why}')
 
@@ -547,7 +554,8 @@ def draw(q, out, online=False):
             giant, flora = q['world']['planet'], q['world']['flora']
             rows = sorted([(g['planet'], giant['color'], giant['flattening'], 1), *((o, o['color'], 0, 0) for o in g['others'])], key=lambda v: v[0]['distance_km'])
             lines.update(star=q['world']['star']['teff_k'], globes=[x for v, c, f, gas in rows for x in (*v['direction'], *v['pole'], *c, v['radius'], f, gas)],
-                         globe_light=sun['direction'], star_power=q['world']['facts']['light_received_earth'], shine=int(sun['el'] < 0), own_moon=q['world']['moon']['radius_earth']*exomoon.EARTH_KM/g['planet']['distance_km'], chosen=[x for v in p.get('plants', []) for x in (PLANTS[v['type']], v['at'][1]*sin(radians(v['at'][0])), v['at'][1]*cos(radians(v['at'][0])), v['height_m'])],
+                         globe_light=sun['direction'], star_power=q['world']['facts']['light_received_earth'], shine=int(sun['el'] < 0),
+                         **({'edge_'+k: v for k, v in exomoon.edge(q['world']).items()} if sun['el'] > -2 and radians(g['planet']['from_star']) < g['planet']['radius']+.06 else {}), own_moon=q['world']['moon']['radius_earth']*exomoon.EARTH_KM/g['planet']['distance_km'], chosen=[x for v in p.get('plants', []) for x in (PLANTS[v['type']], v['at'][1]*sin(radians(v['at'][0])), v['at'][1]*cos(radians(v['at'][0])), v['height_m'])],
                          chart_w=chart.shape[1], chart_h=chart.shape[0], flora=1, flora_gloss=flora['gloss'],
                          **{'flora_'+k: flora[k] for k in ('color', 'glow', 'litter')})
         heaven = night(q, online)
@@ -571,7 +579,7 @@ def draw(q, out, online=False):
     info = PngImagePlugin.PngInfo()
     info.add(b'sRGB', b'\x00')
     info.add_text('Description', 'Scientific visualization, not a photograph. See the paired JSON for evidence and assumptions.')
-    Image.fromarray(develop(a*exposure, p.get('seed', 84), shade=p.get('shade'), **(dict(keep=.75, strange=True) if 'world' in q else {}))).save(out, pnginfo=info)
+    Image.fromarray(develop(a*exposure, p.get('seed', 84), shade=p.get('shade'), **(dict(keep=.75, strange=True, dark=1. if sun['visible'] == 0 else .6 if sun['visible'] < .5 else 0.) if 'world' in q else {}))).save(out, pnginfo=info)
     if 'world' in q:
         return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], placed_models=placed, world=q['world'], weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'],
                     settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'],
@@ -636,14 +644,17 @@ def balance(a, strength=.14):
     return a*np.exp(strength*(np.log(.18)-base))[..., None].astype('f')
 
 
-def develop(a, seed, keep=.65, strange=False, shade=None):
+def develop(a, seed, keep=.65, strange=False, shade=None, dark=0.):
     """Lens glare, film-like tone curve and a trace of sensor noise.
 
     keep is the share of the curve that works on brightness alone. More of it keeps deep orange from turning yellow.
     strange marks the light of another star. Its narrow reds would leave the range of any screen.
     shade opens the shadows and holds back the sky, from 0 (not at all) to about .6.
     """
-    a = np.minimum(np.maximum(a, 0), 4000.)
+    a = np.maximum(a, 0)
+    if dark:  # During an eclipse, what is far too bright for the exposure keeps its hue in the glare, fully or in part.
+        a = a*np.minimum(1, 2400/np.maximum(a.max(2, keepdims=True), 1e-9))**dark
+    a = np.minimum(a, 4000.)
     if strange:  # The color filters of a sensor overlap, so no channel stays empty.
         a = a@np.array([[.95, .04, .02], [.05, .92, .09], [0, .04, .89]], 'f')
     wide = np.zeros_like(a)

@@ -6,6 +6,8 @@ Stand on an invented moon with air, water and plants, under its own star and the
 python solar.py ember-sunset --online                      # tested picture, about a minute
 python solar.py ember-sunrise --online                     # the same place in the morning, the planet three quarters lit
 python solar.py ember-night --online                       # lit by the full planet
+python solar.py ember-eclipse --online                     # the planet hides the star, its rim glows
+python solar.py ember-diamond --online                     # the star comes out again
 python solar.py ember-sunset --size 2560 1600 --online     # larger. Set "spp": 40 in a copy of the scene for a clean final
 ```
 
@@ -21,6 +23,7 @@ Start from `library/exomoons/scenes/ember-sunset.json`. It is an [Earth landscap
 | `world.name` | a file in `library/exomoons/` |
 | `world.lat`, `world.east` | where you stand on the moon. The planet hangs straight above 0, 0 and never moves. At 90 degrees east or west it sits on the horizon |
 | `world.star_el`, `world.evening` | height of the star in degrees, evening unless `false`. Negative for twilight and night |
+| `world.season` | turns the stars against the star of this world, in degrees along its year. Changes only dark skies |
 | `world.turn` | turns the whole sky clockwise against the borrowed land |
 | `plants` | plants at a chosen place: `type`, `at` [azimuth, meters], `height_m`. Types: `parasol`, `plume`, `fern`, `rosette`, `cushion`, `lantern` |
 | `grass`, `stone_share`, `cloud_seed` | amount of undergrowth, share of bare ground under stones, other clouds with the same plants |
@@ -39,10 +42,12 @@ Copy `library/exomoons/ember.json`. `python solar.py check NAME` computes year, 
 - **Air.** The same ray march as on Earth. A red star has little blue to scatter, so the sky is gray to sand colored, not deep blue.
 - **Planet.** A flattened globe with bands across its spin axis, soft terminator and a thin forward scattering haze. Its night side looks like the sky in front of it, as with our Moon by day.
 - **Night.** Below the horizon the star no longer lights the ground, but the planet does. Its light is summed over its lit disk, about 1.6% of full starlight for Ember. When the planet is full, the moon you stand on casts its shadow on the clouds, with the soft edge that the width of the star gives it. The sky is then still too bright for stars.
+- **Eclipse.** The star passes behind the planet once a day, as seen from most places that see the planet. The light left over follows from the part of the star that shows, darker toward its edge. Sunlight that hydrogen and haze above the cloud tops scatter forward draws a thin arc along the rim, and lights the ground about as much as our full Moon. The arc ends a few degrees from the star, because farther along the rim the planet shades its own air. The cloud top pressure (0.5 bar) and the amount of haze are assumed. The bending of light in that air is left out.
+- **Stars.** In the dark the sky shows the real stars around the Sun, as if this world were near.
 - **Slopes and soil.** Gullies down to 5 m, crumbs and gravel follow the slope of the height data. They are modeled, not measured.
 - **Plants.** Leaves are nearly black at every visible wavelength and show by the shine of their skin. Real spectra of plants at red stars are unknown. Black is one of several possibilities.
 
-Missing: eclipses of the star by the planet, stars on nights without a bright planet, surf, and moons with air of another chemistry.
+Missing: surf, light bent through the air of the planet, and moons with air of another chemistry.
 
 ## Sources
 
