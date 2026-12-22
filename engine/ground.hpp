@@ -68,7 +68,9 @@ void shape(const terra::Pyramid::Level &l,const terra::Pyramid::Level *outer,dou
  double hard=max(ease(.58,.85,steep),.0);
  if(size<=min(limit*1.25,levels.empty()?900.:1e9)){
    // Ordinary roughness. Loose soil is smoother than rock at every size, and creeps smooth below the size of a hill.
-   double soil=size>4?.0085:.0085+.026*ease(4,.12,size),a=(soil+.030*steep*ease(.1,.6,steep)*(style.air?1:.32)+.045*hard)*rough;
+   // Crumbly soil comes in patches. Between them it is packed or blown smooth.
+   double crumbly=size>4?0:clip(.5+.75*terra::waves(X/9,Y/9,3,seed+941,.6));
+   double soil=size>4?.0085:.0085+(.026*ease(4,.12,size)+(style.air?.030:.048)*ease(1.1,.3,size))*(.55+.9*crumbly),a=(soil+.030*steep*ease(.1,.6,steep)*(style.air?1:.32)+.045*hard)*rough;
    double n=terra::wave(X/size,Y/size,key);if(hard>0)n=mix(n,1-2*abs(terra::wave(X/size*1.1+5,Y/size*1.1,key+2)),hard*.8);
    z+=size*a*miss*n;
    if(style.gullies>0&&size>1.5)z+=size*style.gullies*miss*.115*terra::gullies(X,Y,size*.9,gx,gy,key+11)*(size<10?.6:1);
@@ -77,7 +79,8 @@ void shape(const terra::Pyramid::Level &l,const terra::Pyramid::Level *outer,dou
  double wide=16*s;
  if(craters>0&&wide<limit*2.2&&wide<3000&&wide>(style.air?6:.35)){
    double soft=ease(.9,.35,steep)*ease(2.2,1.3,wide/limit);
-   z+=soft*terra::craters(X,Y,wide,craters*(style.air?.6:1),key+23)*(style.air?.55:1);
+   // Steps and small impacts wipe out the smallest ones first.
+   z+=soft*terra::craters(X,Y,wide,craters*(style.air?.6:ease(.2,60,wide)*.6+.4),key+23)*(style.air?.55:mix(.6,1,ease(1,40,wide)));
  }
  if(outer){ // Bedrock shows in patches, the same ones at every level.
    double patch=terra::waves(X/38,Y/38,4,seed+901,.6)+.5*terra::wave(X/7,Y/7,seed+907);
@@ -92,8 +95,8 @@ void shape(const terra::Pyramid::Level &l,const terra::Pyramid::Level *outer,dou
      double small=ease(.2,.9,sand+.45*terra::wave(X/3.1,Y/3.1,seed+933))*calm;
      if(small>0&&s<=.0156&&s>.0078)z+=small*.13*.075*terra::ripples(X,Y,.13,wx,wy,seed+937);
    }
-   if(s<.03&&s>=.0078){ // Clods.
-     double c=terra::wave(X/size*.8,Y/size*.8,key+41);z+=size*.05*rough*(1-.8*rock)*(style.air?.4:1)*max(0.,c-.15);
+   if(s<.05&&s>=.0039){ // Clods.
+     double c=terra::wave(X/size*.8,Y/size*.8,key+41);z+=size*.13*rough*(1-.8*rock)*(style.air?.6:1)*max(0.,c-.12);
    }
  }
 }
