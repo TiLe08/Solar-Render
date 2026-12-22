@@ -70,7 +70,8 @@ struct Sky{
      sum+=w*(!heap?.55f*(noise.at(noise.soft,c)-.5f)+.30f*(noise.at(noise.bump,c)-.68f):.80f*(noise.at(noise.bump,c)-.70f));
    }
    if(l.kind==STORM){float ice=step(.66f,.84f,q.z/l.thick); // Ice has no hard lumps. Its edge is combed out by the wind.
-     sum=mix(sum,220*flat->fractal((p.x*wind.x+p.y*wind.y)/5200,(p.y*wind.x-p.x*wind.y)/700+q.z/900,4)-60,ice);}
+     float u=p.x*wind.x+p.y*wind.y,v=p.y*wind.x-p.x*wind.y,bend=flat->fractal(u/7000,v/7000,2),torn=.35f+1.3f*sat(.5f+1.2f*flat->fractal(u/16000+5,v/9000,2));
+     sum=mix(sum,torn*(330*flat->fractal(u/9000+.3f*bend,v/2300+.9f*bend+q.z/1500,6,.56f)+90*flat->fractal(u/2600,v/420+2*bend,3))-70,ice);}
    d+=sum*l.lumpy;
    if(l.kind==LENS){ // Moist and dry air lie in thin sheets, so the rim is stepped, and the wind frays it a little.
      float wide=flat->fractal(p.x/2600,p.y/2600,3),level=q.z/(.055f*l.thick)+1.2f*wide;
@@ -90,7 +91,7 @@ struct Sky{
    float old=fine?smooth((noise.at(noise.soft,p*(1/420.f))-.42f)*4):.3f;
    float uneven=fine?.35f+.75f*noise.at(noise.soft,p*(1/95.f))+.55f*noise.at(noise.bump,p*(1/38.f)):1.f;
    float ice=l.kind==STORM?step(.74f,.86f,z/l.thick):0; // The anvil is thin ice with a soft, fibrous edge.
-   return l.ext*(.35f+.65f*std::sqrt(sat(z/600)))*sat(d/mix(mix(8.f,38.f,old),420.f,ice))*mix(1.f,.16f,ice)*uneven;
+   return l.ext*(.35f+.65f*std::sqrt(sat(z/600)))*sat(d/mix(mix(8.f,38.f,old),750.f,ice))*mix(1.f,.16f,ice)*uneven;
  }
  float streaks(const Layer &l,V p)const{
    float u=(p.x*wind.x+p.y*wind.y)/l.cell,v=(p.y*wind.x-p.x*wind.y)/l.cell,w=flat->fractal(u*.6f+3,v*.6f+ox,3);

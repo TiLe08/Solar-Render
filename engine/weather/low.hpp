@@ -41,7 +41,7 @@ struct Air{
  static V bow(float c){
    float a=std::acos(std::clamp(-c,-1.f,1.f))*57.29578f;auto lobe=[](float a,float m,float w){return std::exp(-.5f*sq((a-m)/w));};
    float inner=.035f*step(42,30,a);
-   return V{inner+.17f*lobe(a,42.2f,.55f)+.055f*lobe(a,50.6f,.9f),inner+.15f*lobe(a,41.5f,.55f)+.048f*lobe(a,51.9f,.9f),inner+.14f*lobe(a,40.6f,.6f)+.045f*lobe(a,53.6f,1.f)};
+   return V{inner+.128f*lobe(a,42.2f,.55f)+.0413f*lobe(a,50.6f,.9f),inner+.112f*lobe(a,41.5f,.55f)+.036f*lobe(a,51.9f,.9f),inner+.105f*lobe(a,40.6f,.6f)+.0338f*lobe(a,53.6f,1.f)};
  }
  clouds::Result march(V o,V d,float limit,float jitter)const{
    using clouds::Sky;clouds::Result out;float top=ceiling(),a=0,b=std::min(limit,150000.f);
