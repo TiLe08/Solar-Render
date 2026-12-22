@@ -26,7 +26,9 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --final  
 | To stand on a moon or planet | `python solar.py BODY --at LAT EAST --utc TIME --look BODY` |
 | A close look at a planet from there | add `--view detail` |
 | A landscape of present-day Earth, with its real weather | `python solar.py earth --at LAT EAST --utc TIME`, see [guides/earth.md](guides/earth.md) |
-| Stars and the Milky Way | Choose a time when Sun and planet are down, then `--lens`. In sunlight the sky stays black, as in real photos |
+| Stars and the Milky Way | Choose a time when Sun and planet are down, then `--lens`, or `--look milky-way`. In sunlight the sky stays black, as in real photos |
+| A long exposure, star trails | `--shutter SECONDS`, with `--track` for sharp stars. `--fstop` and `--iso` fix the brightness, otherwise it is automatic |
+| A sky far from the Sun | `python solar.py trappist-1-e --look milky-way`. Also `above-the-disk-b`, `galactic-halo-b`, `andromeda-disk-b`, `orion-neighbor-b`, which are invented planets. Say so |
 | A landscape without a sky target | `--lens AZIMUTH ELEVATION FIELD` instead of `--look` |
 | A lander or rover in the scene | `--model NAME,EAST,NORTH,HEADING` from `library/models` |
 | A planet around another star | `python solar.py trappist-1-e --at 10 60 --utc TIME` |

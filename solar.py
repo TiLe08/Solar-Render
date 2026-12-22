@@ -60,6 +60,12 @@ def preset(name):
     return read(ROOT/'bodies'/name/'scenes/default.json')
 
 
+def camera_settings(args):
+    photo={k:v for k,v in (('shutter_s',args.shutter),('fstop',args.fstop),('iso',args.iso)) if v is not None}
+    if args.track:photo['track']=True
+    return photo
+
+
 def placements(texts):
     models=[]
     for text in texts or []:
@@ -74,6 +80,8 @@ def visit(args):
     from engine import place
     p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,placements(args.model),args.online)
     if args.stops is not None:p['stops']=args.stops
+    photo=camera_settings(args)
+    if photo:p['photo']=photo
     return p
 
 
@@ -107,7 +115,7 @@ def surface_plan(p, online):
         t.setdefault('id',g['parent'])
         # Fetch now what the renderer will need, so that rendering itself runs offline.
         run.chart_for(t,cam,p.get('width',640),air,online)
-    heaven=run.night_sky(g,p,air,online)
+    heaven=run.night_sky(g,p,air,online,cam)
     light=run.lighting.resolve(g,{},air,heaven and heaven['ambient'])
     ground=None
     notes=[]
@@ -156,8 +164,10 @@ def surface_plan(p, online):
 def landscape_plan(args, model):
     """Present-day Earth has its own renderer, with air, weather and plants."""
     from engine import landscape
+    if camera_settings(args):
+        raise ValueError('Long exposures and fixed camera settings do not work for Earth landscapes yet. Use --stops')
     if args.target or args.strict or args.also:
-        raise ValueError('An Earth landscape takes --at, --utc, --look sun or moon, --view, --lens, --model and --stops')
+        raise ValueError('An Earth landscape takes --at, --utc, --look sun, moon or milky-way, --view, --lens, --model and --stops')
     if model is not None:
         p=dict(model)
     else:
@@ -182,7 +192,7 @@ def plan(args):
         return landscape_plan(args,model)
     if args.file and not isinstance(model,dict):
         raise ValueError('Expected one JSON object. Use run.py for batches.')
-    placing=any((args.at,args.utc,args.look,args.lens,args.model,args.also,args.stops is not None))
+    placing=any((args.at,args.utc,args.look,args.lens,args.model,args.also,args.stops is not None,camera_settings(args)))
     if not placing and name in studies.NOTES:
         if any((args.size,args.target,args.strict,args.linear,args.view,quality=='standard')):
             raise ValueError('Studies have dedicated settings. Use preview or final and see '+studies.guide(name))
@@ -263,6 +273,17 @@ def starlight(meta):
         return ''
     n=meta['stars']['bright_enough_in_frame']
     return f' | {n} stars bright enough to show' if n else ' | exposure too short for stars, as in a real photo. --stops 11 shows them over a burnt-out ground'
+
+
+def exposure_note(meta):
+    """The settings of a real camera, for a reader who has one."""
+    p=meta.get('photo')
+    if not p:
+        return ''
+    t=p['shutter_s']
+    time=f'1/{1/t:.0f} s' if t<.3 else f'{t:.3g} s' if t<120 else f'{t/60:.3g} min' if t<7200 else f'{t/3600:.3g} h'
+    turn=p['sky_turns_deg']
+    return f" | {time}, f/{p['fstop']:g}, ISO {float(f"{p['iso']:.2g}"):.6g}"+(f', sky turns {turn:.2g} deg' if turn else ', tracked' if p['track'] else '')
 
 
 def check_pixels(path):
@@ -375,7 +396,7 @@ def run_job(args,p):
                 raise ValueError('No images produced')
             write(stage/'plan.json',p)
             warnings=review(p,stats,meta)
-            report=dict(key=key,summary=summary(p)+starlight(meta),images=stats,review=warnings,
+            report=dict(key=key,summary=summary(p)+exposure_note(meta)+starlight(meta),images=stats,review=warnings,
                         elapsed_s=round(time.monotonic()-start,2),versions=versions,
                         toolkit_sha256=hashlib.sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest(),
                         files={f.name:digest(f) for f in stage.iterdir() if f.is_file()})
@@ -411,6 +432,10 @@ def main():
     q.add_argument('--lens',nargs=3,type=float,metavar=('AZ','EL','HFOV'),help='aim the camera by hand')
     q.add_argument('--model',action='append',metavar='NAME,EAST,NORTH,AZ',help='stand a library model on the ground')
     q.add_argument('--stops',type=float,help='expose longer (+) or shorter (-) than automatic, in factors of two')
+    q.add_argument('--shutter',type=float,metavar='SECONDS',help='how long the shutter stays open. Stars leave trails as the ground turns')
+    q.add_argument('--fstop',type=float,help='aperture, 2.8 if left out')
+    q.add_argument('--iso',type=float,help='sensitivity. Left out, it is chosen for a well exposed picture')
+    q.add_argument('--track',action='store_true',help='let the camera follow the stars during a long exposure')
     q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
     q.add_argument('--days',type=float,default=180.)
     q.add_argument('--size',nargs=2,type=int,metavar=('W','H'))

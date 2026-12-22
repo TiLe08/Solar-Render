@@ -1,0 +1,26 @@
+{
+ "title": "Ring Nebula",
+ "place": {
+  "ra": 283.396,
+  "dec": 33.029,
+  "distance_pc": 613.2
+ },
+ "magnitude": 8.8,
+ "radius_pc": 0.199,
+ "luminosity_Lsun": 97.1,
+ "shell": 0.8,
+ "oxygen": 0.95,
+ "filaments": 0.2,
+ "rgb": [
+  1.0,
+  0.32,
+  0.16
+ ],
+ "seed": 6,
+ "source": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-57",
+ "credit": "Distance and magnitude: NASA Hubble catalog page. Radius: common literature value",
+ "assumptions": [
+  "The three-dimensional structure is random within the measured size. Color follows the lines of hydrogen and oxygen.",
+  "Luminosity from the visual magnitude, without correction for dust in front."
+ ]
+}

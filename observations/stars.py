@@ -1,8 +1,10 @@
 """The real starry sky above one place and minute, in the brightness units of the renderer.
 
-Positions, brightness and color of 130,000 stars come from Hipparcos and Tycho-2, the light of
-all fainter ones from a map (data/stars/build.py). Nothing is brightened. Whether a star shows
-depends on the exposure, so a sunlit landscape has a black sky, as in the Apollo photographs.
+Positions, brightness, color and distance of the stars come from Gaia, Hipparcos and Tycho-2, the
+light of all fainter ones and of glowing gas from color maps (data/stars/build.py). From another
+star the sky shifts by the real distances, and far away observations/galaxy.py takes over.
+Nothing is brightened. Whether a star shows depends on the exposure, so a sunlit landscape has
+a black sky, as in the Apollo photographs.
 """
 from functools import lru_cache
 import hashlib
@@ -11,30 +13,46 @@ from pathlib import Path
 
 import numpy as np
 
-from observations import ephemeris
+from observations import ephemeris, galaxy
 from observations.remote import Offline
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT/'data/stars'
 SUN = -26.76  # Apparent V magnitude at 1 au, Willmer 2018, doi 10.3847/1538-4365/aabfdf
-GALACTIC = np.array([[-.0548755604, -.8734370902, -.4838350155],
-                     [.4941094279, -.4448296300, .7469822445],
-                     [-.8676661490, -.1980763734, .4559837762]])
+GALACTIC = galaxy.GALACTIC
 # Planets that can look like stars: equatorial radius and geometric albedo.
 WANDERERS = {199: (2440.5, .142), 299: (6051.8, .689), 399: (6378.1, .434), 4: (3396.2, .170),
              5: (71492., .538), 6: (60268., .499), 7: (25559., .488), 8: (24764., .442)}
+# One Rayleigh of H alpha with the H beta that comes with it, in linear RGB, in tenth-magnitude
+# stars per square degree. From the CIE functions at 656 and 486 nm, 2.41e-10 W/m2/sr per Rayleigh.
+HYDROGEN = np.array([.085, .008, .042])
 TINTS = {199: 1.0, 299: .8, 399: .2, 4: 1.4, 5: .87, 6: 1.1, 7: .5, 8: .4}  # B-V
 
 
 @lru_cache(1)
 def catalog():
+    """Unit vectors in ICRF at J2000, motion per year, V magnitude, B-V and distance of every star."""
     with np.load(FOLDER/'catalog.npz') as f:
         ra, dec = np.radians(f['ra']/36000), np.radians(f['dec']/36000)
         position = np.stack([np.cos(dec)*np.cos(ra), np.cos(dec)*np.sin(ra), np.sin(dec)], -1)
         east = np.stack([-np.sin(ra), np.cos(ra), 0*ra], -1)
         north = np.cross(position, east)
-        motion = np.radians(f['motion']/3.6e6)  # Per year.
-        return position, east*motion[:, :1]+north*motion[:, 1:], f['magnitude']/100, f['color']/100
+        motion = np.radians(f['motion']/3.6e6)
+        return dict(position=position, motion=east*motion[:, :1]+north*motion[:, 1:], magnitude=f['magnitude']/100,
+                    color=f['color']/100, distance_pc=1e5/f['parallax'])
+
+
+@lru_cache(1)
+def measured():
+    """Light of everything the catalog leaves out, as seen from the Sun, in tenth-magnitude stars per square degree."""
+    with np.load(FOLDER/'glow.npz') as f:
+        light, bv, gas = 2**(f['light']/16.)-1, f['color']/100., 2**(f['gas']/18.)-1
+    m = light[..., None]*tint(bv)
+    # The gas map is twice as fine. Interpolate the starlight between its cells.
+    m = np.pad(np.pad(m, ((1, 1), (0, 0), (0, 0)), 'edge'), ((0, 0), (1, 1), (0, 0)), 'wrap')
+    m = (.75*m[1:-1, None]+.25*np.stack([m[:-2], m[2:]], 1)).reshape(-1, *m.shape[1:])
+    m = (.75*m[:, 1:-1, None]+.25*np.stack([m[:, :-2], m[:, 2:]], 2)).reshape(len(m), -1, 3)
+    return m+gas[..., None]*HYDROGEN
 
 
 def rgb(bv):
@@ -82,6 +100,24 @@ def orientation(g, online=False):
     return e, et, m, pos, enu@m
 
 
+def turning(g, online=False):
+    """How the sky turns over a camera fixed to the ground: axis in east, north, up times radians per second."""
+    if 'sky_turn' in g:
+        return np.array(g['sky_turn'])
+    e = ephemeris.shared(online)
+    et = ephemeris.seconds(g['utc'])
+    def ground(t):
+        try:
+            m = e.frame(g['body'], t)
+        except Offline:
+            m = e.frame(g['body'], t, precise=False)
+        return ephemeris.site(e.radii(g['body']), g['lat'], g['east'], 0.)[1]@m
+    r = ground(et+300)@ground(et-300).T
+    v = np.array([r[2, 1]-r[1, 2], r[0, 2]-r[2, 0], r[1, 0]-r[0, 1]])/2
+    size = np.linalg.norm(v)
+    return v*0 if size < 1e-12 else v/size*np.arctan2(size, (np.trace(r)-1)/2)/600
+
+
 def planets(e, et, m, pos, g):
     """Distant planets as points of light, unless the scene already draws them as disks."""
     drawn = {t.get('id') for t in g.get('targets') or [g.get('planet') or {}]}
@@ -101,52 +137,105 @@ def planets(e, et, m, pos, g):
     return out, notes, velocity
 
 
-def sky(g, online=False):
-    """Stars for the renderer: rows of direction and light, the glow map, and evidence.
+def sky(g, online=False, cam=None, width=1000):
+    """Stars for the renderer: rows of direction and light, the diffuse map, and evidence.
 
-    Light is in units of the direct Sun at this distance, as reflected by a white diffuse surface.
+    Light is in units of the direct star at this distance, as reflected by a white diffuse surface.
     """
-    e, et, m, pos, local = orientation(g, online)
-    p, motion, magnitude, bv = catalog()
-    u = p+motion*((et/86400)/365.25)
-    light = 10**(-.4*(magnitude-SUN))
-    color = tint(bv)
-    note = []
-    try:
-        found, note, velocity = planets(e, et, m, pos, g)
-        u = u+velocity/ephemeris.C  # Stellar aberration, up to 0.01 degrees.
-        if found:
-            u = np.vstack([u, [f[0] for f in found]])
-            light = np.concatenate([light, [f[1] for f in found]])
-            color = np.vstack([color, tint([TINTS[f[2]] for f in found])])
-    except (Offline, ValueError) as why:
-        note = f'Planets as points left out: {why}'
-    u = u/np.linalg.norm(u, axis=1, keepdims=True)
-    scale = pi*g['sun']['au']**2
-    rows = np.hstack([u@local.T, color*(light*scale)[:, None]])
-    with np.load(FOLDER/'glow.npz') as f:
-        # Stars of magnitude 10 per square degree, to radiance.
-        glow = 2**(f['log']/20.)*10**(-.4*(10-SUN))*scale/radians(1)**2
+    c = catalog()
+    if 'eye_kpc' in g:
+        u, light, color, glow, low, note = elsewhere(np.array(g['eye_kpc']), g, cam, width)
+        axes = np.array(g['to_galactic']).T
+        rows = np.hstack([u@axes, color*light[:, None]])
+        scale = pi/g['light_vs_sun']
+    else:
+        e, et, m, pos, local = orientation(g, online)
+        show = c['magnitude'] < galaxy.FAINTEST
+        u = (c['position']+c['motion']*((et/86400)/365.25))[show]
+        light = 10**(-.4*(c['magnitude'][show]-SUN))
+        color = tint(c['color'][show])
+        planet_note = []
+        try:
+            found, planet_note, velocity = planets(e, et, m, pos, g)
+            u = u+velocity/ephemeris.C  # Stellar aberration, up to 0.01 degrees.
+            if found:
+                u = np.vstack([u, [f[0] for f in found]])
+                light = np.concatenate([light, [f[1] for f in found]])
+                color = np.vstack([color, tint([TINTS[f[2]] for f in found])])
+        except (Offline, ValueError) as why:
+            planet_note = f'Planets as points left out: {why}'
+        u = u/np.linalg.norm(u, axis=1, keepdims=True)
+        rows = np.hstack([u@local.T, color*light[:, None]])
+        axes = GALACTIC@local.T
+        glow = low = measured()
+        scale = pi*g['sun']['au']**2
+        note = dict(kind='measured from the Sun', planets=planet_note)
+    rows[:, 3:] *= scale
+    # Tenth-magnitude stars per square degree, to radiance.
+    unit = 10**(-.4*(10-SUN))*scale/radians(1)**2
+    glow, low = glow*unit, low*unit
     # Averages over the hemisphere above the site: light on level ground from the whole sky.
     up = rows[:, 2] > 0
     ambient = (rows[up, 3:]*rows[up, 2:3]).sum(0)/pi
-    h, w = glow.shape
+    h, w = low.shape[:2]
     b, l = np.radians((np.arange(h)+.5)/h*180-90), (np.arange(w)+.5)/w*2*pi
-    axes = GALACTIC@local.T
-    q = np.stack([np.cos(b)[:, None]*np.cos(l), np.cos(b)[:, None]*np.sin(l), np.repeat(np.sin(b)[:, None], w, 1)], -1)
-    ambient = ambient+(glow*np.cos(b)[:, None]*np.maximum(0, q@axes[:, 2])).sum()*(pi/h)*(2*pi/w)/pi*tint(.7)
-    return dict(rows=rows.astype('f'), glow=glow.astype('f'), glow_rgb=tint(.7), axes=axes, ambient=ambient,
-                report=dict(stars=len(p), planets=note, catalog='Hipparcos and Tycho-2 to V 9.0, fainter light as a map',
+    q = np.stack([np.cos(b)[:, None]*np.cos(l), np.cos(b)[:, None]*np.sin(l), np.repeat(np.sin(b)[:, None], w, 1)], -1)@axes
+    ambient = ambient+(low*(np.cos(b)[:, None]*np.maximum(0, q[..., 2]))[..., None]).sum((0, 1))*(pi/h)*(2*pi/w)/pi
+    seen = q[..., 2] > 0
+    if cam:
+        from observations.sky import direction
+        seen &= q@direction(cam['az'], cam['el']) > np.cos(radians(cam['hfov']/2))
+    # What a light meter would weigh: the mean brightness, counted by light, of the sky in view.
+    v = (low.max(2)*np.cos(b)[:, None]*(seen if seen.any() else 1))
+    bright = max(float((v*low.max(2)).sum()/max(v.sum(), 1e-30)), 3*unit)
+    # A small bright cloud in a dark sky may come out brighter than a sky full of stars.
+    typical = max(float(np.median(low.max(2)[seen] if seen.any() else low)), unit)
+    bright /= min(6., max(1., (bright/typical)**.6))
+    return dict(rows=rows.astype('f'), glow=glow.astype('f'), axes=axes, ambient=ambient,
+                bright=bright,
+                report=dict(stars=len(rows), **note, sources='Gaia DR3, Hipparcos, Tycho-2'+(', H alpha map' if 'eye_kpc' not in g else ''),
                             sha256=hashlib.sha256((FOLDER/'catalog.npz').read_bytes()).hexdigest()))
 
 
-def count(heaven, cam, w, h, exposure):
+def elsewhere(eye, g, cam, width):
+    """The sky from a place far from the Sun, directions in galactic axes."""
+    from observations.sky import direction
+    c = catalog()
+    p = c['position']@GALACTIC.T*(c['distance_pc']/1000)[:, None]-eye
+    d = np.linalg.norm(p, axis=1)*1000
+    magnitude = c['magnitude']+5*np.log10(np.maximum(d, 1e-3)/c['distance_pc'])
+    show = (magnitude < galaxy.FAINTEST) & (d > .02)  # Leaves out the host star itself.
+    more, faint, bv = galaxy.unseen(eye)
+    home = np.linalg.norm(eye)*1000
+    u = np.vstack([p[show]*1000/d[show, None], (more-eye)/np.linalg.norm(more-eye, axis=1, keepdims=True), [-eye/np.linalg.norm(eye)]])
+    sun = 4.83+5*np.log10(home/10)
+    light = 10**(-.4*(np.concatenate([magnitude[show], faint, [sun]])-SUN))
+    color = tint(np.concatenate([c['color'][show], bv, [.65]]))
+    note = dict(measured_stars=int(show.sum()), statistical_stars=len(faint), sun=dict(distance_pc=round(float(home), 2), magnitude=round(float(sun), 2)))
+    if home <= galaxy.MEASURED_KPC*1000:
+        glow = measured()
+        return u, light, color, glow, glow, dict(kind='measured maps of the Sun\'s sky, stars moved to this place', **note)
+    low = galaxy.diffuse(eye, 512)
+    glow = low
+    if cam:
+        # Fine enough for this lens, and only where it looks.
+        axis = direction(cam['az'], cam['el'])@np.array(g['to_galactic'])
+        need = 360/cam['hfov']*width*.8
+        glow = galaxy.diffuse(eye, 1024 if need < 1500 else 2048 if need < 3000 else 4096, axis=axis,
+                              cone=float(np.cos(radians(min(175, cam['hfov']*.72+3)))))
+    return u, light, color, glow, low, dict(kind='model of the galaxies', **note)
+
+
+def count(heaven, cam, w, h, exposure, drift=(0., 0., 0.)):
     """How many points of light this exposure records in the frame, before terrain hides any."""
     from observations.sky import direction
     d, light = heaven['rows'][:, :3], heaven['rows'][:, 3:].max(1)
+    # A moving star shares its light among the pixels of its trail.
+    trail = np.linalg.norm(np.cross(d, drift), axis=1)/(2*np.tan(radians(cam['hfov'])/2)/w)
+    light = light/np.maximum(1, trail)
     axes = [direction(cam['az'], cam['el']), direction(cam['az']+90, 0), direction(cam['az'], cam['el']+90)]
     z, x, y = (d@a for a in axes)
     t = np.tan(radians(cam['hfov'])/2)
-    inside = (z > 0) & (np.abs(x) < z*t) & (np.abs(y) < z*t*h/w) & (d[:, 2] > 0)
+    inside = (z > .02) & (np.abs(x) < z*t) & (np.abs(y) < z*t*h/w) & (d[:, 2] > 0)
     # The sharpest pixel of the lens blur gets half of the light. 0.003 is one step above black.
     return int((inside & (light*.5*exposure/(2*t/w)**2 > .003)).sum())

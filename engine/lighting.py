@@ -50,6 +50,30 @@ def reflected(t):
     return max(0, phase)*(t['radii_km'][0]/t['distance_km'])**2
 
 
+# A white diffuse surface in sunlight at 1 au gives 133000/pi cd/m2. ISO 12232 puts full scale of the
+# sensor at 78/ISO lux seconds, of which a lens at f/N delivers 0.65 L t/N2.
+FULL_SUN = .65/78*133000/pi
+
+
+def photograph(photo, g, automatic):
+    """Exposure for a real shutter time, aperture and film speed, or the settings that match an automatic one."""
+    stop, t, iso = photo.get('fstop', 2.8), photo.get('shutter_s'), photo.get('iso')
+    unit = FULL_SUN*g.get('light_vs_sun', 1/g['sun']['au']**2)/stop**2
+    out = dict(fstop=stop, track=photo.get('track', False), chosen=[])
+    if t is None:
+        # Without a shutter time, take what the light asks for.
+        t = automatic/(unit*(iso or 1600))
+        out['chosen'].append('shutter_s')
+        if iso is None:
+            iso = 1600
+            out['chosen'].append('iso')
+    elif iso is None:
+        iso = automatic/(unit*t)
+        out['chosen'].append('iso')
+    out.update(shutter_s=float(t), iso=float(iso))
+    return unit*t*iso, out
+
+
 def resolve(g, colors, atmosphere=None, starlight=None):
     """Light source for the renderer. colors maps body IDs to their mean disk color."""
     sun = g['sun']

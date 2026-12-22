@@ -58,10 +58,10 @@ struct Veil{
  }
 } veil;
 struct Star{V dir,light;};vector<Star> stars;
-struct Glow{int w=0,h=0;vector<float> a;V color,x,y,z;
+struct Glow{int w=0,h=0;vector<V> a;V x,y,z;
  V at(V d)const{if(!w)return {};
    float u=(atan2(d.dot(y),d.dot(x))/(2*PI)+1)*w-.5f,v=clamp((asin(clamp(d.dot(z),-1.f,1.f))/PI+.5f)*h-.5f,0.f,h-1.001f);int i=u,j=v;u-=i;v-=j;
-   auto g=[&](int p,int q){return a[size_t(q)*w+p%w];};return color*mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);}
+   auto g=[&](int p,int q){return a[size_t(q)*w+p%w];};return mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);}
 } glow;
 struct Moon{bool on=false;V dir,light,pole,prime,ninety;float size=0,squash=1;int w=0,h=0;vector<float> map;} moon;
 float sunSize=.00465f,sunSquash=1;V sunDir;bool sunUp=false;
@@ -115,7 +115,8 @@ V waveSlope(float x,float y,float foot,float &rest){
 float fresnel(float c){c=1-sat(c);return .02f+.98f*c*c*c*c*c;}
 struct Seen{float t=-1;V normal,albedo,soft;float ao=1;int kind=0;bool water=false;float gloss=0,rest=0,snow=0;}; // kind as in bvh::Tri, 4 ground.
 bool look(V o,V d,float far,Seen &s,bool detail){
- float g=ground.trace(o,d,far),t=g>0?g:far;
+ float g=ground.trace(o,d,far);if(g==0&&!detail)g=1e-3f; // A mirrored ray that starts right in front of a bank.
+ float t=g>0?g:far;
  bvh::Hit h=forest.hit(o,d,t);
  if(h.copy>=0){
    const auto &c=forest.copies[h.copy];const auto &q=forest.meshes[c.mesh].tri[h.tri];
@@ -381,8 +382,8 @@ int main(int argc,char**argv){
  }
  if(int n=num("stars",0)){
    auto raw=load<float>("stars",size_t(n)*6);for(int i=0;i<n;i++){float *q=&raw[size_t(i)*6];stars.push_back({{q[0],q[1],q[2]},{q[3],q[4],q[5]}});}
-   glow.w=num("glow_w",0);glow.h=num("glow_h",0);glow.color=vec("glow_rgb");glow.x=vec("glow_x");glow.y=vec("glow_y");glow.z=vec("glow_z");
-   if(glow.w)glow.a=load<float>("glow",size_t(glow.w)*glow.h);
+   glow.w=num("glow_w",0);glow.h=num("glow_h",0);glow.x=vec("glow_x");glow.y=vec("glow_y");glow.z=vec("glow_z");
+   if(glow.w){auto raw=load<float>("glow",size_t(glow.w)*glow.h*3);for(size_t i=0;i<raw.size();i+=3)glow.a.push_back({raw[i],raw[i+1],raw[i+2]});}
  }
  plant();
  // Clouds: base and thickness in m above sea level.

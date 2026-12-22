@@ -1,0 +1,26 @@
+{
+ "title": "Orion Nebula",
+ "place": {
+  "ra": 83.822,
+  "dec": -5.391,
+  "distance_pc": 459.9
+ },
+ "magnitude": 4.0,
+ "radius_pc": 3.679,
+ "luminosity_Lsun": 4540.0,
+ "oxygen": 0.7,
+ "dust": 0.5,
+ "filaments": 0.35,
+ "rgb": [
+  1.0,
+  0.13,
+  0.27
+ ],
+ "seed": 3,
+ "source": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-42",
+ "credit": "Distance and magnitude: NASA Hubble catalog page. Radius: common literature value",
+ "assumptions": [
+  "The three-dimensional structure is random within the measured size. Color follows the lines of hydrogen and oxygen.",
+  "Luminosity from the visual magnitude, without correction for dust in front."
+ ]
+}

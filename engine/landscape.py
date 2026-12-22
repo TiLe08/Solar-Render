@@ -6,7 +6,7 @@ missing, draw() renders it. The renderer itself is engine/earth/main.cpp.
 from datetime import datetime
 import hashlib
 import json
-from math import cos, degrees, exp, radians, sin, tan
+from math import asin, atan2, cos, degrees, exp, radians, sin, tan
 import os
 from pathlib import Path
 import subprocess
@@ -57,6 +57,8 @@ def validate(p):
         raise ValueError('color is season (satellite passes near the date) or year (cloud-free yearly mean)')
     if 'camera' in p and 'compose' in p:
         raise ValueError('Use compose or camera, never both')
+    if 'compose' in p and (set(p['compose'])-{'target', 'view'} or p['compose'].get('target') not in (10, 301, 'milky-way')):
+        raise ValueError('compose has target (10 for the Sun, 301 for the Moon, or milky-way) and view')
     cam = p.get('camera', {})
     if set(cam)-{'az', 'el', 'hfov'}:
         raise ValueError('camera has az, el and hfov')
@@ -80,9 +82,10 @@ def scene(at, utc, look=None, view='landscape', lens=None, placed=(), stops=None
     if lens:
         p['camera'] = dict(zip(('az', 'el', 'hfov'), lens))
     elif look:
-        if look not in ('sun', 'moon'):
-            raise ValueError('From the ground on Earth --look takes sun or moon. Planets appear as points of light at night')
-        p['compose'] = dict(target=10 if look == 'sun' else 301, view=view)
+        targets = {'sun': 10, 'moon': 301, 'milky-way': 'milky-way'}
+        if look not in targets:
+            raise ValueError('From the ground on Earth --look takes sun, moon or milky-way. Planets appear as points of light at night')
+        p['compose'] = dict(target=targets[look], view=view)
     if placed:
         p['models'] = list(placed)
     if stops is not None:
@@ -254,7 +257,14 @@ def plan(p, online=False):
     shown = dict(g, sun=sun, targets=[moon], planet=None)
     width = p.get('width', 640)
     height = p.get('height', round(width*.8))
-    if 'compose' in p:
+    if p.get('compose', {}).get('target') == 'milky-way':
+        # The bright middle of the Milky Way.
+        x, y, z = stars.GALACTIC[0]@stars.orientation(g, online)[4].T
+        cam = dict(az=degrees(atan2(x, y)) % 360, el=degrees(asin(z)), hfov=70.)
+        if cam['el'] < 8 or sun['el'] > -12:
+            raise ValueError(f"The middle of the Milky Way stands at {cam['el']:.0f} degrees and the Sun at {sun['el']:.0f}. It needs more than 8 and less than -12")
+        cam['el'] = min(cam['el'], 32.)
+    elif 'compose' in p:
         target = p['compose']['target']
         body = sun if target == 10 else moon
         if body['el'] < -.3:
@@ -342,7 +352,7 @@ def night(q, online):
     if q['geometry']['sun']['el'] > -5:
         return None
     try:
-        return stars.sky(q['geometry'], online)
+        return stars.sky(q['geometry'], online, q['camera'], q['landscape']['width'])
     except ValueError as why:
         q['notes'].append(f'stars left out: {why}')
 
@@ -388,7 +398,7 @@ def draw(q, out, online=False):
             heaven['rows'].tofile(folder/'stars')
             heaven['glow'].tofile(folder/'glow')
             x, y, z = heaven['axes']
-            lines.update(stars=len(heaven['rows']), glow_w=heaven['glow'].shape[1], glow_h=heaven['glow'].shape[0], glow_rgb=heaven['glow_rgb'], glow_x=x, glow_y=y, glow_z=z)
+            lines.update(stars=len(heaven['rows']), glow_w=heaven['glow'].shape[1], glow_h=heaven['glow'].shape[0], glow_x=x, glow_y=y, glow_z=z)
         text = '\n'.join(k+' '+' '.join(f'{float(x):.9g}' for x in np.ravel(v)) for k, v in lines.items())
         said = subprocess.run([str(exe), d, str(folder/'image')], input=text, text=True, check=True, stdout=subprocess.PIPE).stdout
         stats = {k: v[0] if len(v) == 1 else v for k, *v in ([k, *map(float, v)] for k, *v in map(str.split, said.splitlines()))}

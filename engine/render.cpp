@@ -246,13 +246,13 @@ struct DiskCount { unsigned long long all=0, clear=0, lit=0; };
 // Objects are serialized far to near. Only the last opaque hit is visible.
 // Light of unresolved stars, in galactic coordinates.
 struct Glow {
- int w=0,h=0;vector<float> map;V color,x,y,z;
+ int w=0,h=0;vector<float> map;V x,y,z;
  V at(V d)const{
    if(!w)return {};
    double u=(atan2(d.dot(y),d.dot(x))/(2*PI)+1)*w-.5,v=clamp((asin(clamp(d.dot(z),-1.,1.))/PI+.5)*h-.5,0.,h-1.001);
    int i=int(u),j=int(v);u-=i;v-=j;
-   auto g=[&](int a,int b){return double(map[size_t(b)*w+a%w]);};
-   return color*mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);
+   auto g=[&](int a,int b){const float *q=&map[(size_t(b)*w+a%w)*3];return V{q[0],q[1],q[2]};};
+   return mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);
  }
 } glow;
 // Share of light from outside that a thin dusty atmosphere lets through.
@@ -484,20 +484,51 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
 }
 // Add stars as points of light. Terrain, rocks, models, planets, rings and plumes in front of
 // each one are found by asking what a white background would contribute in its direction.
+V drift{};         // How far the sky turns while the shutter is open: axis times angle.
+V turned(V d,double part){ // Direction of a sky point at part -0.5 to 0.5 of the exposure.
+ double a=sqrt(drift.dot(drift));if(a==0)return d;
+ V k=drift*(1/a);a*=part;
+ V side{k.y*d.z-k.z*d.y,k.z*d.x-k.x*d.z,k.x*d.y-k.y*d.x};
+ return d*cos(a)+side*sin(a)+k*(k.dot(d)*(1-cos(a)));
+}
 void scatterStars(vector<float> &out,V F,V right,V up,V sun){
  constexpr int far=24;
+ double angle=sqrt(drift.dot(drift));
+ if(angle>0){
+   // A trail is a row of fainter images less than a pixel apart.
+   vector<Star> images;V k=drift*(1/angle);
+   double reach=sqrt(1+sq(.5*W*px)+sq(.5*H*px));reach=1/reach-.03;
+   for(auto &s:stars){
+     double c=k.dot(s.dir);int n=(8+int(angle*sqrt(max(0.,1-c*c))/px*1.5))/8*8;
+     for(int g=0;g<n;g+=8){
+       if(turned(s.dir,(g+4.)/n-.5).dot(F)<reach-12*px)continue;
+       for(int i=g;i<g+8;i++)images.push_back({turned(s.dir,(i+.5)/n-.5),s.light*(1./n)});
+     }
+   }
+   stars.swap(images);
+ }
  vector<V> seen(stars.size());vector<double> x(stars.size()),y(stars.size());
+ vector<V> open(stars.size(),V{-1,-1,-1});
+ // Where both ends of eight neighboring images have the same view, so have the ones between.
+ for(int pass=0;pass<(angle>0?2:1);pass++){
  #pragma omp parallel for schedule(dynamic,64)
  for(size_t i=0;i<stars.size();i++){
+   if(angle>0&&(i%8==0||i%8==7)!=(pass==0))continue;
    V d=stars[i].dir;double c=d.dot(F);
    if(c<=.02)continue;
    x[i]=.5*W+d.dot(right)/c/px;y[i]=.5*H-d.dot(up)/c/px;
    if(x[i]<-far||y[i]<-far||x[i]>W+far||y[i]>H+far)continue;
-   vector<DiskCount> unused(planets.size());unsigned long long none=0;
-   V open=pixel(d,sun,unused.data(),none,white)-pixel(d,sun,unused.data(),none,{});
+   double scale=expos/(px*px*c*c*c);
+   if(max({stars[i].light.x,stars[i].light.y,stars[i].light.z})*scale<(angle>0?1e-4:1e-5))continue;
+   V a=open[i/8*8],b=open[min(open.size()-1,i/8*8+7)];
+   if(pass==1&&fabs(a.y-b.y)<.03&&a.y>=0&&b.y>=0)open[i]=(a+b)*.5;
+   else{
+     vector<DiskCount> unused(planets.size());unsigned long long none=0;
+     open[i]=pixel(d,sun,unused.data(),none,white)-pixel(d,sun,unused.data(),none,{});
+   }
    // A pixel at the edge of a flat sensor covers less sky.
-   seen[i]=stars[i].light*open*(clear(d)*expos/(px*px*c*c*c));
- }
+   seen[i]=stars[i].light*open[i]*(clear(d)*scale);
+ }}
  // Lens: 97 percent of the light in a sharp core, 3 percent in a wide halo.
  for(size_t i=0;i<stars.size();i++){
    double top=max({seen[i].x,seen[i].y,seen[i].z});
@@ -563,9 +594,10 @@ int extend(string folder,V &key,double &keyRad){
    vector<float> raw(size_t(points)*6);
    if(!load(folder+"/stars",raw.data(),raw.size()*4))return 9;
    for(int i=0;i<points;i++){float *q=&raw[size_t(i)*6];stars.push_back({{q[0],q[1],q[2]},{q[3],q[4],q[5]}});}
-   glow.w=readnum();glow.h=readnum();glow.color=readv();glow.x=readv();glow.y=readv();glow.z=readv();
-   glow.map.resize(size_t(glow.w)*glow.h);
+   glow.w=readnum();glow.h=readnum();glow.x=readv();glow.y=readv();glow.z=readv();
+   glow.map.resize(size_t(glow.w)*glow.h*3);
    if(!load(folder+"/glow",glow.map.data(),glow.map.size()*4))return 9;
+   drift=readv();
  }
  return 0;
 }
@@ -626,7 +658,15 @@ int main(int argc,char**argv){
      }else if(spp>1){u=fmod(u+rnd(j*W+i),1.);v=fmod(v+rnd((j*W+i)^0xcd12a13),1.);}
      V d=(F+right*((i+u-.5*W)*px)+up*((.5*H-j-v)*px)).unit();
      auto counts=planets.empty()? nullptr : &rows[j*planets.size()];
-     V behind=glow.w?glow.at(d)*clear(d):V{};
+     V behind{};
+     if(glow.w){
+       // The samples of one pixel share the moments of a long exposure.
+       int n=min(200,1+int(sqrt(drift.dot(drift))/.0035));n=(n+spp-1)/spp;
+       for(int m=0;m<n;m++){
+         double t=drift.dot(drift)>0?(m*spp+q+rnd((j*W+i)*31u+q))/(n*spp):.5;
+         behind=behind+glow.at(turned(d,.5-t))*(clear(d)/n);
+       }
+     }
      col=col+pixel(d,solarSample(axisX,axisY,q,j*W+i,key,keyRad),counts,ground[j],behind);
    }
    col=col*(expos/spp);

@@ -17,7 +17,7 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 1. **Pick the spot first.** A few meters decide whether a slope hides the mountain. `scout earth` tries spots within 900 m. Move the camera, never the terrain.
 2. **Without `--lens` or `--look`** the camera faces the most open or most mountainous direction away from the glare. `--look sun` and `--look moon` frame a sunset or a moonrise. Refraction is included, so the Sun sets when it really does.
 3. **Keep the real weather** if the user named a date. If a cloud bank spoils an undated picture, try another day with `--plan`: the summary lists low, middle and high cloud, wind and temperature. `"weather": "clear"` or a changed value is allowed when you say so.
-4. **Night:** choose the Sun more than 18 degrees down. The Milky Way needs the Moon down too.
+4. **Night:** choose the Sun more than 18 degrees down. The Milky Way needs the Moon down too. `--look milky-way` aims at its bright middle.
 
 ## Scene file
 
@@ -27,7 +27,7 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 |---|---|
 | `landscape`, `lat`, `east`, `utc` | `"earth"`, WGS84 degrees, `2024-08-10T05:30Z` |
 | `camera` | `az`, `el`, `hfov` in degrees, azimuth clockwise from north |
-| `compose` | instead of a camera: `{"target": 10}` for the Sun, `301` for the Moon, `"view": "detail"` to fill the frame |
+| `compose` | instead of a camera: `{"target": 10}` for the Sun, `301` for the Moon, `"milky-way"` for the middle of the Galaxy, `"view": "detail"` to fill the frame |
 | `weather` | `"real"`, `"clear"`, or changes such as `{"cloud_low": 0.4, "cloud_base_m": 1200, "wind_m_s": 8}` |
 | `color` | `"season"` uses satellite passes near the date, `"year"` a cloud-free yearly mean |
 | `models` | library models, as in [ground-scenes.md](ground-scenes.md) |
@@ -47,7 +47,7 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 | Trees | Meta and WRI canopy height. Each crown within 1 km stands where it was seen | 1 m |
 | Clouds, wind, temperature, humidity, air pressure, ozone, snow depth | ERA5 | hourly, 28 km |
 | Sun and Moon | JPL Horizons, or SPICE kernels offline | 0.003 degrees |
-| Stars, Milky Way | Hipparcos, Tycho-2 | see [observations](../observations/README.md) |
+| Stars, Milky Way | Gaia DR3, Hipparcos, Tycho-2 | see [observations](../observations/README.md) |
 
 The 30 m heights come from radar and include part of a forest canopy. The mean tree height is taken off where the tree map reaches.
 
@@ -70,7 +70,7 @@ The 30 m heights come from radar and include part of a forest canopy. The mean t
 
 ## Not there yet
 
-Houses, roads, bridges and city light. Rain, fog and lightning. Total solar eclipses (refused). Rainbows and halos. Surf. Palms, cacti and crops as own shapes. Overhangs and arches, because height data hold one height per spot. The scene notes name whatever applies to yours. Contributions: [WANTED.md](../library/WANTED.md).
+Star trails and fixed camera settings. Houses, roads, bridges and city light. Rain, fog and lightning. Total solar eclipses (refused). Rainbows and halos. Surf. Palms, cacti and crops as own shapes. Overhangs and arches, because height data hold one height per spot. The scene notes name whatever applies to yours. Contributions: [WANTED.md](../library/WANTED.md).
 
 ## Review
 

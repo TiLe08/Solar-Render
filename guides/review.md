@@ -17,6 +17,8 @@ Open the PNG at full size. The checks in the report catch clipping, darkness and
 - Black sky and hard shadows without air. No Sun, planet or star visible from the ground of Venus or Titan.
 - Is the brightness plausible for one exposure? A sunlit planet and a dark moon can not both be perfectly exposed.
 - Are there stars above a sunlit landscape? Then the exposure is wrong. Say so if someone asks for both: one exposure can not show them.
+- Does a sky from another star or galaxy say what is measured and what is random? Is an invented planet called invented?
+- In a long exposure, do trails circle the pole of that body, and do trails get shorter toward it?
 - During an eclipse or at night, does `light.kind` name the source you expect?
 - Clouds, haze, wind and light on Earth belong to one weather situation.
 - Plumes, falling water and dust follow gravity and pressure of that body.
