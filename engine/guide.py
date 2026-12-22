@@ -1,0 +1,144 @@
+"""Answers for somebody who has never seen the toolkit: what is there, which command, what is real."""
+import difflib
+import json
+import re
+
+from engine import studies
+from engine.bundle import ROOT
+
+FILLER = set('a an and are around at by can create for from go i image in into is it make me my of on onto or over photo photograph picture please '
+             'render scene see show sky some standing stand surface take that the there to view want what where which with would'.split())
+
+
+def shots():
+    """Tested commands, each with the picture it gives."""
+    return json.loads((ROOT/'library/shots.json').read_text(encoding='utf-8'))
+
+
+def index():
+    """Everything with a name: kind, name, words to search, one line about it, command."""
+    from engine import models
+    from observations import atlas, galaxy, worlds
+    known = atlas.bodies()
+    for s in shots():
+        yield 'shot', s['name'], s['title']+' '+s.get('words', ''), s['title'], 'python solar.py '+s['run']
+    for d in known.values():
+        words = ' '.join(d.get('aliases', []))+' '+d['name']
+        if 'ground' in d:
+            yield 'body', d['key'], words, f"stand on {d['name']}", f"python solar.py {d['key']} --online"
+            for k, v in d.get('places', {}).items():
+                yield 'place', k, f"{d['key']} {words}", f"{d['name']}, {v[0]:g} {v[1]:g}", f"python solar.py {d['key']} --at {k} --online"
+        else:
+            yield 'body', d['key'], words, f"{d['name']}, only in the sky", f"python solar.py BODY --look {d['key']} --online"
+    for k, s in worlds.systems().items():
+        for q in s['planets']:
+            yield 'world', f'{k}-{q}', s['title']+' exoplanet planet star', ('invented planet, ' if s.get('invented') else 'planet around another star, ')+s['title'], f'python solar.py {k}-{q}'
+    for k, title in dict(home='the Sun seen from another star', **{'milky-way': 'Milky Way', 'andromeda': 'Andromeda galaxy'}, **{k: n['title'] for k, n in galaxy.nebulas().items()}).items():
+        yield 'sky', k, title+(' nebula' if k in galaxy.nebulas() else ''), title, f'python solar.py trappist-1-e --look {k}'
+    for k, g in galaxy.galaxies().items():
+        yield 'galaxy', k, g['title']+' galaxy spiral from outside any side', g['title']+' from any side', f'python solar.py galaxy {k} --tilt 50 --turn 30'
+    for p in sorted(models.LIBRARY.glob('*/model.json')):
+        m = json.loads(p.read_text(encoding='utf-8'))
+        yield 'model', p.parent.name, m['title']+' '+m.get('words', '')+' 3d model', f"{m['title']}, {m['size_m'][1]:g} m long", f'add --model {p.parent.name}'
+    for k, v in studies.NOTES.items():
+        yield 'study', k, v+' '+studies.guide(k), v, f'python solar.py {k}'+(' --online' if k in studies.NETWORK else '')
+    for p in [*sorted((ROOT/'guides').glob('*.md')), ROOT/'CONTRIBUTING.md', ROOT/'observations/README.md', ROOT/'galaxies/README.md']:
+        heads = ' '.join(x.strip('# ') for x in p.read_text(encoding='utf-8').splitlines() if x.startswith('#'))
+        yield 'guide', p.stem.lower(), heads, heads[:70], f'read {p.relative_to(ROOT)}'
+
+
+def tokens(text):
+    return re.findall('[a-z0-9]+', text.lower().replace("'s", ''))
+
+
+def find(text, most=12):
+    """Rows of the index that match the words of a request, best first."""
+    asked = [w for w in dict.fromkeys(tokens(text)) if w not in FILLER]
+    if not asked:
+        raise ValueError('Name something, for example: python solar.py find comet')
+    rows = list(index())
+    bags = [(set(tokens(r[1])), set(tokens(r[2]))) for r in rows]
+    vocabulary = set().union(*(a | b for a, b in bags))
+    out = []
+    # A word that few entries share says more than one that many do.
+    weight = {}
+    for w in asked:
+        forms = {w, w.rstrip('s')} & vocabulary or {v for v in vocabulary if len(w) > 3 and v.startswith(w)} or set(difflib.get_close_matches(w, vocabulary, 1, .82))
+        weight[w] = forms, 1/(1+sum(bool(forms & (a | b)) for a, b in bags))**.5
+    for r, (name, words) in zip(rows, bags):
+        score = sum(k*(2 if forms & name else 1 if forms & words else 0) for forms, k in weight.values())
+        hits = sum(bool(forms & (name | words)) for forms, _ in weight.values())
+        if hits:
+            out.append((hits+score+(.3 if r[0] == 'shot' else 0), r))
+    out.sort(key=lambda x: -x[0])
+    return [r for s, r in out if s > .45*out[0][0]][:most]
+
+
+def nearest(name):
+    """Hint after a name that does not exist."""
+    names = [r[1] for r in index() if r[0] in ('body', 'world', 'study', 'shot')]
+    close = difflib.get_close_matches(name, names, 3, .6)
+    return (f"Did you mean {', '.join(close)}? " if close else '')+f'Search with: python solar.py find {name}'
+
+
+def origin(model):
+    path = ROOT/'library/models'/model/'model.json'
+    return json.loads(path.read_text(encoding='utf-8'))['source'] if path.exists() else ''
+
+
+def notes(plan, meta, report, command):
+    """Caption and evidence for one picture, ready to hand over."""
+    p, g, cam = plan['scene'], plan['geometry'], plan['camera']
+    from observations import atlas
+    known = atlas.bodies()
+    here = known.get(g['body'], {}).get('name') or p.get('world') or p.get('site')
+    t = plan['terrain']
+    real, model, sources = [], [], []
+    invented = p.get('world') and 'invented' in ' '.join(g.get('assumptions', [])).lower()
+    if p.get('world'):
+        real.append('Nothing. This planet is invented' if invented else 'Size and orbit of the planets, size and color of the star, from the cited paper')
+        model += g.get('assumptions', [])
+        sources.append(g['source'])
+    else:
+        real.append('Direction, size, phase and tilt of the Sun and everything named in the sky, from JPL ephemerides')
+    if t:
+        real.append(f"Terrain: {t['kind']}, finest real detail about {t['spacing_m']:.3g} m")
+        sources += [f"{s['credit']}. {s['url']}" for s in t['sources']]
+        model.append('Rocks, pebbles, small craters and all relief finer than that')
+    elif plan['dem']:
+        real.append('Terrain from orbital elevation data down to the grid of the product')
+        model.append('Rocks and all relief finer than the data')
+    else:
+        model.append('The whole landscape. No elevation data were used')
+    model.append('Ground color between mapped points, camera response and exposure')
+    for m in meta.get('placed_models') or []:
+        sources.append(f"Model {m['name']}: {m['credit']}. {m.get('url') or origin(m['name'])}".strip())
+        if m.get('modeled_blocks'):
+            model.append(f"The places and shapes of {m['modeled_blocks']} blocks on {m['name']}. How many there are of each size is measured")
+            sources.append(f"Blocks on {m['name']}: {m['blocks_credit']}")
+    for s in meta.get('sky_models') or []:
+        if s.get('map'):
+            sources.append(f"Map of {known.get(s['id'], {}).get('name', s['id'])}: {known.get(s['id'], {}).get('disk', {}).get('map', {}).get('credit', 'see image.json')}")
+        if s.get('clouds'):
+            c = s['clouds']
+            sources.append(f"Clouds on Earth: {c['credit']}, {c['day']}. {c['url']}")
+            if c['day'] == g['utc'][:10]:
+                real.append('Clouds on Earth, from weather satellites on that day')
+            else:
+                model.append(f"The weather on Earth. The clouds are real, but from {c['day']}")
+    stars = meta.get('stars') or {}
+    if stars.get('sources') and stars.get('bright_enough_in_frame'):
+        sources.append('Stars: '+stars['sources'])
+        if stars.get('statistical_stars'):
+            model.append('Faint stars drawn at random from measured counts')
+    seen = [known.get(x['id'], {}).get('name') or next((q.get('name') for q in g.get('targets') or [] if q.get('id') == x['id']), None) or str(x['id'])
+            for x in plan['framing']['targets'] if x['state'] == 'inside frame']
+    lines = [f"# {here}, {g['utc']}", '',
+             f"Latitude {g['lat']:.3f}, east longitude {g['east']:.3f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide. "
+             f"The {'star' if p.get('world') else 'Sun'} stands {g['sun']['el']:.1f} degrees high. In frame: {', '.join(seen) or 'no other body'}.", '']
+    for title, rows in (('Measured', real), ('Modeled or assumed', model), ('Sources', sources)):
+        lines += [f'## {title}', '', *(f"- {r.rstrip('. ')}." if '://' not in r[-200:] else f'- {r}' for r in dict.fromkeys(rows)), '']
+    if report['review']:
+        lines += ['## Look at this before you deliver', '', *(f'- {w}' for w in report['review']), '']
+    lines += ['## Again', '', '```sh', command, '```', '', 'A computer rendering, not a photograph. All numbers are in image.json.', '']
+    return '\n'.join(lines)

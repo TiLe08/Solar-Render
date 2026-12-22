@@ -1,0 +1,49 @@
+{
+ "id": 2000004,
+ "name": "Vesta",
+ "visit": "2011-10-01",
+ "parent": 10,
+ "aliases": ["4 vesta"],
+ "radii_km": [284.9, 277.3, 226.5],
+ "disk": {
+  "color": [0.4, 0.375, 0.335],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd.tif",
+   "west": -180,
+   "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA/USGS, Dawn framing camera mosaic"
+  }
+ },
+ "orbit": {
+  "horizons": "DES=2000004;",
+  "from": "1900-01-01",
+  "to": "2099-12-01",
+  "step_days": 30,
+  "credit": "JPL Horizons"
+ },
+ "spin": {
+  "pole_ra": 309.031,
+  "pole_dec": 42.235,
+  "meridian": [285.39, 1617.3329428],
+  "credit": "IAU report 2015, NAIF pck00011"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.33, 0.305, 0.27],
+  "roughness": 0.7,
+  "fragment_density": 0.7,
+  "craters": 1.0,
+  "exposure": 1.5
+ },
+ "elevation": [
+  {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Vesta_Dawn_HAMO_DTM_DLR_Global_48ppd.tif",
+   "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA/USGS, Dawn HAMO stereo DTM, 93 m",
+   "above_sphere_km": 0,
+   "spheroid_km": [281.1, 226.5]
+  }
+ ],
+ "places": {
+  "marcia": [9.6, 342.5],
+  "rheasilvia": [-71.95, 86.3]
+ }
+}

@@ -47,16 +47,67 @@ def load(name):
         have = ' '.join(sorted(p.parent.name for p in LIBRARY.glob('*/model.json')))
         raise ValueError(f'No model called {name}. The library has: {have}')
     info = json.loads((folder/'model.json').read_text(encoding='utf-8'))
-    v, f, names = read_obj(folder/info['mesh'])
+    if info['mesh'].endswith('.npz'):
+        with np.load(folder/info['mesh'], allow_pickle=False) as p:
+            v, f, names = p['low']+p['corner']/65535*p['size'], p['faces'], p['names'][p['material']]
+    else:
+        v, f, names = read_obj(folder/info['mesh'])
     v = v*info.get('scale', 1)
     if info.get('up', 'z') == 'y':
         v = v[:, [0, 2, 1]]*[1, -1, 1]
     missing = set(names)-set(info['materials'])
     if missing:
         raise ValueError(f'{name}: materials without a color: {sorted(missing)}')
-    paint = np.array([[*info['materials'][n]['color'], info['materials'][n].get('gloss', 0)] for n in names], float)
+    look = {k: [*np.array(m['color'])*(picture(name, m['image']).mean((0, 1)) if 'image' in m else 1), m.get('gloss', 0)] for k, m in info['materials'].items()}
+    paint = np.array([look[n] for n in names], float)
     sha = hashlib.sha256((folder/info['mesh']).read_bytes()).hexdigest()
     return v[f], paint, dict(info, sha256=sha)
+
+
+@lru_cache(64)
+def picture(name, file):
+    """Picture of a model in linear light."""
+    a = pixels(name, file)/255
+    return np.where(a <= .04045, a/12.92, ((a+.055)/1.055)**2.4)
+
+
+def pixels(name, file):
+    from PIL import Image
+    with Image.open(LIBRARY/name/file) as im:
+        return np.asarray(im.convert('RGB'))
+
+
+def dress(items, rows):
+    """Smooth normals and pictures for the rows of place. Returns rows, skin rows and images, or None.
+
+    A skin row holds 9 floats of corner normals, 6 of texture coordinates and the image number, -1 for none.
+    With a picture the color of the row becomes a factor on it.
+    """
+    rows, skins, images, start = rows.copy(), [], [], 0
+    if not any(load(m['name'])[2]['mesh'].endswith('.npz') for m in items):
+        return None
+    for m in items:
+        info = load(m['name'])[2]
+        n = len(load(m['name'])[0])
+        skin = np.zeros((n, 16), 'f')
+        skin[:, 15] = -1
+        if info['mesh'].endswith('.npz'):
+            with np.load(LIBRARY/m['name']/info['mesh'], allow_pickle=False) as p:
+                f, names = p['faces'], p['names']
+                a = radians(m.get('az', 0))
+                turn = np.array([[cos(a), sin(a), 0], [-sin(a), cos(a), 0], [0, 0, 1]])
+                skin[:, :9] = (p['normal'][f]/127@turn.T).reshape(n, 9)
+                skin[:, 9:15] = (p['uv'][f]/4096).reshape(n, 6)
+                for i, k in enumerate(names):
+                    q = info['materials'][str(k)]
+                    if 'image' in q:
+                        mine = p['material'] == i
+                        skin[mine, 15] = len(images)
+                        rows[start:start+n][mine, 9:12] = q['color']
+                        images.append(pixels(m['name'], q['image']))
+        skins.append(skin)
+        start += n
+    return rows, np.concatenate(skins), images
 
 
 def place(items):

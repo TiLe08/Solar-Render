@@ -16,6 +16,7 @@ import struct
 
 import numpy as np
 
+from observations import orbits, shape
 from observations.remote import Remote
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -128,7 +129,7 @@ class Ephemeris:
     def __init__(self, online=False):
         self.online = online
         self.kernels = {}
-        self.pck = constants(CONSTANTS.read_text('latin1'))
+        self.pck = {**constants(CONSTANTS.read_text('latin1')), **orbits.constants()}
 
     def kernel(self, url):
         if url not in self.kernels:
@@ -143,6 +144,8 @@ class Ephemeris:
 
     def state(self, body, et):
         """Geometric position (km) and velocity (km/s) from the solar system barycenter."""
+        if body in orbits.small():
+            return self.minor(orbits.small()[body], et)
         p = v = np.zeros(3)
         node = body
         if body in (901, 999):
@@ -159,6 +162,20 @@ class Ephemeris:
             a, b = k.evaluate(s, et)
             p, v, node = p+a, v+b, s[1]
         return p, v
+
+    def until(self, *bodies):
+        """Last day of the orbit tables that these bodies need, as a timestamp."""
+        return min([orbits.small()[b]['orbit']['to'] for b in bodies if b in orbits.small()]+['2099-12-31'])+'T00:00Z'
+
+    def minor(self, d, et):
+        """Asteroids and comets from their shipped table, a tidally locked moon from its partner."""
+        o = d['orbit']
+        if 'around' not in o:
+            return orbits.state(d, et)
+        # The prime meridian of a locked moon faces the body it circles.
+        at = lambda t: self.frame(d['id'], t).T@[-o['distance_km'], 0., 0.]
+        p, v = self.state(o['around'], et)
+        return p+at(et), v+(at(et+60)-at(et-60))/120
 
     def pluto(self, body, et):
         """No satellite kernel for this system is public here. Use its mutual tidal lock.
@@ -240,6 +257,20 @@ def site(axes, lat, east, height_km):
     return pos, np.array([right, np.cross(up, right), up])
 
 
+def stand(body, axes, lat, east, height_km=0., online=False):
+    """Like site, but on the real surface and against real gravity where a small body has a shape model."""
+    d = orbits.small().get(body, {})
+    if 'shape' not in d:
+        return site(axes, lat, east, height_km)
+    pos, enu = shape.stand(d, lat, east, online)
+    return pos+enu[2]*height_km, enu
+
+
+def reference(body, axes):
+    """Axes that the rest of the toolkit uses for latitude and curvature."""
+    return [float(np.mean(axes))]*3 if 'shape' in orbits.small().get(body, {}) else axes
+
+
 def geodetic(axes, v):
     """Planetodetic subpoint (degrees east, north) of a body-fixed direction."""
     a, _, c = axes
@@ -284,14 +315,14 @@ def table(body, target, lat, east, height_m, utc, online=False):
     e = shared(online)
     et = seconds(utc)
     axes = e.radii(body)
-    pos, enu = site(axes, lat, east, height_m/1000)
+    pos, enu = stand(body, axes, lat, east, height_m/1000, online)
     center, velocity = e.state(body, et)
     m = e.frame(body, et)
     spin = (e.frame(body, et+30)-e.frame(body, et-30))/60
     out = view(e, center+m.T@pos, velocity+spin.T@pos, target, et)
     x, y, z = enu@(m@out.pop('direction'))
     out.update(az=degrees(atan2(x, y)) % 360, el=degrees(asin(max(-1., min(1., z)))),
-               observer_axes_km=axes, **record(e, body, target, utc))
+               observer_axes_km=reference(body, axes), **record(e, body, target, utc))
     return out
 
 

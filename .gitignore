@@ -21,3 +21,5 @@ data/user_*.npz
 !data/disks/*.jpg
 !galaxies/*/light.jpg
 !galaxies/*/dust.jpg
+!data/clouds/*.jpg
+!library/models/*/*.jpg

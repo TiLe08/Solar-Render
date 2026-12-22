@@ -8,7 +8,7 @@ from math import asin, degrees
 
 import numpy as np
 
-from observations import ephemeris
+from observations import ephemeris, orbits, shape
 
 FMT = '%Y-%m-%dT%H:%MZ'
 
@@ -23,13 +23,20 @@ def _geometry(e, body, target, utc):
     return sun, (m@t['direction'])*t['distance_km'], t['axes_km'][0], t['lit']
 
 
-def _look(axes, lats, easts, sun, target, size):
-    """Sun and target elevation in degrees at many sites, with parallax."""
+def _sites(body, axes, lats, easts, online):
+    """Position and vertical at many sites."""
+    d = orbits.small().get(body, {})
+    if 'shape' in d:
+        return shape.sites(d, lats, easts, online)
     a, _, c = axes
     p, q = np.radians(lats), np.radians(easts)
     up = np.stack([np.cos(p)*np.cos(q), np.cos(p)*np.sin(q), np.sin(p)], -1)
     n = a*a/np.sqrt((a*np.cos(p))**2+(c*np.sin(p))**2)
-    pos = up*n[..., None]*[1, 1, (c/a)**2]
+    return up*n[..., None]*[1, 1, (c/a)**2], up
+
+
+def _look(pos, up, sun, target, size):
+    """Sun and target elevation in degrees at many sites, with parallax."""
     ray = target-pos
     d = np.linalg.norm(ray, axis=-1)
     el = np.degrees(np.arcsin(np.clip((ray*up).sum(-1)/d, -1, 1)))
@@ -48,14 +55,18 @@ def search(body, target, start, days=30., lat=None, east=None, sun_el=(8, 55), l
         lats, easts = np.meshgrid(np.arange(-80, 81, 5.), np.arange(0, 360, 5.), indexing='ij')
     else:
         lats, easts = np.array([[float(lat)]]), np.array([[float(east) % 360]])
+    pos, up = _sites(body, axes, lats, easts, online)
     begin = datetime.strptime(start, '%Y-%m-%dT%H:%MZ')
     found, best_seen = [], -90.
     for i in range(steps):
         utc = (begin+timedelta(days=days*i/(steps-1))).strftime(FMT)
+        if i and utc > e.until(body, target):
+            break
         sun, at, size, lit = _geometry(e, body, target, utc)
-        s, el, half = _look(axes, lats, easts, sun, at, size)
+        s, el, half = _look(pos, up, sun, at, size)
         best_seen = max(best_seen, float((el+half).max()))
-        margin = 6. if low else 25.
+        # The quick gravity of small bodies is good to a few degrees. Leave room for that.
+        margin = (6. if low else 25.)+(9. if 'shape' in orbits.small().get(body, {}) else 0.)
         ideal = np.clip(half+margin, 0, 75)
         good = (s >= sun_el[0]) & (s <= sun_el[1]) & (el > half+1)
         if not good.any():

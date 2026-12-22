@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import tempfile
 import time
 
 from engine.bundle import ROOT, digest, inventory
-from engine import studies
+from engine import setup,studies
 
 SURFACES = ('hili','mahilani','apollo17','mars','io','europa','enceladus','pluto')
 NAMES = {'neptune':899,'earth':399,'jupiter':599,'saturn':699,'charon':901}
@@ -40,7 +41,7 @@ def doctor():
             if p.returncode:
                 missing.append('C++17/OpenMP')
     if missing:
-        raise ValueError('Missing '+', '.join(missing)+'. See README.md setup.')
+        raise ValueError('Missing '+', '.join(missing)+'. Run: python solar.py setup')
     names=inventory()
     if (ROOT/'SHA256SUMS').exists():
         for row in (ROOT/'SHA256SUMS').read_text().splitlines():
@@ -72,7 +73,12 @@ def visit(args):
     models=[]
     for text in args.model or []:
         name,*rest=text.split(',')
-        numbers=[float(x) for x in rest]
+        try:
+            numbers=[float(x) for x in rest]
+        except ValueError:
+            numbers=[0]
+        if len(numbers)==1 or len(numbers)>4:
+            raise ValueError('Use --model NAME to have it placed, or --model NAME,EAST,NORTH[,HEADING[,SCALE]] in meters and degrees')
         models.append(dict(name=name,**dict(zip(('east','north','az','scale'),numbers))))
     p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,models,args.online)
     if args.stops is not None:p['stops']=args.stops
@@ -111,6 +117,7 @@ def surface_plan(p, online):
         t.setdefault('id',g['parent'])
         # Fetch now what the renderer will need, so that rendering itself runs offline.
         run.chart_for(t,cam,p.get('width',640),air,online)
+        run.neighbor(g,t,0,online)
     heaven=run.night_sky(g,p,air,online,cam)
     light=run.lighting.resolve(g,{},air,heaven and heaven['ambient'])
     ground=None
@@ -181,7 +188,7 @@ def plan(args):
         spec=model if args.file else read(ROOT/FLYBYS[name])
         return dict(spec=spec,observer=flyby.resolve(spec,args.online),width=width)
     from observations import atlas,worlds
-    if placing or (name not in (*SURFACES,'survey','surface') and (name in {d['key'] for d in atlas.bodies().values()} or worlds.find(name))):
+    if placing or (name not in (*SURFACES,'survey','surface') and (name in {k for d in atlas.bodies().values() for k in (d['key'],*d.get('aliases',[]))} or worlds.find(name))):
         if args.file or args.target:
             raise ValueError('Use --look with a body name. Scene files hold their own place')
         p=visit(args)
@@ -197,7 +204,8 @@ def plan(args):
     elif name=='surface' and args.file:
         p=model
     else:
-        raise ValueError('Choose a recipe with list, or use surface --file PATH.')
+        from engine import guide
+        raise ValueError(f"Nothing here is called {name}. {guide.nearest(name)}")
     if args.target:
         if args.file or name=='survey':
             raise ValueError('Use compose in the scene JSON for custom framing.')
@@ -362,6 +370,10 @@ def run_job(args,p):
                         elapsed_s=round(time.monotonic()-start,2),versions=versions,
                         toolkit_sha256=hashlib.sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest(),
                         files={f.name:digest(f) for f in stage.iterdir() if f.is_file()})
+            if 'scene' in p:
+                from engine import guide
+                (stage/'notes.md').write_text(guide.notes(p,meta,report,args.repeat),encoding='utf-8')
+                report['files']['notes.md']=digest(stage/'notes.md')
             write(stage/'report.json',report)
             verify(stage,key)
             stage.rename(folder)
@@ -370,13 +382,13 @@ def run_job(args,p):
         print(json.dumps(report,separators=(',',':')))
     else:
         print(status,'|',report['summary'])
-        print(' '.join(str(folder/k) for k in report['images']))
+        print(' '.join(str(folder/k) for k in report['images']),'| caption and sources:' if 'notes.md' in report['files'] else '',folder/'notes.md' if 'notes.md' in report['files'] else '')
         if report['review']:
             print('REVIEW | '+' | '.join(report['review']))
     return 2 if report['review'] else 0
 
 
-def main():
+def parser():
     q=argparse.ArgumentParser(description=__doc__)
     q.add_argument('command',nargs='?',default='list')
     q.add_argument('argument',nargs='?')
@@ -400,19 +412,64 @@ def main():
     q.add_argument('--track',action='store_true',help='let the camera follow the stars during a long exposure')
     q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
     q.add_argument('--tilt',type=float,help='galaxy: 0 from above, 90 edge-on. Left out with --turn: as seen from Earth')
-    q.add_argument('--turn',type=float,help='galaxy: walk around it, in degrees')
     q.add_argument('--zoom',type=float,default=1.,help='galaxy: closer than the whole disk')
+    q.add_argument('--length',type=float,metavar='METERS',help='adopt: real length of the model')
+    q.add_argument('--turn',type=float,metavar='DEGREES',help='galaxy: walk around it. adopt: turn the model so that its front points to +y')
     q.add_argument('--days',type=float,default=180.)
     q.add_argument('--size',nargs=2,type=int,metavar=('W','H'))
     q.add_argument('--out',type=Path)
     for flag in ('strict','online','json','linear'):
         q.add_argument('--'+flag,action='store_true')
-    a=q.parse_args()
+    return q
+
+
+def expand(words):
+    """Put the options of a tested shot in place of its name."""
+    if words and (ROOT/'library/shots.json').exists():
+        for s in read(ROOT/'library/shots.json'):
+            if s['name']==words[0]:
+                return shlex.split(s['run'])+words[1:]
+    return words
+
+
+def main(words=None):
+    q=parser()
+    words=expand(sys.argv[1:] if words is None else words)
+    # `find` takes free text, so it does not go through the option parser.
+    if words[:1]==['find']:
+        from engine import guide
+        for kind,name,_,about,run in guide.find(' '.join(words[1:])):
+            print(f'{kind:5} {name} | {about} | {run}')
+        return 0
+    a=q.parse_args(words)
+    kept=[w for i,w in enumerate(words) if w!='--out' and (not i or words[i-1]!='--out')]
+    a.repeat='python solar.py '+shlex.join([w for i,w in enumerate(kept) if w!='--online' or w not in kept[:i]])
+    if a.command=='setup':
+        setup.install()
+        doctor()
+        print('Ready. Try: python solar.py shots')
+        return 0
+    if a.command=='shots':
+        from engine import guide
+        for s in guide.shots():
+            print(f"{s['name']} | {s['title']}")
+        print('Run one with python solar.py NAME. Add --plan to see numbers, --final for full quality, or any option to change it')
+        return 0
+    if a.command=='adopt':
+        from engine import adopt
+        if not a.argument or not a.extra:
+            raise ValueError('Use: adopt FILE.glb NAME --length METERS')
+        print(adopt.adopt(a.argument,a.extra,a.length,a.turn or 0.))
+        print(f'Fill in the TODO lines of library/models/{a.extra}/model.json, then: python solar.py check {a.extra}')
+        return 0
     if a.command=='list':
         from observations import atlas,worlds
+        from engine import models
+        print('Not sure? python solar.py find WORDS | python solar.py shots')
         print('Any place |',' '.join(d['key'] for d in atlas.bodies().values() if 'ground' in d),'| '+' '.join(f'{k}-{p}' for k,s in worlds.systems().items() for p in s['planets']))
         print('  python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online')
         print('Whole galaxies | python solar.py galaxy m51 --tilt 60 --turn 30 | names: python solar.py galaxy')
+        print('Models |',' '.join(sorted(p.parent.name for p in models.LIBRARY.glob('*/model.json'))),'| add --model NAME')
         print('Surface presets |',' '.join(SURFACES),'| survey | surface --file JOB.json | flyby | voyager | artemis [online first run]')
         for k,v in studies.NOTES.items():
             print(k,'|',v,'[online]' if k in studies.NETWORK else '')
@@ -438,7 +495,7 @@ def main():
         if not a.argument or not a.look:
             raise ValueError('Use: scout BODY --look TARGET [--at LAT EAST] [--utc START] [--days N] --online')
         d,t=atlas.body(a.argument),atlas.body(a.look)
-        start=a.utc or datetime.now(timezone.utc).strftime('%Y-%m-%dT00:00Z')
+        start=a.utc or place.begin(d)
         for r in place.suggest(d,t,start,place.site(d,a.at) if a.at else None,a.online,a.days)[:6]:
             print(f"--at {r['lat']:g} {r['east']:g} --utc {r['utc']} | Sun {r['sun_el']} deg | {t['name']} {r['target_el']} deg high, {r['diameter_deg']} deg wide, {r['lit']:.0%} lit")
         return 0
@@ -486,6 +543,7 @@ def main():
 
 
 if __name__=='__main__':
+    setup.enter()
     try:
         sys.exit(main())
     except (ValueError,TypeError,KeyError,IndexError,OSError,ImportError,RuntimeError,StopIteration) as error:
