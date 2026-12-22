@@ -1,0 +1,65 @@
+{
+ "title": "Southern Pinwheel (M83)",
+ "magnitude": 7.34,
+ "center": {
+  "ra": 204.2538,
+  "dec": -29.8658,
+  "distance_kpc": 4660
+ },
+ "tilt": {
+  "inclination_deg": 24,
+  "position_angle_deg": 45,
+  "near_side_deg": 315
+ },
+ "images": {
+  "radius_kpc": 7.4,
+  "pixel_arcsec": 0.3,
+  "hubble": {
+   "uvis-f438w": "https://archive.stsci.edu/pub/hlsp/m83mos/hlsp_m83mos_hst_wfc3-uvis_m83-mosaic_f438w_v1_drc-sci.fits",
+   "uvis-f547m": "https://archive.stsci.edu/pub/hlsp/m83mos/hlsp_m83mos_hst_wfc3-uvis_m83-mosaic_f555w-f547m_v1_drc-sci.fits",
+   "uvis-f814w": "https://archive.stsci.edu/pub/hlsp/m83mos/hlsp_m83mos_hst_wfc3-uvis_m83-mosaic_f814w_v1_drc-sci.fits",
+   "h-alpha": "https://archive.stsci.edu/pub/hlsp/m83mos/hlsp_m83mos_hst_wfc3-uvis_m83-mosaic_f657n_v1_drc-sci.fits"
+  },
+  "h_alpha": {
+   "zero_point": 22.33,
+   "width_nm": 12.1,
+   "gain": 0.012
+  },
+  "faintest": 22.9,
+  "survey": "photographs"
+ },
+ "disk": {
+  "length_kpc": 2.58,
+  "old_Lsun_pc2": 215.6,
+  "young_Lsun_pc2": 116.1,
+  "thick_Lsun_pc2": 0
+ },
+ "bulge_Lsun": 0,
+ "halo_Lsun": 0,
+ "dust_mag_kpc": 5,
+ "maps": {
+  "radius_kpc": 7.4,
+  "top_Lsun_pc2": 18739.163,
+  "soft_Lsun_pc2": 6.246388,
+  "dust_top": 3.5,
+  "balls": [
+   {
+    "at_kpc": [
+     0,
+     0
+    ],
+    "radius_kpc": 0.45
+   }
+  ]
+ },
+ "source": "https://archive.stsci.edu/prepds/m83mos/",
+ "credit": "Images: NASA, ESA, STScI. Hubble mosaic: Blair et al. 2014. Surroundings: Digitized Sky Survey (STScI, Palomar and UK Schmidt plates). Distance: Tully et al. 2013. Tilt: Heald et al. 2016",
+ "assumptions": [
+  "Depth is modeled: old stars 280 pc thick, young stars, gas and dust in thin layers with random relief, and a round bulge.",
+  "The dust comes from reddening, on top of a smooth layer that is typical for spirals.",
+  "Which side is nearer follows from the rotation and from arms that trail.",
+  "Places hidden behind foreground stars are filled from the same distance to the center.",
+  "The Hubble mosaic is sharp, the outer disk only as sharp as a photograph from the ground."
+ ],
+ "license": "Maps: CC BY-NC-SA 4.0, because they contain Digitized Sky Survey plates. No commercial use"
+}

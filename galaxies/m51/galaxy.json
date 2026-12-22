@@ -1,0 +1,81 @@
+{
+ "title": "Whirlpool Galaxy (M51)",
+ "magnitude": 8.3,
+ "center": {
+  "ra": 202.4696,
+  "dec": 47.1952,
+  "distance_kpc": 8580
+ },
+ "tilt": {
+  "inclination_deg": 22,
+  "position_angle_deg": 173,
+  "near_side_deg": 83
+ },
+ "images": {
+  "radius_kpc": 16.0,
+  "counts_per_arcsec": 0.05,
+  "pixel_arcsec": 0.2,
+  "hubble": {
+   "acs-f435w": "https://archive.stsci.edu/pub/hlsp/m51/version1/h_m51_b_s20_drz_sci.fits",
+   "acs-f555w": "https://archive.stsci.edu/pub/hlsp/m51/version1/h_m51_v_s20_drz_sci.fits",
+   "acs-f814w": "https://archive.stsci.edu/pub/hlsp/m51/version1/h_m51_i_s20_drz_sci.fits",
+   "h-alpha": "https://archive.stsci.edu/pub/hlsp/m51/version1/h_m51_h_s20_drz_sci.fits"
+  },
+  "h_alpha": {
+   "zero_point": 22.365,
+   "width_nm": 7.8,
+   "gain": 0.012
+  },
+  "companions": [
+   {
+    "ra": 202.4983,
+    "dec": 47.2661,
+    "radius_kpc": 3.2
+   }
+  ],
+  "clean_kpc": 10.0,
+  "faintest": 24.6,
+  "survey": "photographs"
+ },
+ "disk": {
+  "length_kpc": 2.13,
+  "old_Lsun_pc2": 788.4,
+  "young_Lsun_pc2": 424.5,
+  "thick_Lsun_pc2": 0
+ },
+ "bulge_Lsun": 0,
+ "halo_Lsun": 0,
+ "dust_mag_kpc": 5,
+ "maps": {
+  "radius_kpc": 16.0,
+  "top_Lsun_pc2": 5105.774,
+  "soft_Lsun_pc2": 1.701925,
+  "dust_top": 3.5,
+  "balls": [
+   {
+    "at_kpc": [
+     0,
+     0
+    ],
+    "radius_kpc": 0.25
+   },
+   {
+    "at_kpc": [
+     -10.183,
+     -4.518
+    ],
+    "radius_kpc": 3.2
+   }
+  ]
+ },
+ "source": "https://archive.stsci.edu/prepds/m51/",
+ "credit": "Images: NASA, ESA, STScI. Hubble mosaic: S. Beckwith and the Hubble Heritage Team. Surroundings: Digitized Sky Survey (STScI, Palomar and UK Schmidt plates). Distance: McQuinn et al. 2016. Tilt: Colombo et al. 2014",
+ "assumptions": [
+  "Depth is modeled: old stars 280 pc thick, young stars, gas and dust in thin layers with random relief, and a round bulge.",
+  "The dust comes from reddening, on top of a smooth layer that is typical for spirals.",
+  "Which side is nearer follows from the rotation and from arms that trail.",
+  "Places hidden behind foreground stars are filled from the same distance to the center.",
+  "The Hubble mosaic is sharp, the outer disk only as sharp as a photograph from the ground."
+ ],
+ "license": "Maps: CC BY-NC-SA 4.0, because they contain Digitized Sky Survey plates. No commercial use"
+}

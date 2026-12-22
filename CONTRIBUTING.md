@@ -16,7 +16,7 @@ Not building it yourself? [Open a request](https://github.com/TiLe08/Solar-Rende
 | Ready weather | `library/weather/NAME.json` | `python solar.py new weather NAME` | `--weather NAME` renders |
 | The air of a world | `air` in its `body.json` | [guides/weather.md](guides/weather.md) | Its sky has the color seen by a lander |
 | A nebula | `library/nebulas/NAME.json` | `python solar.py new nebula NAME` | A planet near it shows its shape, and the checker finds its published magnitude |
-| A galaxy | `galaxies/NAME/galaxy.json` | `python solar.py new galaxy NAME` | A planet beside it shows it with the right tilt and total light |
+| A galaxy | `galaxies/NAME/galaxy.json` | `python solar.py new galaxy NAME` | `check` compares its light with published photometry. Look at it from above, tilted and edge-on |
 | A body the toolkit lacks | `bodies/NAME/body.json` | `python solar.py new body NAME` | It works as a place and as a sky object |
 | An asteroid or comet | `bodies/NAME/body.json` | `python solar.py new asteroid NAME` | Same, and its orbit agrees with JPL Horizons |
 | A picture others should be able to repeat | `library/shots.json` | copy a line | `python solar.py NAME` renders it |
@@ -52,7 +52,9 @@ The numbers after the name are meters east, meters north, and the heading in deg
 
 ## Nebulas and galaxies
 
-Both are models with measured totals. State position, distance, size and brightness from one source, and list the random structure under `assumptions`. A nebula takes `shell` (0 to 1, a hollow ball), `filaments`, `oxygen` (blue-green middle) and `dust`. A galaxy takes scale length, light per square parsec at the center, dust and arms. `tilt` holds the inclination, the position angle of the long axis and the side of the disk nearer to us.
+A real galaxy is built from telescope images with one command. [galaxies/README.md](galaxies/README.md) says how.
+
+Nebulas are models with measured totals. State position, distance, size and brightness from one source, and list the random structure under `assumptions`. A nebula takes `shell` (0 to 1, a hollow ball), `filaments`, `oxygen` (blue-green middle) and `dust`.
 
 ## Worlds around other stars
 

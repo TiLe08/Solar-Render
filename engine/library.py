@@ -141,6 +141,18 @@ def check_galaxy(name):
     g = galaxy.galaxies()[name]
     text(g, 'title', 'credit', 'source')
     need(g.get('assumptions'), 'list what is assumed, not measured')
+    if 'images' in g:
+        need('maps' in g, 'run python galaxies/build.py '+name)
+        for k in ('light.jpg', 'dust.jpg'):
+            need((ROOT/'galaxies'/name/k).exists(), 'missing '+k)
+    if 'magnitude' in g:
+        # The light in the map against photometry. A third of a galaxy's light can lie beyond the map.
+        from galaxies.build import read_maps
+        light, _, radius = read_maps(name)
+        total = float(light[..., 1].sum(dtype='f8'))*(2000*radius/len(light))**2
+        seen = 4.83-2.5*log10(total)+5*log10(g['center']['distance_kpc']*100)
+        need(abs(seen-g['magnitude']) < .65, f'the map has magnitude {seen:.2f}, published is {g["magnitude"]}')
+        return f"magnitude {seen:.2f}, published {g['magnitude']}, {g['center']['distance_kpc']} kpc away, from telescope images"
     d = g['disk']
     need(0 < d['length_kpc'] < 20 and min(d['old_Lsun_pc2'], d['young_Lsun_pc2'], g['bulge_Lsun']) >= 0, 'check the disk')
     total = 6.283*(d['length_kpc']*1000)**2*(d['old_Lsun_pc2']+d['young_Lsun_pc2']+.64*d['thick_Lsun_pc2'])+g['bulge_Lsun']+g['halo_Lsun']
@@ -231,9 +243,10 @@ TEMPLATES = dict(
         title='TODO', place=dict(ra=0., dec=0., distance_pc=1000.), magnitude=6., radius_pc=1., luminosity_Lsun=3404., oxygen=.4, dust=.4,
         filaments=.3, shell=0, rgb=[1., .13, .27], seed=1, source='TODO address', credit='TODO', assumptions=['TODO'])),
     galaxy=('galaxies/{}/galaxy.json', dict(
-        title='TODO', center=dict(ra=0., dec=0., distance_kpc=1000.), tilt=dict(inclination_deg=0., position_angle_deg=0., near_side_deg=90.),
-        disk=dict(length_kpc=3., old_Lsun_pc2=300., young_Lsun_pc2=100., thick_Lsun_pc2=60.), bulge_Lsun=3e9, halo_Lsun=5e8, dust_mag_kpc=15.,
-        arms=dict(pitch_deg=12., phase_deg=0., ring_kpc=0), color_BV=dict(old=.85, young=.05, thick=.8, bulge=1., halo=.65),
+        title='TODO', magnitude=9., center=dict(ra=0., dec=0., distance_kpc=1000.), tilt=dict(inclination_deg=0., position_angle_deg=0., near_side_deg=90.),
+        images=dict(radius_kpc=15., pixel_arcsec=.5, faintest=24.8, survey='photographs',
+                    profile=dict(disk_Lsun=2e10, length_kpc=3., disk_BV=.6, bulge_Lsun=3e9, bulge_half_light_kpc=.8, bulge_BV=.9)),
+        disk=dict(length_kpc=3., old_Lsun_pc2=300., young_Lsun_pc2=100., thick_Lsun_pc2=0.), bulge_Lsun=0, halo_Lsun=0, dust_mag_kpc=5.,
         source='TODO address of the paper', credit='TODO', assumptions=['TODO'])),
     body=('bodies/{}/body.json', dict(
         id=0, name='TODO', parent=10, disk=dict(color=[.4, .4, .4]),

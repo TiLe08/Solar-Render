@@ -36,8 +36,10 @@ def index():
     for p in sorted((ROOT/'library/exomoons').glob('*.json')):
         m = json.loads(p.read_text(encoding='utf-8'))
         yield 'exomoon', p.stem, m['title']+' exomoon habitable alien', m['title'], f'"world": {{"name": "{p.stem}"}} in a scene, see guides/exomoons.md'
-    for k, title in dict(home='the Sun seen from another star', **{k: g['title'] for k, g in galaxy.galaxies().items()}, **{k: n['title'] for k, n in galaxy.nebulas().items()}).items():
+    for k, title in dict(home='the Sun seen from another star', **{'milky-way': 'Milky Way', 'andromeda': 'Andromeda galaxy'}, **{k: n['title'] for k, n in galaxy.nebulas().items()}).items():
         yield 'sky', k, title+(' nebula' if k in galaxy.nebulas() else ''), title, f'python solar.py trappist-1-e --look {k}'
+    for k, g in galaxy.galaxies().items():
+        yield 'galaxy', k, g['title']+' galaxy spiral from outside any side', g['title']+' from any side', f'python solar.py galaxy {k} --tilt 50 --turn 30'
     for p in sorted(models.LIBRARY.glob('*/model.json')):
         m = json.loads(p.read_text(encoding='utf-8'))
         yield 'model', p.parent.name, m['title']+' '+m.get('words', '')+' 3d model', f"{m['title']}, {m['size_m'][1]:g} m long", f'add --model {p.parent.name}'
@@ -48,7 +50,7 @@ def index():
             yield kind, p.stem, f'{title} {kind}', title[:90], f'add --weather {p.stem}' if kind == 'weather' else f'"type": "{p.stem}" under clouds, see guides/weather.md'
     for k, v in studies.NOTES.items():
         yield 'study', k, v+' '+studies.guide(k), v, f'python solar.py {k}'+(' --online' if k in studies.NETWORK else '')
-    for p in [*sorted((ROOT/'guides').glob('*.md')), ROOT/'CONTRIBUTING.md', ROOT/'observations/README.md']:
+    for p in [*sorted((ROOT/'guides').glob('*.md')), ROOT/'CONTRIBUTING.md', ROOT/'observations/README.md', ROOT/'galaxies/README.md']:
         heads = ' '.join(x.strip('# ') for x in p.read_text(encoding='utf-8').splitlines() if x.startswith('#'))
         yield 'guide', p.stem.lower(), heads, heads[:70], f'read {p.relative_to(ROOT)}'
 

@@ -1,14 +1,92 @@
 {
  "title": "Andromeda galaxy",
- "center": {"ra": 10.6847, "dec": 41.2688, "distance_kpc": 765},
- "tilt": {"inclination_deg": 77, "position_angle_deg": 38, "near_side_deg": 308},
- "disk": {"length_kpc": 5.5, "old_Lsun_pc2": 75, "young_Lsun_pc2": 16, "thick_Lsun_pc2": 9},
- "bulge_Lsun": 8.0e9,
- "halo_Lsun": 2.0e9,
+ "magnitude": 3.27,
+ "center": {
+  "ra": 10.6847,
+  "dec": 41.2688,
+  "distance_kpc": 765
+ },
+ "tilt": {
+  "inclination_deg": 77,
+  "position_angle_deg": 38,
+  "near_side_deg": 308
+ },
+ "images": {
+  "radius_kpc": 22.0,
+  "pixel_arcsec": 4.0,
+  "faintest": 25.4,
+  "bulge_kpc": 2.2,
+  "clean_kpc": 21.0,
+  "survey": "photographs",
+  "plates": "poss1",
+  "profile": {
+   "disk_Lsun": 23000000000.0,
+   "length_kpc": 5.5,
+   "disk_BV": 0.75,
+   "bulge_Lsun": 8400000000.0,
+   "bulge_half_light_kpc": 1.0,
+   "bulge_BV": 0.95
+  },
+  "erase": [
+   {
+    "ra": 10.0921,
+    "dec": 41.6853,
+    "arcsec": 620,
+    "what": "M110"
+   },
+   {
+    "ra": 10.6743,
+    "dec": 40.8652,
+    "arcsec": 260,
+    "what": "M32"
+   }
+  ]
+ },
+ "disk": {
+  "length_kpc": 5.5,
+  "old_Lsun_pc2": 75,
+  "young_Lsun_pc2": 16,
+  "thick_Lsun_pc2": 9
+ },
+ "bulge_Lsun": 8000000000.0,
+ "halo_Lsun": 2000000000.0,
  "dust_mag_kpc": 3.5,
- "arms": {"pitch_deg": 8, "phase_deg": 0, "ring_kpc": 10.5},
- "color_BV": {"old": 0.95, "young": 0.1, "thick": 0.9, "bulge": 1.0, "halo": 0.75},
+ "arms": {
+  "pitch_deg": 8,
+  "phase_deg": 0,
+  "ring_kpc": 10.5
+ },
+ "color_BV": {
+  "old": 0.95,
+  "young": 0.1,
+  "thick": 0.9,
+  "bulge": 1.0,
+  "halo": 0.75
+ },
+ "maps": {
+  "radius_kpc": 22.0,
+  "top_Lsun_pc2": 4687.75901,
+  "soft_Lsun_pc2": 1.562587,
+  "dust_top": 3.5,
+  "balls": [
+   {
+    "at_kpc": [
+     0,
+     0
+    ],
+    "radius_kpc": 2.2
+   }
+  ]
+ },
  "source": "https://arxiv.org/abs/0906.4821",
- "credit": "Scale length 5.5 kpc and 2.65e10 solar luminosities: Yin et al. 2009. Tilt: RC3 and the dust lanes on the north-western side",
- "assumptions": ["The bulge has the shape of the Milky Way's bar.", "The arms follow the bright ring at 10 kpc. Clouds and knots are random."]
+ "credit": "Images: Digitized Sky Survey (STScI, Palomar and UK Schmidt plates), Palomar Observatory Sky Survey I. Scale length 5.5 kpc and 2.65e10 solar luminosities: Yin et al. 2009. Tilt: RC3",
+ "assumptions": [
+  "Depth is modeled: old stars 280 pc thick, young stars, gas and dust in thin layers with random relief, and a round bulge.",
+  "The dust comes from reddening, on top of a smooth layer that is typical for spirals.",
+  "The view from inside uses a model with random clouds.",
+  "Places hidden behind foreground stars are filled from the same distance to the center.",
+  "Brightness on the photographic plates is scaled to the published profile.",
+  "The profile holds a fifth more light than we receive, because the tilted disk hides part of it behind its own dust."
+ ],
+ "license": "Maps: CC BY-NC-SA 4.0, because they contain Digitized Sky Survey plates. No commercial use"
 }
