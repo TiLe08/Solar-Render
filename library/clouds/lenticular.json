@@ -1,0 +1,12 @@
+{
+ "title": "Lens cloud in the wave behind a mountain",
+ "form": "lens",
+ "cover": 0.04,
+ "base_m": 3200,
+ "thickness_m": 1400,
+ "cell_m": 6000,
+ "extinction_per_m": 0.02,
+ "bumps": 0.1,
+ "assumptions": ["Shape and place of each cloud are invented", "It is not tied to a real mountain. Give it a direction with \"at\""],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

@@ -1,0 +1,566 @@
+"""Landscapes of present-day Earth: real terrain, ground color, trees, weather, Sun, Moon and stars.
+
+scene() makes a job from place and time, plan() resolves everything and downloads what is
+missing, draw() renders it. The renderer itself is engine/earth/main.cpp.
+"""
+from datetime import datetime
+import hashlib
+import json
+from math import asin, atan2, cos, degrees, exp, radians, sin, tan
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+import numpy as np
+from PIL import Image, PngImagePlugin
+
+from engine import framing, lighting, models, skies
+from observations import atlas, earth, satellite, sky, stars, weather
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT/'engine/earth'
+BEND = 1/.87  # Average refraction makes the ground look this much less curved.
+EVERGREEN, NEEDLES, DECIDUOUS = {3, 6}, {3: 1., 4: 1., 5: 0., 6: 0., 18: .5, 19: .5}, {4, 5, 18, 19}
+SETTINGS = dict(aod=(0, 3), eye=(.05, 500), grass_height=(0, 3), grass=(0, 2), stones=(0, 4), roughness=(0, 3), snowfall=(0, 1),
+                needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20), stone_share=(0, .5), massive=(0, 1), scrub=(0, 2))
+WEATHER = dict(cloud_low=(0, 1), cloud_mid=(0, 1), cloud_high=(0, 1), cloud_base_m=(50, 12000), wind_m_s=(0, 60), wind_from=(0, 360),
+               temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20), rain_mm_h=(0, 200),
+               dust_optical_depth=(0, 8))
+QUALITY = dict(preview=(640, 4), standard=(1200, 9), final=(1920, 20))
+
+
+def number(v, lo, hi, name):
+    if type(v) not in (int, float) or not np.isfinite(v) or not lo <= v <= hi:
+        raise ValueError(f'{name} is a number from {lo:g} to {hi:g}')
+
+
+def validate(p):
+    known = {'name', 'landscape', 'lat', 'east', 'utc', 'camera', 'compose', 'weather', 'color', 'models', 'width', 'height', 'spp', 'seed',
+             'notes', 'linear', *SETTINGS}
+    if set(p)-known:
+        raise ValueError(f'Unknown Earth settings {sorted(set(p)-known)}')
+    if p.get('landscape') != 'earth':
+        raise ValueError('An Earth scene needs "landscape": "earth"')
+    number(p.get('lat'), -80, 84, 'lat')
+    number(p.get('east'), -360, 360, 'east')
+    datetime.strptime(p['utc'], '%Y-%m-%dT%H:%MZ')
+    for k, (lo, hi) in SETTINGS.items():
+        if k in p:
+            number(p[k], lo, hi, k)
+    w = p.get('weather', 'real')
+    check_weather(w)
+    if p.get('color', 'season') not in ('season', 'year'):
+        raise ValueError('color is season (satellite passes near the date) or year (cloud-free yearly mean)')
+    if 'camera' in p and 'compose' in p:
+        raise ValueError('Use compose or camera, never both')
+    if 'compose' in p and (set(p['compose'])-{'target', 'view'} or p['compose'].get('target') not in (10, 301, 'milky-way')):
+        raise ValueError('compose has target (10 for the Sun, 301 for the Moon, or milky-way) and view')
+    cam = p.get('camera', {})
+    if set(cam)-{'az', 'el', 'hfov'}:
+        raise ValueError('camera has az, el and hfov')
+    for k, lo, hi in (('az', -360, 360), ('el', -90, 90), ('hfov', 1, 120)):
+        if k in cam:
+            number(cam[k], lo, hi, k)
+    for k, lo, hi in (('width', 64, 8192), ('height', 64, 8192), ('spp', 1, 256), ('seed', 0, 2**32-1)):
+        if k in p:
+            if type(p[k]) is not int:
+                raise ValueError(k+' is a whole number')
+            number(p[k], lo, hi, k)
+
+
+def check_weather(w):
+    """Weather of a scene on Earth: real, clear, a preset name, or settings."""
+    if isinstance(w, str) and w not in ('real', 'clear'):
+        w = skies.preset(w)
+    if w not in ('real', 'clear'):
+        if not isinstance(w, dict) or set(w)-{*WEATHER, 'clouds', 'fog'}:
+            raise ValueError(f"weather is real, clear, {', '.join(skies.names(skies.WEATHER))}, or an object with some of clouds, fog, {', '.join(sorted(WEATHER))}")
+        for k, v in w.items():
+            if k == 'clouds':
+                skies.check_clouds(v)
+            elif k == 'fog':
+                skies.check_fog(v)
+            else:
+                number(v, *WEATHER[k], k)
+
+
+def scene(at, utc, look=None, view='landscape', lens=None, placed=(), stops=None, weather='real'):
+    """A complete job from the command line options."""
+    if not at or not utc:
+        raise ValueError('An Earth landscape needs --at LAT EAST (or a named place) and --utc')
+    from engine import place
+    lat, east = place.site(atlas.body('earth'), at)
+    p = dict(name='earth', landscape='earth', lat=lat, east=east, utc=utc, weather=weather)
+    if lens:
+        p['camera'] = dict(zip(('az', 'el', 'hfov'), lens))
+    elif look:
+        targets = {'sun': 10, 'moon': 301, 'milky-way': 'milky-way'}
+        if look not in targets:
+            raise ValueError('From the ground on Earth --look takes sun, moon or milky-way. Planets appear as points of light at night')
+        p['compose'] = dict(target=targets[look], view=view)
+    if placed:
+        p['models'] = list(placed)
+    if stops is not None:
+        p['stops'] = stops
+    return p
+
+
+def lifted(el, pressure, celsius):
+    """Apparent elevation after refraction, Saemundsson 1986."""
+    if el < -2:
+        return el
+    return el+1.02/tan(radians(el+10.3/(el+5.11)))/60*pressure/1010*283/(273+celsius)
+
+
+def raised(body, air):
+    """A sky object moved to where refraction shows it, with the flattening of its disk."""
+    q, r = dict(body), body['diameter']/2
+    top, low = (lifted(body['el']+s*r, *air) for s in (1, -1))
+    q['true_el'], q['el'] = body['el'], lifted(body['el'], *air)
+    q['squash'] = max(.5, (top-low)/(2*r))
+    return q
+
+
+AZIMUTHS = np.arange(0, 360, 6)
+
+
+def horizon(levels, start, stop, x=0., y=0.):
+    """Highest terrain angle in degrees for each azimuth, between two distances from a spot in m."""
+    n = earth.SIZE//2
+    out = np.full(len(AZIMUTHS), -90.)
+    here = height(levels, x, y)+1.6
+    a = np.radians(AZIMUTHS)[:, None]
+    for lv in levels:
+        half = lv['step']*(n-2)-max(abs(x), abs(y))
+        if half <= start:
+            continue
+        d = np.geomspace(max(half*.1, start), half, 160)
+        d = d[d < stop]
+        if not len(d):
+            continue
+        i = np.round((x+d*np.sin(a))/lv['step']).astype(int)+n
+        j = np.round((y+d*np.cos(a))/lv['step']).astype(int)+n
+        z = lv['z'][j, i]-here-d*d/(2*6371000*BEND)
+        out = np.maximum(out, np.degrees(np.arctan2(z, d)).max(1))
+    return out
+
+
+def height(levels, x, y):
+    lv = levels[0] if max(abs(x), abs(y)) < 1000 else levels[1]
+    n = earth.SIZE//2
+    return float(lv['z'][round(y/lv['step'])+n, round(x/lv['step'])+n])
+
+
+def rate(levels, sun=None, x=0., y=0.):
+    """How much each direction shows: distant peaks that no near slope hides, or an open view."""
+    near, far = horizon(levels, 15, 1200, x, y), horizon(levels, 1200, 1e9, x, y)
+
+    def spread(v):
+        return np.convolve(np.r_[v[-3:], v, v[:3]], np.ones(7)/7, 'valid')
+    score = spread(np.clip(far, 0, 15)-1.5*np.maximum(0, near-far))
+    if sun:
+        # Light from the side or behind shows more than a view into the glare.
+        score = score-1.5*np.maximum(0, np.cos(np.radians(AZIMUTHS-sun['az'])))
+    return score, np.maximum(0, spread(np.maximum(near, far)))
+
+
+def choose(levels, sun):
+    score, skyline = rate(levels, sun)
+    best = int(np.argmax(score))
+    return dict(az=float(AZIMUTHS[best]), el=float(min(18, max(1.5, skyline[best]*.45))), hfov=62.)
+
+
+def viewpoints(lat, east, online=False, most=5):
+    """Spots within 900 m with the freest view of distant relief. A few meters decide what a hill hides."""
+    levels, _, _ = earth.land(lat, east, online)
+    n, lv, found = earth.SIZE//2, levels[1], []
+    for r in (0, 50, 110, 190, 290, 410, 560, 730, 900):
+        for a in np.radians(np.arange(0, 360, 360/max(1, min(24, r//12)))):
+            x, y = r*sin(a), r*cos(a)
+            i, j = round(x/lv['step'])+n, round(y/lv['step'])+n
+            z = lv['z'][j-1:j+2, i-1:i+2]
+            slope = np.hypot(z[1, 2]-z[1, 0], z[2, 1]-z[0, 1])/(2*lv['step'])
+            if slope > .45 or lv['cover'][j, i] in (earth.FOREST, earth.WATER, earth.BUILT):
+                continue
+            score, _ = rate(levels, None, x, y)
+            best = int(np.argmax(score))
+            found.append((float(score[best])-2*slope, x, y, int(AZIMUTHS[best]), r))
+    found.sort(reverse=True)
+    out = []
+    for score, x, y, az, r in found:
+        if all((x-q['x'])**2+(y-q['y'])**2 > 150**2 for q in out):
+            la, ea = earth.geodetic(lat, east, np.array([x]), np.array([y]))
+            out.append(dict(lat=round(float(la[0]), 5), east=round(float(ea[0]), 5), elevation_m=round(height(levels, x, y)), az=az, away_m=r, score=round(score, 1), x=x, y=y))
+        if len(out) == most:
+            break
+    return out
+
+
+def forecast(p, online, notes):
+    """Weather for the job: measured by default, then the changes the job asks for."""
+    w = p.get('weather', 'real')
+    calm = dict(cloud_low=0., cloud_mid=0., cloud_high=0., cloud_base_m=None, cloud_water_kg_m2=.05, wind_m_s=3., wind_from=270.,
+                temperature_c=15., humidity=.5, pressure_hpa=None, ozone_du=300, snow_depth_m=0., rain_mm_h=0., model_ground_m=0.,
+                tall_type=0, low_type=0, tall_leaf_area=3., low_leaf_area=2., source=None)
+    try:
+        real = weather.at(p['lat'], p['east'], p['utc'], online)
+    except weather.Offline:
+        raise
+    except ValueError as why:
+        notes.append(f'no recorded weather, clear sky assumed ({why})')
+        real = calm
+    if w == 'clear':
+        notes.append('clouds removed on request')
+        return dict(real, cloud_low=0., cloud_mid=0., cloud_high=0., rain_mm_h=0., clouds=[])
+    if isinstance(w, str) and w != 'real':
+        notes.append(f'weather is the preset {w}, not the recorded weather')
+        w = dict(skies.preset(w), rain_mm_h=0., snow_depth_m=skies.preset(w).get('snow_depth_m', 0.))
+    elif isinstance(w, dict):
+        notes.append('weather changed on request: '+', '.join(sorted(w)))
+        if 'clouds' in w:
+            w = dict(dict(rain_mm_h=0.), **w)
+    if isinstance(w, dict):
+        real = dict(real, **w)
+    return real
+
+
+def kinds(w, elevation, lat):
+    """Cloud types that fit the record: cover, base, liquid water, rain and stored storm energy."""
+    out = []
+    water, wet = w['cloud_water_kg_m2'] or .06, w['rain_mm_h']
+    low, mid, high = w['cloud_low'], w['cloud_mid'], w['cloud_high']
+    if low > .04:
+        base = max(w['model_ground_m']+(w['cloud_base_m'] or 1000), elevation+(180 if low > .82 else 700))
+        if wet > .3 and (w.get('cape_j_kg') or 0) > 900 and w['temperature_c'] > 8:
+            out.append(dict(type='cumulonimbus', base_asl_m=base, cover=min(.3, .3*low)))
+        if low > .7 and wet > .3 and mid > .5:
+            out.append(dict(type='nimbostratus', base_asl_m=base, cover=low, optical_depth=min(80, max(15, 150*water))))
+        elif low > .7:
+            out.append(dict(type='stratocumulus', base_asl_m=base, cover=low, optical_depth=min(40, max(6, 150*water))))
+        else:  # The more heaps there are, the wider and taller the largest.
+            out.append(dict(type='cumulus', base_asl_m=base, cover=low, thickness_m=700+1300*low, cell_m=1300+2600*low))
+    if mid > .06:
+        base = 3600-600*(abs(lat) > 55)
+        if not out and w['cloud_base_m']:  # The lowest cloud in the record is this one.
+            base = min(6500, max(base, w['model_ground_m']+w['cloud_base_m']))
+        top = 0
+        for c in out:
+            if c['type'] != 'cumulonimbus':
+                top = c['base_asl_m']+c.get('thickness_m', skies.kind(c['type'])['thickness_m'])+500
+        base = max(base, elevation+700, top)
+        # Optical depth 1.5 x water / (density x 8 micron drops), for the cloudy part of the sky.
+        tau = min(25, max(2.5, 190*water/mid)) if not out else 6 if mid < .9 else 12
+        out.append(dict(type='altocumulus', base_asl_m=base, cover=mid, optical_depth=tau))
+    if high > .06:
+        out.append(dict(type='cirrus', base_asl_m=max(7200+4200*cos(radians(lat))**2, elevation+2500), cover=high))
+    return out
+
+
+def atmosphere(w, elevation, lat, notes):
+    """Everything in the air: cloud layers, fog, and what falls near the camera."""
+    chosen = 'clouds' in w
+    clouds = w['clouds'] if chosen else kinds(w, elevation, lat)
+    mist = w.get('fog')
+    if mist is None and not chosen and w['cloud_low'] > .5 and (w['cloud_base_m'] or 1e4) < 100 and w['humidity'] > .93:
+        mist = dict(visibility_m=400, depth_m=80, patchy=.4)
+        notes.append('the weather record puts cloud on the ground here, so fog is drawn. Its density and depth are assumed')
+    rows, full = skies.layers(clouds, elevation, w['temperature_c'], w['rain_mm_h'] if w['rain_mm_h'] >= .1 else 0.)
+    rate = max([c.get('rain_mm_h', 0.) for c in full], default=0.)
+    if w['rain_mm_h'] >= .1 and not full:
+        notes.append('rain is recorded without cloud and not drawn')
+    elif rate and not chosen:
+        notes.append(f"{'snow' if w['temperature_c'] < 1 else 'rain'} is drawn at the recorded mean of {w['rain_mm_h']} mm per hour. Where the showers stand is invented")
+    return dict(clouds=rows, layers=[{k: v for k, v in c.items() if k != 'rains'} for c in full], fog=skies.fog(mist, elevation), drops=[rate, float(w['temperature_c'] < 1)])
+
+
+def ground(p, online, notes):
+    """Terrain with the color of the season, or of the yearly mean."""
+    levels, singles, land = earth.land(p['lat'], p['east'], online)
+    passes = None
+    if p.get('color', 'season') == 'season':
+        try:
+            passes = earth.season(levels, p['lat'], p['east'], p['utc'], online)
+        except satellite.Offline:
+            raise
+        except ValueError as why:
+            notes.append(f'yearly mean color ({why})')
+    if passes and passes['covered'][0] < .5:
+        notes.append('clouds or darkness hid most of the ground around this date, so its color is the yearly mean')
+    return levels, singles, land, passes
+
+
+def plan(p, online=False):
+    """Everything the renderer needs except the arrays, as plain data."""
+    validate(p)
+    notes = []
+    request = dict(body=399, lat=p['lat'], east=p['east'], utc=p['utc'], targets=[dict(id=301)])
+    g = sky.custom(request, online)
+    w = forecast(p, online, notes)
+    levels, singles, land, passes = ground(p, online, notes)
+    n = earth.SIZE//2
+    elevation = float(levels[0]['z'][n, n])
+    pressure = w['pressure_hpa'] or 1013.25*exp(-elevation/8400)
+    air = (pressure, w['temperature_c'])
+    sun, moon = raised(g['sun'], air), raised(g['targets'][0], air)
+    shown = dict(g, sun=sun, targets=[moon], planet=None)
+    width = p.get('width', 640)
+    height = p.get('height', round(width*.8))
+    if p.get('compose', {}).get('target') == 'milky-way':
+        # The bright middle of the Milky Way.
+        x, y, z = stars.GALACTIC[0]@stars.orientation(g, online)[4].T
+        cam = dict(az=degrees(atan2(x, y)) % 360, el=degrees(asin(z)), hfov=70.)
+        if cam['el'] < 8 or sun['el'] > -12:
+            raise ValueError(f"The middle of the Milky Way stands at {cam['el']:.0f} degrees and the Sun at {sun['el']:.0f}. It needs more than 8 and less than -12")
+        cam['el'] = min(cam['el'], 32.)
+    elif 'compose' in p:
+        target = p['compose']['target']
+        body = sun if target == 10 else moon
+        if body['el'] < -.3:
+            raise ValueError(f"The {'Sun' if target == 10 else 'Moon'} is {-body['el']:.0f} degrees below the horizon at this place and minute")
+        if p['compose'].get('view') == 'detail':
+            cam = dict(az=body['az'], el=body['el'], hfov=body['diameter']/.6*max(1, width/height))
+        else:
+            field = min(100., max(50., 2.3*body['el']))
+            cam = dict(az=body['az'], el=max(2., body['el']*.55), hfov=field)
+    else:
+        cam = {**choose(levels, sun), **p.get('camera', {})}
+    share, _, by = lighting.eclipse(g['sun'], g['targets'])
+    if by and sun['el'] > -1:
+        if share < .02:
+            raise ValueError('A total solar eclipse on Earth needs light from outside the shadow, which is not modeled yet')
+        notes.append(f'partial solar eclipse, {share:.0%} of the light left')
+    # The Moon as a lamp: a diffuse globe with the opposition surge left out.
+    glow = lighting.reflected(moon)*.12*2/3
+    sources = []
+    for body, power in ((sun, share), (moon, glow)):
+        if body['el'] > -19 and (body is sun or sun['el'] < -4) and power > 1e-9:
+            sources.append(dict(direction=sky.direction(body['az'], body['el']).tolist(), power=float(power)))
+    rh = w['humidity']
+    arid = float((levels[2]['cover'] == 60).mean()) > .5 and abs(p['lat']) < 48
+    dusty = arid and rh < .4
+    dust = w.get('dust_optical_depth')  # Asked for, never part of the record.
+    dusty = dusty or bool(dust)
+    aod = p.get('aod', dust)
+    if aod is None:
+        # Clean background air, swollen by humidity, thinner above high ground.
+        aod = (.10 if dusty else .10 if abs(p['lat']) < 60 else .05)*min(2.2, max(.8, ((1-min(rh, .95))/.5)**-.35))*exp(-max(0, elevation)/2500)
+    near = levels[1]
+    sea = float((levels[2]['cover'] == earth.WATER).mean()) > .25
+    needle = NEEDLES.get(w['tall_type'], .8 if abs(p['lat']) > 50 else .25)
+    cold = abs(p['lat'])+max(0, elevation)/110  # Climbing 110 m chills like one degree toward the pole.
+    if abs(p['lat']) > 23:
+        needle = max(needle, min(.95, max(0., (cold-46)/14)))
+    bare = w['tall_type'] in DECIDUOUS and w['tall_leaf_area'] < 1.4 or (w['tall_type'] in DECIDUOUS and w['temperature_c'] < -4)
+    fresh = min(1., max(0., (w['snow_depth_m']-.02)/.10)) if w['temperature_c'] < 4 else 0.
+    asked = p.get('weather')
+    asked = skies.preset(asked) if isinstance(asked, str) and asked not in ('real', 'clear') else asked
+    if passes and passes['covered'][1] > .5 and not passes['other_year'] and not (isinstance(asked, dict) and 'snow_depth_m' in asked):
+        fresh = 0.  # The satellite saw whether there was snow.
+    set_ = dict(aod=round(aod, 4), angstrom=.35 if dusty else .7 if sea else 1.3, blue_absorb=.02 if dusty else 0., eye=p.get('eye', 1.6),
+                grass_height=p.get('grass_height', .10 if elevation > 2200 or abs(p['lat']) > 62 else .24), grass=p.get('grass', 1.), stones=p.get('stones', 1.),
+                roughness=p.get('roughness', 1.), snowfall=p.get('snowfall', round(fresh, 3)), needle=p.get('needle', needle),
+                leafless=p.get('leafless', float(bare)), clearing=p.get('clearing', 4.), bare_earth=int(land['bare_earth_product']), massive=p.get('massive', 1. if arid else .35),
+                # Desert plants too small for the cover map show up in the leaf area of the climate record.
+                scrub=p.get('scrub', float(np.clip(2*(w.get('low_leaf_area') or 0), 0, 1))*min(1, p.get('grass', 1)) if arid else 0.), stone_share=p.get('stone_share', .05*min(1, p.get('stones', 1)) if arid else 0.), fetch=1. if sea else .4)
+    here = near['trees'][near['trees'] > 3]
+    set_['tree_height'] = p.get('tree_height', float(np.clip(np.median(here), 6, 40)) if len(here) > 400 else 14. if abs(p['lat']) < 60 else 9.)
+    wet = atmosphere(w, elevation, p['lat'], notes)
+    if float((near['cover'] == earth.BUILT)[n-60:n+61, n-60:n+61].mean()) > .1:
+        notes.append('built-up area: houses and roads are not drawn, only the ground color from above')
+    if near['cover'][n, n] == earth.WATER:
+        notes.append('the camera stands on water')
+    if sun['el'] < -1 and moon['el'] < 0:
+        notes.append('no Sun and no Moon: light from twilight, stars and airglow only. City light is missing')
+    return dict(landscape=dict(p, width=width, height=height), camera={k: float(v) for k, v in cam.items()}, geometry=shown, weather=w,
+                air=wet, sources=sources, settings=set_, elevation_m=round(elevation, 1), pressure_hpa=round(pressure, 1),
+                land=land, color=passes, notes=notes)
+
+
+def summary(q):
+    g, cam, w = q['geometry'], q['camera'], q['weather']
+    lit = g['targets'][0]
+    clouds = ', '.join(f"{c['type']} {c['cover']:.0%}" for c in q['air']['layers']) or 'none'
+    clouds += ', fog' if q['air']['fog'] else ''
+    clouds += f", {'snow' if q['air']['drops'][1] else 'rain'} {q['air']['drops'][0]:.2g} mm/h" if q['air']['drops'][0] else ''
+    moon = f"Moon {lit['el']:.1f}°, {lit['lit']:.0%} lit" if lit['el'] > 0 else 'Moon down'
+    return (f"{g['utc']} | Sun {g['sun']['el']:.1f}° az {g['sun']['az']:.0f}° | {moon} | ground {q['elevation_m']:g} m, measured ~{q['land']['spacing_m']} m, "
+            f"{q['land']['trees_found']} mapped trees | clouds {clouds} | wind {w['wind_m_s']:.0f} m/s, {w['temperature_c']:.0f} °C | "
+            f"az/el/fov {cam['az']:.1f}/{cam['el']:.1f}/{cam['hfov']:.1f}°")
+
+
+def build():
+    files = sorted([*SOURCE.glob('*.[ch]pp'), *(ROOT/'engine/weather').glob('*.hpp'), *(ROOT/'engine/rock').glob('*.hpp')])
+    digest = hashlib.sha256(b''.join(f.read_bytes() for f in files)).hexdigest()[:16]
+    work = ROOT/'.build'
+    work.mkdir(exist_ok=True)
+    exe = work/('earth-'+digest)
+    if not exe.exists():
+        with tempfile.TemporaryDirectory(dir=work) as d:
+            subprocess.run(['g++', '-std=c++20', '-O3', '-march=native', '-fopenmp', str(SOURCE/'main.cpp'), '-o', d+'/earth'], check=True)
+            os.replace(d+'/earth', exe)
+    return exe
+
+
+def night(q, online):
+    """Stars and the Milky Way as the renderer wants them, when the sky is dark enough."""
+    if q['geometry']['sun']['el'] > -5:
+        return None
+    try:
+        return stars.sky(q['geometry'], online, q['camera'], q['landscape']['width'])
+    except ValueError as why:
+        q['notes'].append(f'stars left out: {why}')
+
+
+def draw(q, out, online=False):
+    """Render a plan to a PNG and return the evidence record."""
+    p, g, cam = q['landscape'], q['geometry'], q['camera']
+    exe = build()
+    levels, singles, _, _ = ground(p, online, [])
+    w, h, spp = p['width'], p['height'], p.get('spp', 4)
+    fine = w >= 1000
+    sun, moon = g['sun'], g['targets'][0]
+    lines = dict(width=w, height=h, spp=spp, seed=p.get('seed', 84), **cam, **q['settings'], levels=len(levels), n=earth.SIZE,
+                 steps=[lv['step'] for lv in levels], spacing=q['land']['spacing_m'], radius=q['land']['radius_m']*BEND,
+                 cell=.008 if fine else .014, grid=2305 if fine else 1281, singles=len(singles), mapped=1000 if len(singles) else 0,
+                 ozone=q['weather']['ozone_du'], pressure=q['pressure_hpa']/1013.25*exp(max(0, q['elevation_m'])/8400),
+                 wind=q['weather']['wind_m_s'], wind_from=q['weather']['wind_from'],
+                 sources=[x for s in q['sources'] for x in (*s['direction'], s['power'])], clouds=[x for c in q['air']['clouds'] for x in c], fog=q['air']['fog'], drops=q['air']['drops'],
+                 sun_dir=sky.direction(sun['az'], sun['el']), sun_up=int(sun['el'] > -1.5), sun_size=radians(sun['diameter']/2), sun_squash=sun['squash'],
+                 soil=levels[2]['rgb'].astype('f').mean((0, 1)), airglow=np.array([1., 1.1, .85])*1.6e-9,
+                 moon=int(moon['el'] > -1), moon_dir=sky.direction(moon['az'], moon['el']), moon_light=moon['solar_enu'], moon_size=radians(moon['diameter']/2),
+                 moon_squash=moon['squash'])
+    damp = .76 if q['air']['drops'][0] >= .3 and not q['air']['drops'][1] else 1.  # Wet soil and rock are darker.
+    with tempfile.TemporaryDirectory() as d:
+        folder = Path(d)
+        for i, lv in enumerate(levels):
+            lv['z'].astype('f').tofile(folder/f'z{i}')
+            (lv['rgb'].astype('f')*damp).tofile(folder/f'rgb{i}')
+            lv['cover'].astype('u1').tofile(folder/f'cover{i}')
+            lv['trees'].astype('u1').tofile(folder/f'trees{i}')
+        singles.astype('f').tofile(folder/'singles')
+        rows, placed = models.place(p.get('models', []))
+        rows.tofile(folder/'mesh')
+        lines['triangles'] = len(rows)
+        pole = np.array(moon['pole_enu'])
+        back = -sky.direction(moon['az'], moon['true_el'])
+        meridian = sky.unit(back-pole*(back@pole))
+        a = radians(moon['sub_east'])
+        chart, source = atlas.disk(atlas.body('moon'), 1024, online)
+        chart.astype('f').tofile(folder/'moon')
+        lines.update(moon_pole=pole, moon_prime=meridian*cos(a)-np.cross(pole, meridian)*sin(a), moon_w=chart.shape[1], moon_h=chart.shape[0])
+        heaven = night(q, online)
+        if heaven:
+            heaven['rows'].tofile(folder/'stars')
+            heaven['glow'].tofile(folder/'glow')
+            x, y, z = heaven['axes']
+            lines.update(stars=len(heaven['rows']), glow_w=heaven['glow'].shape[1], glow_h=heaven['glow'].shape[0], glow_x=x, glow_y=y, glow_z=z)
+        text = '\n'.join(k+' '+' '.join(f'{float(x):.9g}' for x in np.ravel(v)) for k, v in lines.items())
+        said = subprocess.run([str(exe), d, str(folder/'image')], input=text, text=True, check=True, stdout=subprocess.PIPE).stdout
+        stats = {k: v[0] if len(v) == 1 else v for k, *v in ([k, *map(float, v)] for k, *v in map(str.split, said.splitlines()))}
+        a = np.fromfile(folder/'image', 'f').reshape(h, w, 3)
+    if not np.isfinite(a).all():
+        raise ValueError('Non-finite output')
+    white = adapt(stats) if not p.get('linear') else np.ones(3, 'f')
+    a = a*white
+    exposure = expose(a)*2**p.get('stops', 0)
+    if p.get('linear'):
+        np.save(out.with_suffix('.npy'), a*exposure)
+    info = PngImagePlugin.PngInfo()
+    info.add(b'sRGB', b'\x00')
+    info.add_text('Description', 'Scientific visualization, not a photograph. See the paired JSON for evidence and assumptions.')
+    Image.fromarray(develop(a*exposure, p.get('seed', 84))).save(out, pnginfo=info)
+    return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], sky_objects=dict(moon_map=source, stars=heaven and heaven['report']), placed_models=placed,
+                weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'],
+                settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'], color=q['color'], sources=[*q['land']['sources'], *([dict(credit=q['color']['credit'])] if q['color'] else []), q['weather']['source']],
+                measured=['Terrain height down to its stated spacing', 'Ground color per 10 m, from the listed satellite passes or the yearly mean of 2021', 'Land cover per 10 m',
+                          'Tree positions and heights within 1 km where the 1 m map has data', 'Cloud amount, wind, temperature, air pressure and ozone per 28 km and hour',
+                          'Position, size and phase of Sun and Moon, star positions and brightness'],
+                modeled=['Relief finer than the elevation data', 'Shape and place of every cloud, cloud thickness', 'Species and shape of plants, all grass and stones',
+                         'Amount of haze, unless the scene sets aod', 'Waves, from wind speed only', 'Camera response'])
+
+
+def expose(a):
+    """Meter like a camera: middle gray for the frame, but keep the bright parts in range."""
+    y = a@np.array([.2126, .7152, .0722], 'f')
+    y = np.maximum(y, 1e-12)
+    top = float(np.percentile(y, 97))
+    gray = float(np.exp(np.log(np.clip(y, top*1e-4, top*2)).mean()))
+    # A night picture stays dark, or it would pass for a day.
+    key = .012+.198*float(np.clip((np.log10(top)+8.3)/5.3, 0, 1))**1.3
+    return min(key/gray, 1.7*key/.21/top)
+
+
+def adapt(stats):
+    """White balance. A camera, like the eye, takes away part of a strong tint of the light, never all of it."""
+    light = np.maximum(np.array(stats['sky_light'])+np.array(stats['sun_light']), 1e-15)
+    light = light/(light@np.array([.2126, .7152, .0722]))
+    gain = light**(-.62 if light[2] > light[0] else -.25)
+    return (gain/(gain@np.array([.2126, .7152, .0722]))).astype('f')
+
+
+def balance(a, strength=.14):
+    """Hold back the sky and open the shade, as a graduated filter or a phone camera does.
+
+    Works on the brightness of large areas only (guided filter), so edges get no halos.
+    """
+    h, w = a.shape[:2]
+    y = np.log(np.maximum(a@np.array([.2126, .7152, .0722], 'f'), 1e-6))
+    k = max(1, w//320)
+    small = np.asarray(Image.fromarray(y.astype('f')).resize((w//k, h//k), Image.Resampling.BOX))
+    r = max(2, small.shape[1]//14)
+    mean = earth.box(small, r)
+    spread = np.maximum(0, earth.box(small*small, r)-mean*mean)
+    slope = spread/(spread+.35)
+    offset = earth.box(mean*(1-slope), r)
+    slope = earth.box(slope, r)
+    up = [np.asarray(Image.fromarray(q).resize((w, h), Image.Resampling.BICUBIC)) for q in (slope, offset)]
+    base = np.clip(up[0]*y+up[1], np.log(.004), np.log(6.))
+    return a*np.exp(strength*(np.log(.18)-base))[..., None].astype('f')
+
+
+def develop(a, seed):
+    """Lens glare, film-like tone curve and a trace of sensor noise."""
+    a = np.minimum(np.maximum(a, 0), 4000.)
+    wide = np.zeros_like(a)
+    for size, share in ((8, .6), (24, .4)):
+        h, w = (max(1, n//size) for n in a.shape[:2])
+        small = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., k], 600)).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
+        for _ in range(3):
+            q = np.pad(small, ((2, 2), (2, 2), (0, 0)), 'edge')
+            q = (q[:-4]+4*q[1:-3]+6*q[2:-2]+4*q[3:-1]+q[4:])/16
+            small = (q[:, :-4]+4*q[:, 1:-3]+6*q[:, 2:-2]+4*q[:, 3:-1]+q[:, 4:])/16
+        wide += share*np.stack([np.asarray(Image.fromarray(small[..., k]).resize(a.shape[1::-1], Image.Resampling.BICUBIC)) for k in range(3)], -1)
+    # Cameras render blue sky less violet than exact colorimetry does. Neutral tones stay neutral.
+    a = np.maximum(0, a@np.array([[1.05, 0, 0], [0, .87, 0], [-.05, .13, 1]], 'f'))
+    a = balance(np.maximum(0, a*.985+wide*.015))
+    y = a@np.array([.2126, .7152, .0722], 'f')
+    if np.median(y) > .03:
+        # A dull day still has something near white. Night stays dark.
+        a = a*float(np.clip(1.3/np.percentile(y, 99.5), 1, 1.4))
+    c, gray = 1.38, .18
+    m = gray**c*(1/gray-1)
+
+    def curve(x):
+        x = np.power(x, c)
+        return x/(x+m)*1.04
+    y = np.maximum(a@np.array([.2126, .7152, .0722], 'f'), 1e-9)[..., None]
+    together = a*(curve(y)/y)
+    out = np.clip(.35*curve(a)+.65*np.minimum(together, 1.05), 0, 1)
+    out = np.where(out < .0031308, 12.92*out, 1.055*np.power(out, 1/2.4)-.055)
+    out += np.random.default_rng(seed).normal(0, .0035, (*out.shape[:2], 1)).astype('f')
+    return np.uint8(np.clip(255*out+.5, 0, 255))
+
+
+def review(q, meta):
+    """Things to look at before delivering."""
+    out, s = list(q['notes']), meta['audit']
+    if s['nearest_m'] < .5:
+        out.append('a plant or stone stands right in front of the lens. Change seed or raise clearing')
+    if s['ground_fraction'] > .93:
+        out.append('almost no sky. Run scout earth with --at for a freer spot nearby')
+    if s['leaf_fraction'] > .7:
+        out.append('leaves fill the frame. The camera may stand inside a forest')
+    if s['moon_visible'] >= 0 and s['moon_visible'] < .5 and q['landscape'].get('compose', {}).get('target') == 301:
+        out.append('the Moon is hidden by terrain or trees')
+    return out

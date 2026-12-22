@@ -1,0 +1,11 @@
+{
+ "title": "Cirrus, streaks of falling ice",
+ "form": "ice",
+ "cover": 0.35,
+ "base_m": 9000,
+ "thickness_m": 500,
+ "cell_m": 16000,
+ "optical_depth": 0.55,
+ "assumptions": ["Shape and place of each cloud are invented"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

@@ -10,6 +10,8 @@ Open the PNG at full size. The checks in the report catch clipping, darkness and
 - Is the terrain measured or synthetic here, and does the caption say so? `terrain.spacing_m` is the finest detail that is real.
 - Are unmapped regions of a disk, such as the far side of Pluto or Triton's north, in view? They are filled with a flat color.
 
+- On Earth: is the season right, does the skyline match the place, and are missing buildings mentioned? More in [earth.md](earth.md).
+
 **As a physicist**
 
 - Black sky and hard shadows without air. No Sun, planet or star visible from the ground of Venus or Titan.
@@ -19,6 +21,7 @@ Open the PNG at full size. The checks in the report catch clipping, darkness and
 - Does a sky from another star or galaxy say what is measured and what is random? Is an invented planet called invented?
 - In a long exposure, do trails circle the pole of that body, and do trails get shorter toward it?
 - During an eclipse or at night, does `light.kind` name the source you expect?
+- Clouds, haze, wind and light on Earth belong to one weather situation.
 - Plumes, falling water and dust follow gravity and pressure of that body.
 
 **As somebody who dislikes CGI**

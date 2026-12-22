@@ -24,8 +24,8 @@ def index():
         yield 'shot', s['name'], s['title']+' '+s.get('words', ''), s['title'], 'python solar.py '+s['run']
     for d in known.values():
         words = ' '.join(d.get('aliases', []))+' '+d['name']
-        if 'ground' in d:
-            yield 'body', d['key'], words, f"stand on {d['name']}", f"python solar.py {d['key']} --online"
+        if 'ground' in d or d['key'] == 'earth':
+            yield 'body', d['key'], words+(' landscape' if d['key'] == 'earth' else ''), f"stand on {d['name']}", f"python solar.py {d['key']} --online"
             for k, v in d.get('places', {}).items():
                 yield 'place', k, f"{d['key']} {words}", f"{d['name']}, {v[0]:g} {v[1]:g}", f"python solar.py {d['key']} --at {k} --online"
         else:
@@ -40,6 +40,11 @@ def index():
     for p in sorted(models.LIBRARY.glob('*/model.json')):
         m = json.loads(p.read_text(encoding='utf-8'))
         yield 'model', p.parent.name, m['title']+' '+m.get('words', '')+' 3d model', f"{m['title']}, {m['size_m'][1]:g} m long", f'add --model {p.parent.name}'
+    for kind, where in (('cloud', 'clouds'), ('weather', 'weather')):
+        for p in sorted((ROOT/'library'/where).glob('*.json')):
+            w = json.loads(p.read_text(encoding='utf-8'))
+            title = w.get('title') or w.get('about') or p.stem
+            yield kind, p.stem, f'{title} {kind}', title[:90], f'add --weather {p.stem}' if kind == 'weather' else f'"type": "{p.stem}" under clouds, see guides/weather.md'
     for k, v in studies.NOTES.items():
         yield 'study', k, v+' '+studies.guide(k), v, f'python solar.py {k}'+(' --online' if k in studies.NETWORK else '')
     for p in [*sorted((ROOT/'guides').glob('*.md')), ROOT/'CONTRIBUTING.md', ROOT/'observations/README.md', ROOT/'galaxies/README.md']:
@@ -110,6 +115,8 @@ def notes(plan, meta, report, command):
         model.append('Rocks and all relief finer than the data')
     else:
         model.append('The whole landscape. No elevation data were used')
+    if p.get('weather') or p.get('air'):
+        model.append('The air, its dust and its clouds. Light in them is computed, the amounts are a chosen weather, not that day'+"'s record")
     model.append('Ground color between mapped points, camera response and exposure')
     for m in meta.get('placed_models') or []:
         sources.append(f"Model {m['name']}: {m['credit']}. {m.get('url') or origin(m['name'])}".strip())
@@ -140,5 +147,31 @@ def notes(plan, meta, report, command):
         lines += [f'## {title}', '', *(f"- {r.rstrip('. ')}." if '://' not in r[-200:] else f'- {r}' for r in dict.fromkeys(rows)), '']
     if report['review']:
         lines += ['## Look at this before you deliver', '', *(f'- {w}' for w in report['review']), '']
+    lines += ['## Again', '', '```sh', command, '```', '', 'A computer rendering, not a photograph. All numbers are in image.json.', '']
+    return '\n'.join(lines)
+
+
+def earth_notes(meta, report, command):
+    """The same page for a landscape of present-day Earth."""
+    g, cam, land, w = meta['geometry'], meta['camera'], meta['land'], meta['weather']
+    moon = next((t for t in g['targets'] if t['id'] == 301), None)
+    real = ['Direction and size of the Sun and Moon, from JPL ephemerides',
+            f"Terrain on a grid of {land['spacing_m']:g} m, land cover and ground color from satellites"]
+    model = ['Shape and place of each cloud', 'Single plants, stones, waves and all relief finer than the grid', 'Exposure and white balance']
+    # Any note that weather was changed, missing or replaced means it is not the record of that hour.
+    if any('weather' in x or 'clouds' in x for x in report['review']):
+        model.insert(0, 'The weather. It was chosen or only partly recorded, see the remarks below')
+    else:
+        real.append(f"Cloud amount, wind, humidity and temperature: weather record of {w['source']['hour']}" if w.get('source') else 'No weather record was used')
+    sources = [f"{s['credit'].rstrip('.')}. {s['products'][0]['url'] if s.get('products') else s.get('url', '')}" for s in land['sources']]
+    if w.get('source'):
+        sources.append(f"{w['source']['credit']}. {w['source']['url']}")
+    sources += [f"Model {m['name']}: {m['credit']}" for m in meta.get('placed_models') or []]
+    lines = [f"# Earth, {g['utc']}", '',
+             f"Latitude {g['lat']:.4f}, east longitude {g['east']:.4f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide. "
+             f"The Sun stands at {g['sun']['el']:.1f} degrees"+(f", the Moon at {moon['el']:.1f} degrees." if moon else '.'), '']
+    for title, rows in (('Measured', real), ('Modeled or assumed', model), ('Sources', sources), ('Look at this before you deliver', report['review'])):
+        if rows:
+            lines += [f'## {title}', '', *(f'- {r}' for r in dict.fromkeys(rows)), '']
     lines += ['## Again', '', '```sh', command, '```', '', 'A computer rendering, not a photograph. All numbers are in image.json.', '']
     return '\n'.join(lines)

@@ -13,7 +13,7 @@ python solar.py places mars
 | `mercury` | 199 | mission map | measured, 665 m | caloris rembrandt |  |
 | `venus` | 299 | uniform color | measured, 4.6 km | maxwell venera13 |  |
 | `moon` | 301 | mission map | measured, 1.5 m, 5 m, 10 m, 118 m | apollo11 apollo12 apollo14 apollo15 apollo16 apollo17 shackleton-rim tycho copernicus | lunar.py, scenes |
-| `earth` | 399 | mission map | no surface |  | devonian, hadean, zanclean |
+| `earth` | 399 | mission map | measured, see [guides/earth.md](../guides/earth.md) | see `places earth` | devonian, hadean, zanclean |
 | `phobos` | 401 | mission map | shape model | stickney |  |
 | `deimos` | 402 | mission map | shape model |  |  |
 | `mars` | 499 | mission map | measured, 1 m, 20 m, 200 m | olympus-mons gale jezero viking1 hellas valles-marineris pathfinder insight | scenes |

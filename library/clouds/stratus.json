@@ -1,0 +1,12 @@
+{
+ "title": "Stratus, a low gray sheet",
+ "form": "sheet",
+ "cover": 1.0,
+ "base_m": 350,
+ "thickness_m": 350,
+ "cell_m": 2600,
+ "optical_depth": 9,
+ "bumps": 0.6,
+ "assumptions": ["Shape and place of each cloud are invented"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

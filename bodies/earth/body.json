@@ -13,5 +13,18 @@
   },
   "atmosphere_limb": 1
  },
- "note": "Present-day ground scenes are not supported yet. Ancient Earth studies live in subfolders."
+ "note": "Present-day landscapes are drawn by engine/landscape.py. Ancient Earth studies live in subfolders.",
+ "places": {
+  "monument-valley": [36.9817, -110.117],
+  "gornergrat": [45.9836, 7.785],
+  "kala-patthar": [27.98976, 86.83497],
+  "eibsee": [47.456, 10.965],
+  "big-sur": [36.3666, -121.901],
+  "stowe-vermont": [44.5275, -72.7861],
+  "namib-dunes": [-24.7221, 15.3377],
+  "torres-del-paine": [-51.0903, -72.9765],
+  "cerro-paranal": [-24.618, -70.4084],
+  "lofoten": [67.8755, 12.9906],
+  "swiss-meadow": [47.2, 8.9]
+ }
 }

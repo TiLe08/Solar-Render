@@ -1,0 +1,11 @@
+{
+ "title": "Altocumulus, a mackerel sky",
+ "form": "sheet",
+ "cover": 0.5,
+ "base_m": 3800,
+ "thickness_m": 320,
+ "cell_m": 620,
+ "optical_depth": 6,
+ "assumptions": ["Shape and place of each cloud are invented"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

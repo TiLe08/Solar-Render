@@ -1,0 +1,12 @@
+{
+ "title": "Altostratus, a gray veil that hides the shape of the Sun",
+ "form": "sheet",
+ "cover": 1.0,
+ "base_m": 3500,
+ "thickness_m": 1200,
+ "cell_m": 6000,
+ "optical_depth": 9,
+ "bumps": 0.35,
+ "assumptions": ["Shape and place of each cloud are invented"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

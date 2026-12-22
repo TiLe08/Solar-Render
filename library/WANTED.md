@@ -8,6 +8,8 @@ Pick one, or [request something else](https://github.com/TiLe08/Solar-Render/iss
 
 **Worlds**: A hot Jupiter seen from an imagined moon, a circumbinary planet such as Kepler-16b (needs two light sources).
 
+**Earth**: Buildings and roads from OpenStreetMap or Overture, with city light at night. Palms, cacti, bamboo and field crops as own plant shapes. Rock types from a geological map, so that cliffs get their real beds. Finer national height models.
+
 **Eras**: Cretaceous coast with period plants and coastline, Snowball Earth, Archean shore under a closer Moon, early wet Mars, a red giant Sun.
 
-**Physics**: Present-day Earth landscapes with a real atmosphere. Zodiacal light. Globular clusters and the Magellanic Clouds in skies far from the Sun. Moving Sun and shadows in long daylight exposures. Clouds on Mars. Haze layers of Pluto. Dust devils. Saturn's shadow on its own rings. Thermal glow of lava as a light source. Molten ground on lava planets. Dust and gas jets of comet 67P.
+**Physics**: Lightning. Clouds that move during a long exposure. Total solar eclipses with light from outside the shadow. Surf and swell. Halos of ice crystals. Zodiacal light. Globular clusters and the Magellanic Clouds in skies far from the Sun. Moving Sun and shadows in long daylight exposures. Haze layers of Pluto. Dust devils. Saturn's shadow on its own rings. Thermal glow of lava as a light source. Molten ground on lava planets. Dust and gas jets of comet 67P.

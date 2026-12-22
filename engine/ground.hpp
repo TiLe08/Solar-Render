@@ -198,6 +198,7 @@ V skyward(V d){
 }
 // Color of the sky without the Sun and other bodies, seen through all of the air.
 V air(V d,V col,double t){
+ if(aether.on)return t>0?veiled(d,t,col):col; // sky() has already put the computed air in front of the open sky.
  if(overcast&&!ambient)return t>0?mix(veil*.86,col,exp(-t/sight)):col;
  if(haze<=0||overcast)return col;
  double m=max(0.,d.z),k=fb(d.x*8+d.y*6,m*47,6),g=exp(-m*12)*(.47+1.20*k+.68*fb(d.x*21,d.z*119,4));
@@ -210,6 +211,7 @@ void light(){
  for(int j=0;j<24;j++)for(int i=0;i<64;i++){
    double z=sq((j+.5)/24),a=2*PI*i/64,q=sqrt(1-z*z);V d{q*sin(a),q*cos(a),z};
    dome[j*64+i]=overcast?beam:air(d,sky(d,nullptr,false),-1);
+   if(aether.on){auto c=aether.around(d.x,d.y,d.z);dome[j*64+i]={c.r,c.g,c.b};}
    double w=(2.*j+1)/(24*24)*2*z/64;domeUp=domeUp+dome[j*64+i]*w;
  }
  bodies.swap(planets);solarRad=keep;px=pixel;
@@ -348,7 +350,7 @@ V color(V d,V key,DiskCount *counts,unsigned long long &seenGround,V behind){
    V in{};
    if(!overcast&&key.z>-.05){
      double f=reflect(n,key,d,dark);
-     if(f>0&&smoothN.dot(key)>-.02&&!shaded(o,key,rough0))in=beam*f;
+     if(f>0&&smoothN.dot(key)>-.02&&!shaded(o,key,rough0))in=beam*(aether.on?f*aether.sunny(p.x,p.y):f);
    }
    // Light from every other direction: sky where it is open, lit ground where it is not.
    uint32_t seq=uint32_t(fabs(d.x)*4.1e6)*7919u^uint32_t(fabs(d.y)*4.1e6)*104729u^uint32_t(fabs(d.z)*4.1e6);terra::Dice dice{terra::stir(seq)};

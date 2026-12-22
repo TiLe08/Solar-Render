@@ -1,9 +1,9 @@
-"""Check, list and start additions to the toolkit: bodies, models, worlds, nebulas, galaxies."""
+"""Check, list and start additions to the toolkit: bodies, models, worlds, clouds, weather, nebulas, galaxies."""
 import json
 from math import log10
 import re
 
-from engine import models, surface
+from engine import models, skies, surface
 from engine.bundle import ROOT, inventory
 from observations import atlas, galaxy, worlds
 
@@ -74,9 +74,12 @@ def check_body(name):
         color(d['atmosphere']['beam'], 'atmosphere beam')
         color(d['atmosphere']['sky_rgb'], 'atmosphere sky_rgb')
         need(d['atmosphere']['sight_m'] > 0, 'sight_m is a distance in meters')
+    if 'air' in d:
+        skies.check_air(d['air'])
+        text(d['air'], 'source')
     for k, (lat, _) in d.get('places', {}).items():
         need(SLUG.fullmatch(k) and -90 <= lat <= 90, f'place {k} needs a lower-case name and LAT EAST')
-    parts = [k for k in ('map' if 'map' in disk else '', 'elevation', 'shape', 'orbit', 'atmosphere') if k and (k == 'map' or k in d)]
+    parts = [k for k in ('map' if 'map' in disk else '', 'elevation', 'shape', 'orbit', 'atmosphere', 'air') if k and (k == 'map' or k in d)]
     return ', '.join(parts) or 'uniform color'
 
 
@@ -157,10 +160,20 @@ def check_galaxy(name):
     return f"{total:.1e} solar luminosities, {float((g['at']**2).sum()**.5):.0f} kpc away"
 
 
+def check_weather(name):
+    q = json.loads((skies.WEATHER/(name+'.json')).read_text())
+    text(q, 'title')
+    from engine import landscape
+    landscape.check_weather(skies.preset(name))
+    return q['title']
+
+
 def entries():
     yield from (('body', d['key'], check_body) for d in atlas.bodies().values())
     yield from (('model', p.parent.name, check_model) for p in sorted(models.LIBRARY.glob('*/model.json')))
     yield from (('world', k, check_world) for k in worlds.systems())
+    yield from (('cloud', k, skies.check_type) for k in skies.names())
+    yield from (('weather', k, check_weather) for k in skies.names(skies.WEATHER))
     yield from (('nebula', k, check_nebula) for k in galaxy.nebulas())
     yield from (('galaxy', k, check_galaxy) for k in galaxy.galaxies())
     from engine import guide
@@ -176,7 +189,7 @@ def check_shot(name):
     names = set(solar.SURFACES) | set(atlas.bodies()) | {d['key'] for d in atlas.bodies().values()}
     need(name not in names and not worlds.find(name), 'this name already means a body or a world')
     a = solar.parser().parse_args(solar.shlex.split(s['run']))
-    need(a.command in names or worlds.find(a.command) or a.command in solar.studies.NOTES, f'unknown place {a.command}')
+    need(a.command in names or worlds.find(a.command) or a.command in solar.studies.NOTES or a.command == 'surface' and a.file and a.file.exists(), f'unknown place {a.command}')
     for m in a.model or []:
         need((models.LIBRARY/m.split(',')[0]/'model.json').exists(), f'unknown model {m}')
     return s['title']
@@ -190,11 +203,11 @@ def check(only=None):
             continue
         seen = True
         try:
-            print(f'ok      {kind:6} {name}: {test(name)}')
+            print(f'ok      {kind:7} {name}: {test(name)}')
         except (ValueError, KeyError, TypeError, OSError) as e:
             why = f'missing {e}' if isinstance(e, KeyError) else str(e)
             problems.append(f'{kind} {name}: {why}')
-            print(f'PROBLEM {kind:6} {name}: {why}')
+            print(f'PROBLEM {kind:7} {name}: {why}')
     if only and not seen:
         raise ValueError(f'Nothing called {only} in bodies or library')
     known = set(inventory())
@@ -215,6 +228,10 @@ TEMPLATES = dict(
         title='TODO', place=dict(ra=0., dec=0., distance_pc=0.), star=dict(radius_sun=1., teff_k=5772), planets=dict(b=dict(radius_earth=1., period_d=365.25, a_au=1., t0_bjd=2451545.)),
         ground=dict(material='rock', albedo=[.17, .155, .14], roughness=.8, fragment_density=.8, craters=.3),
         source='TODO address of the paper', credit='TODO', license='Facts from the cited paper', assumptions=['TODO'])),
+    cloud=('library/clouds/{}.json', dict(
+        title='TODO', form='heaps', cover=.3, base_m=1200, thickness_m=1000, cell_m=1900, extinction_per_m=.06, bumps=1.,
+        source='TODO address', assumptions=['Shape and place of each cloud are invented'])),
+    weather=('library/weather/{}.json', dict(title='TODO', clouds=[dict(type='cumulus', cover=.3)], wind_m_s=4)),
     nebula=('library/nebulas/{}.json', dict(
         title='TODO', place=dict(ra=0., dec=0., distance_pc=1000.), magnitude=6., radius_pc=1., luminosity_Lsun=3404., oxygen=.4, dust=.4,
         filaments=.3, shell=0, rgb=[1., .13, .27], seed=1, source='TODO address', credit='TODO', assumptions=['TODO'])),
@@ -240,7 +257,7 @@ TEMPLATES['asteroid'] = ('bodies/{}/body.json', dict(
 
 def new(kind, name):
     """Start an entry from a template."""
-    need(kind in TEMPLATES, 'use: new model, world, nebula, galaxy, body or asteroid, then NAME')
+    need(kind in TEMPLATES, 'use: new model, world, cloud, weather, nebula, galaxy, body or asteroid, then NAME')
     need(name and SLUG.fullmatch(name), 'use a short lower-case name with hyphens')
     where, content = TEMPLATES[kind]
     path = ROOT/where.format(name)

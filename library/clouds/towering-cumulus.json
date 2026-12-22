@@ -1,0 +1,13 @@
+{
+ "title": "Cumulus congestus, taller than wide",
+ "form": "heaps",
+ "cover": 0.25,
+ "base_m": 1000,
+ "thickness_m": 4500,
+ "cell_m": 3200,
+ "height_to_width": [0.7, 1.5],
+ "extinction_per_m": 0.07,
+ "rains": true,
+ "assumptions": ["Shape and place of each cloud are invented"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

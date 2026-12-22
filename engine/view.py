@@ -3,7 +3,7 @@ from observations.sky import *
 from observations import terrain
 from engine import framing,rubble
 from engine import imaging
-from engine import lighting,surface,models as meshes
+from engine import lighting,skies,surface,models as meshes
 from observations import atlas,clouds,stars
 import subprocess,os,tempfile,shutil
 from PIL import Image,ImageFilter,PngImagePlugin
@@ -71,7 +71,7 @@ def camera(g,frame):
 
 def build(work):
     src=ROOT/'engine/render.cpp'
-    parts=[src,*(ROOT/'engine'/n for n in ('fragments.hpp','mesh.hpp','globe.hpp','ground.hpp')),*sorted((ROOT/'engine/rock').glob('*.hpp'))]
+    parts=[src,*(ROOT/'engine'/n for n in ('fragments.hpp','mesh.hpp','globe.hpp','ground.hpp','weather/layer.hpp')),*sorted((ROOT/'engine/rock').glob('*.hpp'))]
     digest=hashlib.sha256(b''.join(p.read_bytes() for p in parts)).hexdigest()[:16]
     exe=work/('renderer-'+digest)
     if not exe.exists():
@@ -178,11 +178,23 @@ def draw(g,params,exe,out,online=False):
     mean={p['id']:p.get('color') or known.get(p['id'],{}).get('disk',{}).get('color') or ([.25,.29,.36] if p['id']==399 else [.4]*3) for p in bodies}
     heaven=night_sky(g,params,air,online,cam)
     light=lighting.resolve(g,mean,air,heaven and heaven['ambient'])
+    breathing=params.get('air',own.get('air')) if 'weather' in params else None
+    if 'weather' in params and not breathing:raise ValueError('This world has no air on record. Add air to the scene or to its body.json, or leave out weather')
+    if breathing:
+        # A computed sky: gas, dust and clouds. The Sun lights it from below the horizon too.
+        folder=tempfile.TemporaryDirectory();s=direction(g['sun']['az'],g['sun']['el']).tolist()
+        heavens=skies.compute(folder.name,breathing,g['radius'],[(s,light['share'])] if g['sun']['el']>-12 else [],{k:cam[k] for k in ('az','el','hfov')},w,h,base,params['weather'],params.get('star_k',0),2.,spp,seed)
+        light=dict(light,kind='sun',beam=heavens['beam'],direction=s,diameter=g['sun']['diameter'])
     if automatic and light['kind']!='diffuse sky':
         # Expose for the light there is, as a camera would. Full Sun keeps the old value.
         # Under starlight alone the sky outshines the ground, so expose for the Milky Way.
         if light['kind']=='starlight':exposure=.055/heaven['bright']
+        elif breathing:exposure=min(1e12,exposure*.6/max(1e-12,.6*max(light['beam'])*max(0,light['direction'][2])+max(heavens['sky_light']))**.95)
         else:exposure=min(1e12,exposure/max(max(light['beam']),1e-12)**.97)
+    if breathing and automatic:
+        # A camera that looks toward the Sun closes its shutter sooner, so that the glow keeps its color.
+        glow=skies.picture(folder.name)[...,:3]@np.array([.2126,.7152,.0722])
+        exposure=min(exposure,1.7/max(1e-12,float(np.percentile(glow,96))))
     if 'surface' in params and automatic:exposure*=.66  # This ground is lit from all sides, so it needs less.
     exposure*=2**params.get('stops',0)
     exposure,photo=lighting.photograph(params.get('photo',{}),g,exposure) if 'photo' in params else (exposure,None)
@@ -217,6 +229,7 @@ def draw(g,params,exe,out,online=False):
     values.extend([density,params.get('survey_m',1.6)])
     with tempfile.TemporaryDirectory() as d:
         path=Path(d)/'ground';tile.tofile(path);raw=Path(d)/'rgb'
+        if breathing:os.replace(Path(folder.name)/'air',Path(d)/'air');folder.cleanup()
         def out3(v):return [float(x) for x in v]
         values+=[*out3(light['beam']),*out3(light['direction']),light['diameter'],params.get('craters',0),
                  int(bool(air) or light['kind']=='starlight'),*out3(air['sky_rgb'] if air else [0,0,0]),air['sight_m'] if air else 1e30]
@@ -270,7 +283,7 @@ def draw(g,params,exe,out,online=False):
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
         if not np.isfinite(a).all():raise ValueError('Non-finite output')
         profile=params.get('profile','classic')
-        rgb=imaging.develop(a, seed, profile)
+        rgb=imaging.develop(imaging.burn(a) if breathing else a, seed, profile)
         audit=imaging.audit(path.parent/'stats',w*h,spp)
     if survey is not None and audit['ground_fraction']!=1:
         raise ValueError('Incomplete terrain coverage in survey render')
@@ -278,7 +291,7 @@ def draw(g,params,exe,out,online=False):
     im=Image.fromarray(rgb)
     info=PngImagePlugin.PngInfo();info.add(b'sRGB',b'\x00');info.add_text('Description','Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
     im.save(out,pnginfo=info)
-    return dict(light=light,photo=photo,stars=heaven and heaven['report'],terrain=ground,placed_models=placed,geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
+    return dict(light=light,photo=photo,**(dict(air=heavens) if breathing else {}),stars=heaven and heaven['report'],terrain=ground,placed_models=placed,geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
                 lighting='Uniform solar disk samples' if spp>1 else 'Central solar ray',
                 settings=params,features=feats,source_files=sources,measured_dem=dem,
                 framing=framing.report(g,cam,w,h),sky_models=models,pack=name,grid_center_height_m=float(tile[len(tile)//2,len(tile)//2,0]),

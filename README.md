@@ -1,6 +1,6 @@
 # Solar Render
 
-Stand anywhere in the solar system, on planets, moons, asteroids and a comet, at any minute from 1900 to 2099, and take a physically correct picture. Real terrain from mission elevation data, real maps on the planets overhead, real sky geometry. It runs on an ordinary CPU, without a GPU, an API key or an image model.
+Stand anywhere in the solar system, on Earth, planets, moons, asteroids and a comet, at any minute from 1900 to 2099, and take a physically correct picture. Real terrain from mission elevation data, real maps on the planets overhead, real sky geometry. On Earth also the real weather, trees and season. It runs on an ordinary CPU, without a GPU, an API key or an image model.
 
 Give a coding agent [this repository](https://github.com/TiLe08/Solar-Render) and describe the view:
 
@@ -26,7 +26,7 @@ python solar.py find curiosity rover                                    # what i
 | `engine/` | The renderers and camera |
 | [`galaxies/`](galaxies/README.md) | Real galaxies in 3D from telescope images, for pictures from any side. Gravitational lensing by clusters |
 | `black_holes/` | Light bending near black holes |
-| `guides/` | [Scene settings](guides/ground-scenes.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
+| `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [weather](guides/weather.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
 | `gallery/` | Archived finished pictures |
 
 ## Quick start
@@ -36,6 +36,7 @@ python3 solar.py setup          # creates .venv with NumPy, Pillow and SciPy, th
 python solar.py shots           # tested pictures, each run by its name
 python solar.py hili --target neptune                                   # offline
 python solar.py moon --at shackleton-rim --look earth --online          # the scout picks a date
+python solar.py earth --at stowe-vermont --utc 2023-10-12T14:00Z --online     # autumn, with the clouds of that hour
 python solar.py moon --at 5 60 --utc 2025-03-14T06:58Z --look earth --online   # a lunar eclipse, seen from the Moon
 ```
 
@@ -68,7 +69,9 @@ git sparse-checkout set --no-cone '/*' '!/gallery/*' '/gallery/footprint-results
 
 What it handles: nested terrain out to 500 km or the edge of a small body, irregular moons, craters below the resolution of the data, eclipses, nights lit by a planet or by the stars alone, 130,000 real stars, the Milky Way in color, skies of other stars and galaxies, nebulas, long exposures, ring shadows, and the opaque skies of Venus and Titan.
 
-What it does not: landscapes of present-day Earth, zodiacal light, weather of a given day, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
+[Present-day Earth](guides/earth.md) has its own renderer with air, twilight, clouds, water, snow and plants. It reads the height, ground color, tree map and hourly weather of the chosen place. [Clouds, storms, fog, rain and snow](guides/weather.md) are volumes that you can also set by hand, and the same engine gives Mars its dusty sky and blue sunset.
+
+What it does not: buildings and roads, lightning, zodiacal light, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
 
 ## Ready scenes and studies
 

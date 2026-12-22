@@ -67,11 +67,9 @@ def camera_settings(args):
     return photo
 
 
-def visit(args):
-    """A scene on any body in bodies/, from the place options on the command line."""
-    from engine import place
+def placements(texts):
     models=[]
-    for text in args.model or []:
+    for text in texts or []:
         name,*rest=text.split(',')
         try:
             numbers=[float(x) for x in rest]
@@ -80,7 +78,18 @@ def visit(args):
         if len(numbers)==1 or len(numbers)>4:
             raise ValueError('Use --model NAME to have it placed, or --model NAME,EAST,NORTH[,HEADING[,SCALE]] in meters and degrees')
         models.append(dict(name=name,**dict(zip(('east','north','az','scale'),numbers))))
-    p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,models,args.online)
+    return models
+
+
+def visit(args):
+    """A scene on any body in bodies/, from the place options on the command line."""
+    from engine import place
+    p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,placements(args.model),args.online)
+    from observations import atlas,worlds
+    if args.weather=='real':
+        raise ValueError('Recorded weather exists for Earth only. Use clear, a file from library/weather, or settings in a scene file')
+    if args.weather or not worlds.find(args.name) and 'air' in atlas.body(args.name):
+        p['weather']=args.weather or 'clear'
     if args.stops is not None:p['stops']=args.stops
     photo=camera_settings(args)
     if photo:p['photo']=photo
@@ -164,11 +173,35 @@ def surface_plan(p, online):
                 pack_sha256=digest(path) if path else None,grid_spacing_m=sp,sources=sources)
 
 
+def landscape_plan(args, model):
+    """Present-day Earth has its own renderer, with air, weather and plants."""
+    from engine import landscape
+    if camera_settings(args):
+        raise ValueError('Long exposures and fixed camera settings do not work for Earth landscapes yet. Use --stops')
+    if args.target or args.strict or args.also:
+        raise ValueError('An Earth landscape takes --at, --utc, --look sun, moon or milky-way, --view, --lens, --model and --stops')
+    if model is not None:
+        p=dict(model)
+    else:
+        p=landscape.scene(args.at,args.utc,args.look,args.view or 'landscape',args.lens,placements(args.model),args.stops,args.weather or 'real')
+    width,spp=landscape.QUALITY[args.quality]
+    if args.size:
+        p['width'],p['height']=args.size
+    p.setdefault('width',width)
+    p.setdefault('height',round(p['width']*.8))
+    p.setdefault('spp',spp)
+    if args.linear:
+        p['linear']=True
+    return landscape.plan(p,args.online)
+
+
 def plan(args):
     name=args.name
     quality=args.quality
     width,spp=QUALITY[quality]
     model=read(args.file) if args.file else None
+    if isinstance(model,dict) and 'landscape' in model or name=='earth' and not args.file:
+        return landscape_plan(args,model)
     if args.file and not isinstance(model,dict):
         raise ValueError('Expected one JSON object. Use run.py for batches.')
     placing=any((args.at,args.utc,args.look,args.lens,args.model,args.also,args.stops is not None,camera_settings(args)))
@@ -227,6 +260,9 @@ def plan(args):
 
 
 def summary(p):
+    if 'landscape' in p:
+        from engine import landscape
+        return landscape.summary(p)
     if 'study' in p:
         return f"{p['scope']} | {p['guide']} | network={p['requires_network']} | missing={p['missing']}"
     if 'observer' in p:
@@ -282,6 +318,9 @@ def review(p, stats, meta):
             warnings.append(name+' >2% at channel maximum')
         if stat['dark']>.995:
             warnings.append(name+' >99.5% near black')
+    if 'landscape' in p:
+        from engine import landscape
+        warnings+=landscape.review(p,meta)
     if 'scene' in p:
         target=p['scene'].get('compose')
         audit=meta['audit']
@@ -350,6 +389,10 @@ def run_job(args,p):
                             png.with_suffix('.npy').rename(stage/'image.npy')
                         for file in ('contact.jpg','batch.json'):
                             (stage/file).unlink()
+                    elif 'landscape' in p:
+                        from engine import landscape
+                        meta=landscape.draw(p,stage/'image.png',args.online)
+                        write(stage/'image.json',meta)
                     elif 'observer' in p:
                         from engine import flyby
                         meta=flyby.render(p['spec'],p['observer'],p['width'],args.quality=='final',stage)
@@ -370,9 +413,10 @@ def run_job(args,p):
                         elapsed_s=round(time.monotonic()-start,2),versions=versions,
                         toolkit_sha256=hashlib.sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest(),
                         files={f.name:digest(f) for f in stage.iterdir() if f.is_file()})
-            if 'scene' in p:
+            if 'scene' in p or 'landscape' in p:
                 from engine import guide
-                (stage/'notes.md').write_text(guide.notes(p,meta,report,args.repeat),encoding='utf-8')
+                text=guide.notes(p,meta,report,args.repeat) if 'scene' in p else guide.earth_notes(meta,report,args.repeat)
+                (stage/'notes.md').write_text(text,encoding='utf-8')
                 report['files']['notes.md']=digest(stage/'notes.md')
             write(stage/'report.json',report)
             verify(stage,key)
@@ -405,6 +449,7 @@ def parser():
     q.add_argument('--also',nargs='+',metavar='BODY',help='more sky objects to draw')
     q.add_argument('--lens',nargs=3,type=float,metavar=('AZ','EL','HFOV'),help='aim the camera by hand')
     q.add_argument('--model',action='append',metavar='NAME,EAST,NORTH,AZ',help='stand a library model on the ground')
+    q.add_argument('--weather',metavar='NAME',help='real, clear, or a file from library/weather such as thunderstorm')
     q.add_argument('--stops',type=float,help='expose longer (+) or shorter (-) than automatic, in factors of two')
     q.add_argument('--shutter',type=float,metavar='SECONDS',help='how long the shutter stays open. Stars leave trails as the ground turns')
     q.add_argument('--fstop',type=float,help='aperture, 2.8 if left out')
@@ -466,7 +511,7 @@ def main(words=None):
         from observations import atlas,worlds
         from engine import models
         print('Not sure? python solar.py find WORDS | python solar.py shots')
-        print('Any place |',' '.join(d['key'] for d in atlas.bodies().values() if 'ground' in d),'| '+' '.join(f'{k}-{p}' for k,s in worlds.systems().items() for p in s['planets']))
+        print('Any place |',' '.join(d['key'] for d in atlas.bodies().values() if 'ground' in d or d['key']=='earth'),'| '+' '.join(f'{k}-{p}' for k,s in worlds.systems().items() for p in s['planets']))
         print('  python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online')
         print('Whole galaxies | python solar.py galaxy m51 --tilt 60 --turn 30 | names: python solar.py galaxy')
         print('Models |',' '.join(sorted(p.parent.name for p in models.LIBRARY.glob('*/model.json'))),'| add --model NAME')
@@ -492,12 +537,19 @@ def main(words=None):
         from observations import atlas,scout
         from engine import place
         from datetime import datetime,timezone
+        if a.argument=='earth' and not a.look:
+            from engine import landscape
+            if not a.at:
+                raise ValueError('Use: scout earth --at LAT EAST --online. It finds free views within 900 m')
+            for r in landscape.viewpoints(*place.site(atlas.body('earth'),a.at),a.online):
+                print(f"--at {r['lat']:.5f} {r['east']:.5f} | {r['elevation_m']} m high, {r['away_m']} m away | best view toward {r['az']} deg | score {r['score']:.1f}")
+            return 0
         if not a.argument or not a.look:
             raise ValueError('Use: scout BODY --look TARGET [--at LAT EAST] [--utc START] [--days N] --online')
         d,t=atlas.body(a.argument),atlas.body(a.look)
         start=a.utc or place.begin(d)
         for r in place.suggest(d,t,start,place.site(d,a.at) if a.at else None,a.online,a.days)[:6]:
-            print(f"--at {r['lat']:g} {r['east']:g} --utc {r['utc']} | Sun {r['sun_el']} deg | {t['name']} {r['target_el']} deg high, {r['diameter_deg']} deg wide, {r['lit']:.0%} lit")
+            print(f"--at {r['lat']:.5f} {r['east']:.5f} --utc {r['utc']} | Sun {r['sun_el']} deg | {t['name']} {r['target_el']} deg high, {r['diameter_deg']} deg wide, {r['lit']:.0%} lit")
         return 0
     if a.command=='galaxy':
         from observations import galaxy
@@ -535,7 +587,7 @@ def main(words=None):
         a.quality='final'
     p=plan(a)
     if a.save:
-        write(a.save,p['scene'])
+        write(a.save,p['landscape'] if 'landscape' in p else p['scene'])
     if a.plan:
         print(json.dumps(p,separators=(',',':')) if a.json else summary(p))
         return 0

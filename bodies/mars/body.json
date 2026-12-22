@@ -23,6 +23,15 @@
   "haze": 1.9,
   "sky_rgb": [1.0, 0.72, 0.46]
  },
+ "air": {
+  "gas_optical_depth": 0.0026,
+  "gas_height_m": 11100,
+  "dust_optical_depth": 0.5,
+  "dust_height_m": 11000,
+  "dust": {"radius_um": 1.6, "variance": 0.2, "index": 1.5, "absorption": [[400, 0.014], [440, 0.013], [550, 0.006], [680, 0.001]]},
+  "source": "Particle size: Tomasko et al. 1999, https://ui.adsabs.harvard.edu/abs/1999JGR...104.8987T. Absorption: Wolff et al. 2009 and Costa et al. as listed in https://elib.dlr.de/203154/. Gas: column of CO2 at 610 Pa",
+  "assumptions": ["Dust is mixed evenly with the gas", "An optical depth of 0.5 is a calm season. Storms reach 2 to 8", "Particles scatter like spheres"]
+ },
  "elevation": [
    {
      "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/MSL_Gale_DEM_Mosaic_1m_v3.tif",

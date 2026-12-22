@@ -1,0 +1,8 @@
+{
+ "landscape": "earth",
+ "lat": -24.618,
+ "east": -70.4084,
+ "utc": "2024-06-06T02:00Z",
+ "weather": "real",
+ "compose": {"target": "milky-way"}
+}

@@ -1,0 +1,12 @@
+{
+ "title": "Thunderstorm with an anvil",
+ "form": "storm",
+ "cover": 0.12,
+ "base_m": 1000,
+ "thickness_m": 10500,
+ "cell_m": 7500,
+ "extinction_per_m": 0.07,
+ "rains": true,
+ "assumptions": ["Shape and place of each cloud are invented", "Lightning is not drawn"],
+ "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
+}

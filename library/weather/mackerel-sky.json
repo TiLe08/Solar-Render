@@ -1,0 +1,7 @@
+{
+ "title": "Altocumulus in rows, best with a low Sun",
+ "clouds": [{"type": "altocumulus", "cover": 0.55}, {"type": "cirrus", "cover": 0.3}],
+ "wind_m_s": 4,
+ "temperature_c": 16,
+ "humidity": 0.55
+}

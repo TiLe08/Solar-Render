@@ -1,0 +1,23 @@
+{
+ "landscape": "earth",
+ "weather": {
+  "clouds": [
+   {
+    "type": "cirrus",
+    "cover": 0.3
+   }
+  ],
+  "wind_m_s": 4,
+  "wind_from": 250,
+  "temperature_c": 19,
+  "humidity": 0.2
+ },
+ "lat": 36.9621,
+ "east": -110.085,
+ "utc": "2024-04-10T21:30Z",
+ "camera": {
+  "az": 358.6,
+  "el": 3,
+  "hfov": 44
+ }
+}

@@ -190,7 +190,9 @@ class Tiff:
     def _strips(self, rows, x, n, level):
         t = self.levels[level]
         _, w, bands = self.shape(level)
-        if self._value(t, 259, 1) != 1 or self._value(t, 317, 1) != 1 or (bands > 1 and self._value(t, 284, 1) != 1 and self._value(t, 278) != 1):
+        if self._value(t, 259, 1) != 1:
+            return self._packed_strips(rows, x, n, level)
+        if self._value(t, 317, 1) != 1 or (bands > 1 and self._value(t, 284, 1) != 1 and self._value(t, 278) != 1):
             raise ValueError('Compressed strips are not supported: '+self.file.url)
         per, planar = self._value(t, 278, self.shape(level)[0]), bands > 1 and self._value(t, 284, 1) == 2
         dt = self.dtype(level)
@@ -208,6 +210,25 @@ class Tiff:
         self.file.prefetch(spans)
         data = [np.stack([np.frombuffer(self.file.read(o, n*step), dt) for o in column]) for column in offsets]
         return np.stack(data, 2) if planar else data[0].reshape(len(rows), n, bands)
+
+    def _packed_strips(self, rows, x, n, level):
+        """Compressed strips hold whole rows, so every strip that is touched is unpacked in full."""
+        t = self.levels[level]
+        h, w, bands = self.shape(level)
+        if bands > 1 and self._value(t, 284, 1) == 2:
+            raise ValueError('Compressed planar strips are not supported: '+self.file.url)
+        per = self._value(t, 278, h)
+        lo, hi = int(rows.min())//per, int(rows.max())//per+1
+        offs, sizes = self._values(t, 273, lo, hi-lo), self._values(t, 279, lo, hi-lo)
+        need = sorted({int(r)//per for r in rows})
+        self.file.prefetch([(int(offs[k-lo]), int(sizes[k-lo])) for k in need])
+        out = np.empty((len(rows), n, bands), self.dtype(level).newbyteorder('='))
+        for k in need:
+            raw = self.file.read(int(offs[k-lo]), int(sizes[k-lo]))
+            strip = unfilter(raw, self._value(t, 259), self._value(t, 317, 1), self.dtype(level), min(per, h-k*per), w, bands)
+            pick = rows//per == k
+            out[pick] = strip[rows[pick]-k*per, x:x+n]
+        return out
 
     def _tiles(self, rows, x, n, level, plane=None):
         t = self.levels[level]
