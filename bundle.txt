@@ -426,6 +426,7 @@ tests/test_cluster_lens.py
 tests/test_devonian.py
 tests/test_fragments.py
 tests/test_framing.py
+tests/test_ground.py
 tests/test_guide.py
 tests/test_hadean.py
 tests/test_handoff.py

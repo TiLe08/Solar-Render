@@ -16,7 +16,7 @@ python solar.py places mars
 | `earth` | 399 | mission map | no surface |  | devonian, hadean, zanclean |
 | `phobos` | 401 | mission map | shape model | stickney |  |
 | `deimos` | 402 | mission map | shape model |  |  |
-| `mars` | 499 | mission map | measured, 463 m | olympus-mons gale jezero viking1 hellas valles-marineris pathfinder insight | scenes |
+| `mars` | 499 | mission map | measured, 1 m, 20 m, 200 m | olympus-mons gale jezero viking1 hellas valles-marineris pathfinder insight | scenes |
 | `io` | 501 | mission map | synthetic | loki pele pillan | dis_mons, pillan, scenes |
 | `europa` | 502 | mission map | synthetic | conamara pwyll | scenes |
 | `ganymede` | 503 | mission map | synthetic |  |  |

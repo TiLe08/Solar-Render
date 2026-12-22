@@ -29,6 +29,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | A close look at a planet from there | add `--view detail` |
 | To know when and where a target is well placed | `scout BODY --look TARGET --utc START --days 30 --online` |
 | A lander or rover in the scene | `--model NAME` stands it in front of the camera. `--model NAME,EAST,NORTH,HEADING` puts it where you say |
+| Mountains on an invented world, more or fewer stones, sand ripples | `--save job.json`, then change `surface` as [guides/ground-scenes.md](guides/ground-scenes.md) lists |
 | Another direction or lens | `--lens AZIMUTH ELEVATION FIELD` |
 | Stars and the Milky Way | A time when Sun and planet are down, then `--lens`, or `--look milky-way`. In sunlight the sky stays black, as in real photos |
 | A long exposure, star trails | `--shutter SECONDS`, with `--track` for sharp stars. `--fstop` and `--iso` fix the brightness, otherwise it is automatic |

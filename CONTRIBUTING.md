@@ -57,7 +57,7 @@ Copy star radius and temperature, planet radii, periods, distances and epochs fr
 
 ## Bodies
 
-The numeric ID is the JPL one. `disk.color` is the mean linear albedo color seen from space. `ground` holds defaults for a camera on the surface. An irregular body uses `shape` with a SPICE DSK plate model, a round one uses `elevation`. After adding a map, run `python -m observations.atlas NAME`, which ships a reduced copy so that others can render without a download. Positions come from the kernels in `observations/ephemeris.py`. A small body outside those brings an `orbit` and a `spin`:
+The numeric ID is the JPL one. `disk.color` is the mean linear albedo color seen from space. `ground` holds defaults for a camera on the surface. `surface` changes how the ground between measured heights looks, see [ground-scenes.md](guides/ground-scenes.md). An irregular body uses `shape` with a SPICE DSK plate model, a round one uses `elevation`. After adding a map, run `python -m observations.atlas NAME`, which ships a reduced copy so that others can render without a download. Positions come from the kernels in `observations/ephemeris.py`. A small body outside those brings an `orbit` and a `spin`:
 
 - `orbit.horizons` is the Horizons name, such as `DES=2101955;`. `from`, `to` and `step_days` set the table, `close` adds a dense part for a near pass. `python -m observations.orbits NAME` fetches it once and ships about 100 KB. A moon of an asteroid uses `around` and `distance_km` instead.
 - `spin` is the pole in degrees (J2000) and `meridian`, the angle at J2000 and the turn in degrees per day, both from the same source as the shape.

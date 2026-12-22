@@ -118,7 +118,7 @@ struct Field{
  }
 };
 // Number of stones per square meter with diameters from a to b. share is the part of the ground they cover.
-// Mars follows Golombek et al. 2021 (doi 10.1029/2021EA001959): F(D) = k exp(-q D), q = 1.79 + 0.152 / k.
+// Mars follows Golombek et al. 2021 (authors.library.caltech.edu/records/d1t32-akr32): F(D) = k exp(-q D), q = 1.79 + 0.152 / k.
 // Without air, impacts keep breaking rock, and counts fall as a power law instead.
 inline double census(double a,double b,double share,bool air){
  double mid=std::sqrt(a*b),area=.7*mid*mid;

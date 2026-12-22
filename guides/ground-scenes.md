@@ -18,6 +18,23 @@ Translate the request into one JSON object or a JSON array, without comments. Fo
 6. Optional `features` replaces defaults. Each entry must carry `type` (plume, crater, hill, ridge), local `east` and `north` distances from the camera in meters, positive `radius` and `height` in meters. Crater height means depth. Ridge and plume accept `az` and `length` for axis or downwind direction and scale in meters. Plumes accept optical `density`. These are approximations. A Triton plume model is inappropriate for a vacuum ballistic eruption. Group primitives where defensible. Use a new terrain raster or extend the C++ shader when a primitive is inadequate.
 7. Width, height and samples per pixel (`spp`) default to the CLI settings. Only set these if requested. `linear` true also saves float32 relative linear RGB arrays. Never embed executable code in scene data.
 
+8. Optional `surface` draws the ground with everything the engine knows: gullies, craters, ripples, broken rock walls, stones as real shapes, and light from the whole sky. The one-line commands always set it. An older scene without it keeps the older ground. Measured heights stay as they are, everything finer is invented. All settings follow from the kind of world, so a job from `--save` lists them ready to change. Per body, put `"surface": {...}` with only the values that differ into `body.json`.
+
+| Setting | Range | Effect |
+|---|---|---|
+| `gullies` | 0 to 2 | Ravines and spurs on slopes. Only where liquid or wind worked |
+| `ripples` | 0 to 1 | Share of flat ground under wind ripples. `wind` is the direction in degrees |
+| `bedrock` | 0 to 1 | Share of flat ground where cracked rock shows |
+| `cliffs` | 0 to 1 | Ledges, joints and overhangs on steep faces. 0 for rubble piles |
+| `mountains` | 0 to 9000 | Height in meters of invented mountains around, used only where no heights are measured |
+| `stones` | 0 to 0.5 | Share of the ground under stones. Mars landing sites: Viking 2 0.16, Pathfinder 0.19, Viking 1 0.07, Spirit 0.05, InSight 0.03, Phoenix 0.02 |
+| `kinds` | four shares | angular, slab, worn, bubbly |
+| `colors` | linear RGB list | Shades of the stones |
+| `dust` | 0 to 1 | Patches of dark sand and bright dust |
+| `opposition` | 0 to 2 | Brightening with the Sun behind the camera |
+
+Side light at 15 to 50 degrees shows rock walls best. With the Sun behind the camera they look flat, as in real photos.
+
 ## Ready to paste
 
 ```json

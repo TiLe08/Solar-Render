@@ -23,6 +23,7 @@ Open the PNG at full size. The checks in the report catch clipping, darkness and
 **As somebody who dislikes CGI**
 
 - Repeated rocks, tiling patterns, straight terrain edges, visible polygons, noise at shadow borders. Raise `--quality`, change `seed`, or move the camera.
+- Stones that hover, stand on a tip or lie evenly spaced, slopes as smooth as plaster, cracks that look drawn. Try another Sun height first, then the `surface` settings in [ground-scenes.md](ground-scenes.md).
 - Everything equally sharp, equally bright or perfectly centered looks fake. Try a lower target, a longer lens or lower light.
 - Very wide lenses stretch planets near the frame edge.
 

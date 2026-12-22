@@ -48,20 +48,22 @@ double known(double r){
    return mix(a,2.4*max(style.grid[k+1],levels[k+1].step),smooth((r/levels[k].edge-.6)*2.5));}
  return 1e9;
 }
+bool scouting=false; // Looking for a place to stand, one size at a time.
 void shape(const terra::Pyramid::Level &l,const terra::Pyramid::Level *outer,double x,double y,double &z,double &rock){
  const double X=x+offx,Y=y+offy,s=l.step,size=6*s,r=max(abs(x),abs(y)),limit=known(r);
  double gx=0,gy=0;if(outer)terra::Pyramid::curve(*outer,x,y,&gx,&gy);
  double steep=hypot(gx,gy);const uint32_t key=seed*31u+uint32_t(lround(log2(s)*8))*977u;
  double miss=ease(1.25,.55,size/limit);
  // Rolling country, or mountains, where nobody has measured anything.
- if(levels.empty()&&size<12000&&size>s){
-   double big=size>400?1:pow(size/400,.12);
-   if(size>150)z+=size*(.006*rough)*terra::wave(X/size,Y/size,key)*big;
-   if(style.mountains>0&&size>250){
-     double far=ease(1500,9000,hypot(x,y))*ease(12500,5000,size);
-     double w=1-abs(terra::wave(X/size+3.7,Y/size+1.9,key+5));
-     z+=style.mountains*far*min(1.,size/7000)*(w*w-.55)*.9;
+ // The widest grid also carries every wave that is too long for its share.
+ if(levels.empty())for(double S=size;S<12500;S*=2){
+   const uint32_t k=seed*31u+uint32_t(lround(log2(S/6)*8))*977u;
+   if(S>150)z+=S*(.006*rough)*terra::wave(X/S,Y/S,k)*(S>1500?1500/S:1);
+   if(style.mountains>0&&S>250){
+     double far=ease(1500,9000,hypot(x,y)),w=1-abs(terra::wave(X/S+3.7,Y/S+1.9,k+5));
+     z+=style.mountains*far*pow(S/12000,1.15)*(w*w-.45)*1.1;
    }
+   if(outer||scouting)break;
  }
  double hard=max(ease(.58,.85,steep),.0);
  if(size<=min(limit*1.25,levels.empty()?900.:1e9)){
@@ -81,7 +83,7 @@ void shape(const terra::Pyramid::Level &l,const terra::Pyramid::Level *outer,dou
    double patch=terra::waves(X/38,Y/38,4,seed+901,.6)+.5*terra::wave(X/7,Y/7,seed+907);
    rock=style.bedrock>0?ease(.95-1.5*style.bedrock,1.35-1.5*style.bedrock,patch)*ease(.7,.3,steep):0;
    const double plate=.75;
-   if(rock>0&&s<plate/9&&s>=plate/18)z+=rock*plate*terra::pavement(X,Y,plate,seed+911).z*1.1;
+   if(rock>0&&s<plate/9&&s>=plate/18)z+=rock*plate*terra::pavement(X,Y,plate,seed+911).z*.75;
    rock=max(rock,hard);
    if(style.ripples>0){
      double wx=sin(style.wind),wy=cos(style.wind),calm=ease(.45,.15,steep)*(1-.92*rock);
@@ -99,12 +101,12 @@ void raise(double az,double hfov,V key){
  double first=style.n>=2049?.004:.008;
  if(levels.empty()){ // Nobody measured this ground, so stand on a rise with an open view instead of in a hollow.
    auto tall=[&](double x,double y){double z=0,rock=0;for(double s=first;s<6000;s*=2)if(s*16>150){terra::Pyramid::Level l;l.step=s;shape(l,nullptr,x,y,z,rock);}return z;};
-   double best=-1e9,bx=0,by=0;terra::Dice d{terra::stir(seed+5)};
+   scouting=true;double best=-1e9,bx=0,by=0;terra::Dice d{terra::stir(seed+5)};
    for(int i=0;i<40;i++){
      double x=i?(d()-.5)*5000:0,y=i?(d()-.5)*5000:0,z=tall(x,y),most=-1e9;
      for(int k=0;k<8;k++)for(double q:{250.,1100.})most=max(most,(tall(x+q*sin(k*PI/4),y+q*cos(k*PI/4))-z)/q);
      if(-most>best){best=-most;bx=x;by=y;}}
-   offx+=bx;offy+=by;
+   offx+=bx;offy+=by;scouting=false;
  }
  zero=0;zero=base0(0,0);double wide=levels.empty()?60000:levels.back().edge/1.001;
  pyramid.build(first,style.n,wide,base0,shape);reach=pyramid.reach;
@@ -134,7 +136,7 @@ void scatter(const function<bool(double,double,double)> &taken,double az,double 
      double t=az*rad+(2*d()-1)*half,r=sqrt(mix(near*near,far*far,d())),x=r*sin(t),y=r*cos(t),D=mix(a,b,sq(d())),pick=d();
      double X=x+offx,Y=y+offy,patch=terra::waves(X/11,Y/11,4,seed+61,.7)+.6*terra::wave(X/1.7,Y/1.7,seed+67)*ease(.5,.1,mid);
      double S=facet(x,y,max(.6*D,.05)),sand=0;
-     double keep=clamp(.36+.95*patch,.03,1.)*(1+.9*ease(.35,.6,S)*ease(.95,.7,S))*ease(1.15,.8,S)*(1-sand);
+     double keep=clamp(.36+.95*patch,mid<.022?.30:.03,1.)*(1+.9*ease(.35,.6,S)*ease(.95,.7,S))*ease(1.15,.8,S)*(1-sand);
      if(pick>keep||(taken&&taken(x,y,D*.5)))continue;
      if(walls&&wall(x,y).steep>.04)continue; // Nothing rests on a broken wall.
      double e=D*.4,h=pyramid.height(x,y);P up=P{float(pyramid.height(x-e,y)-pyramid.height(x+e,y)),float(pyramid.height(x,y-e)-pyramid.height(x,y+e)),float(2*e)}.unit();
