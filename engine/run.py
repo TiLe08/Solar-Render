@@ -4,8 +4,8 @@ from observations import worlds
 import argparse,sys,traceback
 from PIL import ImageDraw
 
-SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py'))+tuple(
-    'observations/'+n for n in ('atlas.py','orbits.py','worlds.py','stars.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
+SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','globe.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py','rubble.py'))+tuple(
+    'observations/'+n for n in ('atlas.py','clouds.py','orbits.py','worlds.py','stars.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
 
 def parse(text):
     s=text.strip()

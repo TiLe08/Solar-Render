@@ -152,6 +152,10 @@ bodies/uranus/body.json
 bodies/venus/body.json
 bodies/vesta/body.json
 data/apollo17.npz
+data/clouds/2025-01-13.jpg
+data/clouds/2025-04-13.jpg
+data/clouds/2025-07-13.jpg
+data/clouds/2025-10-13.jpg
 data/disks/bennu.jpg
 data/disks/callisto.jpg
 data/disks/ceres.jpg
@@ -287,6 +291,7 @@ engine/flyby.py
 engine/fragments.hpp
 engine/framing.py
 engine/globe.cpp
+engine/globe.hpp
 engine/guide.py
 engine/imaging.py
 engine/library.py
@@ -296,6 +301,7 @@ engine/mesh.hpp
 engine/models.py
 engine/place.py
 engine/render.cpp
+engine/rubble.py
 engine/run.py
 engine/setup.py
 engine/studies.py
@@ -396,6 +402,7 @@ library/worlds/toi-700.json
 library/worlds/trappist-1.json
 observations/README.md
 observations/atlas.py
+observations/clouds.py
 observations/ephemeris.py
 observations/galaxy.py
 observations/maps.py
@@ -423,6 +430,7 @@ tests/test_hadean.py
 tests/test_handoff.py
 tests/test_lensing.py
 tests/test_limb.py
+tests/test_near_sky.py
 tests/test_pillan.py
 tests/test_places.py
 tests/test_render.py

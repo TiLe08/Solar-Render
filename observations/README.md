@@ -12,6 +12,7 @@ How the toolkit gets real measurements, and how to add more. Nothing here needs 
 | `raster.py` | Reads small windows of huge GeoTIFF mosaics by HTTP range. `Field` samples one at any latitude and longitude |
 | `shape.py` | Reads plate models of irregular bodies from SPICE DSK files, and computes their surface gravity |
 | `remote.py` | Byte-range reader with a cache on disk in `.build/remote`. Records the address, revision and a digest of what was read |
+| `clouds.py` | Real clouds for Earth seen from space, from weather satellites. Four days ship, one for each season. With `--online` any day since September 2021 is built on demand |
 | `galaxy.py` | Skies from any place in or outside the Galaxy, nebulas |
 | `worlds.py` | Skies of planets around other stars, from published orbits |
 | `maps.py` | Imports your own already projected raster as a local pack |

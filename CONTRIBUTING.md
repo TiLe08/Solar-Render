@@ -62,6 +62,7 @@ The numeric ID is the JPL one. `disk.color` is the mean linear albedo color seen
 - `orbit.horizons` is the Horizons name, such as `DES=2101955;`. `from`, `to` and `step_days` set the table, `close` adds a dense part for a near pass. `python -m observations.orbits NAME` fetches it once and ships about 100 KB. A moon of an asteroid uses `around` and `distance_km` instead.
 - `spin` is the pole in degrees (J2000) and `meridian`, the angle at J2000 and the turn in degrees per day, both from the same source as the shape.
 - `shape.gm_km3s2` is the gravity parameter. The toolkit computes which way is down from it.
+- `shape.blocks` strews boulders over the body when it hangs in the sky of a neighbor: `per_km2` blocks larger than `size_m`, the `slope` of the counts, the `largest_m` one and the paper as `credit`. Shape models leave them out, and without them a rubble pile looks like polished stone.
 - `visit` is a date when somebody was there. Searches without `--utc` start then.
 - `ground.boulders` from 0 to 4 adds rocks of 3 to 30 m, for rubble piles.
 

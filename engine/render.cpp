@@ -261,6 +261,7 @@ struct Glow {
 } glow;
 // Share of light from outside that a thin dusty atmosphere lets through.
 double clear(V d){return haze>0?exp(-.25*haze/(max(0.,d.z)+.03)):1;}
+#include "globe.hpp"
 struct Star {V dir,light;};
 vector<Star> stars;
 V sky(V d,DiskCount *counts,bool foreground,V behind={}){
@@ -288,11 +289,24 @@ V sky(V d,DiskCount *counts,bool foreground,V behind={}){
        col=col+beam*(exp(1.5*(d-p.dir).unit().dot(side*(1/max(side.len(),1e-12))))/1.65/(2*r0*w));
      }
    }
-   if(cone<0 || (1-cone*cone)*p.d*p.d>sq(max(p.r2,p.a)*1.01))continue;
+   if(cone<0 || (1-cone*cone)*p.d*p.d>sq(max(p.r2,p.a)*1.012))continue;
    V o=p.dir*(-p.d); double f=sq(p.a/p.b)-1;
    double A=1+f*sq(d.dot(p.pole)),B=o.dot(d)+f*o.dot(p.pole)*d.dot(p.pole);
    double C=o.dot(o)+f*sq(o.dot(p.pole))-sq(p.a),disc=B*B-A*C;
    double t=1e30;
+   if(p.kind==399 && p.w){
+     // Work on a ball: stretch the polar axis until the ellipsoid is round.
+     bool hit=disc>=0;
+     if(hit){counts[index].all++;t=(-B-sqrt(disc))/A;}
+     if(foreground)continue;
+     double k=globe::RADIUS/p.a;auto round=[&](V v){return (v+p.pole*((p.a/p.b-1)*v.dot(p.pole)))*k;};
+     V to=round(d);double speed=to.len();V land=hit?p.paint((o+d*t).unit()):V{};
+     // In a total eclipse the bent sunlight above stands for the air.
+     if(hit||!(beam.x<1e-3&&beam.x>3*beam.z))
+       col=globe::shade(round(o),to*(1/speed),p.light,p.pole,p.prime,p.ninety,hit,t*speed,land,col);
+     if(hit){owner=int(index);illuminated=(o+d*t).dot(p.light)>0;}
+     continue;
+   }
    if(disc>=0){
     counts[index].all++;
     if(foreground)continue;
@@ -305,14 +319,7 @@ V sky(V d,DiskCount *counts,bool foreground,V behind={}){
     double band=.038*sin(lat*25)+.025*sin(lat*52)+.033*fb(lat*96,pos.x/p.a*2);
     double ll=max(.0,mu0);
     V c=p.w?p.paint(pos.unit()):p.color*(1+band*p.band);
-    if(p.kind==399 && p.w){
-      // Weather is invented. Stretched along latitude circles, broken by a second warp.
-      V e=pos.unit();double la=e.dot(p.pole);
-      V q=e*2.3+p.pole*(3.1*la);
-      double w=vol(q+V{3.1,7.7,1.3},5);
-      double k=vol(q*1.7+V{w,-.6*w,.8*w}*1.9,7)+.16*cos(lat*6)+.10*sq(la);
-      c=mix(c,V{.72,.74,.77},.93*smooth((k+.02)*2.1)*(.7+.3*smooth((vol(q*9,5)+.3)*1.6)));
-    }else if(p.kind==399){
+    if(p.kind==399){
       double q=vol(pos*(4/p.a),6);
       c=mix(c,V{.29,.265,.14},smooth(q*5));
       c=mix(c,white*.8,smooth((vol(pos*(11/p.a),6)+.13)*2.4));
@@ -443,13 +450,26 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
    // A neighbor so close that its real shape shows, such as Didymos above Dimorphos.
    const auto &f=models.faces[solid.index];V p=V{0,0,eye}+d*solid.t,n=models.normal(solid.index,d);
    models.paint(solid.index,p,solid.t*px,n,d);
-   V c=n;double fine=solid.t*px;
-   for(double s:{26.,9.,3.2})if(s>2*fine){V q=p*(1/s);c=c+V{vol(q,3),vol(q+V{9,2,4},3),vol(q+V{3,8,1},3)}*.42;}
-   if(c.dot(d)<0)n=c.unit();
-   double mu0=max(0.,n.dot(sun)),mu=max(0.,-n.dot(d));
+   double fine=solid.t*px,shaded=1;V smoothed=n;
+   for(double s:{26.,9.,3.2,1.1})if(s>2*fine){V q=p*(1/s);n=n+V{vol(q,3),vol(q+V{9,2,4},3),vol(q+V{3,8,1},3)}*.30;}
+   n=n.unit();
+   // Stones too small for triangles: balls in the cells of three grids, with the shadows they cast.
+   if(f.gloss<.5)for(double s:{9.,4.4,2.1}){
+     double weight=smooth((s-1.6*fine)/(1.6*fine));if(weight<=0)break;
+     V q=p*(1/s);int i=floor(q.x),j=floor(q.y),k=floor(q.z);
+     for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)for(int e=-1;e<=1;e++){
+       uint32_t h=hash32((i+a)*73856093u^(j+b)*19349663u^(k+e)*83492791u^uint32_t(s*100));
+       if(rnd(h)>.22)continue;
+       V to=V{i+a+rnd(h+1),j+b+rnd(h+2),k+e+rnd(h+3)}-q;double r=.17+.2*rnd(h+4),far=to.len();
+       if(far<r)n=mix(n,(to*(-1/max(far,1e-6))+smoothed*.35+V{rnd(h+5)-.5,rnd(h+6)-.5,rnd(h+7)-.5}).unit(),weight*.9).unit();
+       else{double along=to.dot(sun);if(along>0&&(to-sun*along).len()<r)shaded*=1-weight*.85*smooth((1.3-along)/.4);}
+     }
+   }
+   if(n.dot(d)>0)n=(n-d*(1.02*n.dot(d))).unit();
+   double mu0=max(0.,n.dot(sun))*shaded,mu=max(0.,-n.dot(d));
    if(mu0>0&&models.blocks(p+models.normal(solid.index,d)*.6,sun))mu0=0;
    counts[neighbor].all++;counts[neighbor].clear++;counts[neighbor].lit+=mu0>0;
-   return beam*f.color*(1+.35*vol(p*(1/14.),4))*(.5*mu0+mu0/(mu+mu0+.05)*.5);
+   return beam*f.color*(1+.10*vol(p*(1/60.),4)+.12*vol(p*(1/5.),3))*(.5*mu0+mu0/(mu+mu0+.05)*.5);
  }
  bool foreground=t>=0||hit.index>=0||solid.index>=0;
  ground+=foreground;
@@ -620,6 +640,11 @@ int extend(string folder,V &key,double &keyRad){
    }
  }
  boulders=readnum();
+ globe::clouds.w=readnum();globe::clouds.h=readnum();
+ if(globe::clouds.w){
+   globe::clouds.a.resize(size_t(globe::clouds.w)*globe::clouds.h*2);
+   if(!load(folder+"/clouds",globe::clouds.a.data(),globe::clouds.a.size()*4))return 11;
+ }
  ambient=readnum()>0;
  int points=readnum();
  if(points){
