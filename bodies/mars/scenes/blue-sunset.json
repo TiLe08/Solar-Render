@@ -1,0 +1,25 @@
+{
+ "name": "blue-sunset",
+ "body": 499,
+ "lat": -4.5895,
+ "east": 137.4417,
+ "utc": "2024-05-02T00:40Z",
+ "targets": [],
+ "terrain": "real",
+ "material": "rock",
+ "albedo": [
+  0.3,
+  0.165,
+  0.092
+ ],
+ "roughness": 0.8,
+ "fragment_density": 1.1,
+ "craters": 0.25,
+ "exposure": "auto",
+ "weather": "clear",
+ "camera": {
+  "az": 247,
+  "el": 4,
+  "hfov": 50
+ }
+}

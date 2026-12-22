@@ -68,9 +68,9 @@ git sparse-checkout set --no-cone '/*' '!/gallery/*' '/gallery/footprint-results
 
 What it handles: nested terrain out to 500 km or the edge of a small body, irregular moons, craters below the resolution of the data, eclipses, nights lit by a planet or by the stars alone, 130,000 real stars, the Milky Way in color, skies of other stars and galaxies, nebulas, long exposures, ring shadows, and the opaque skies of Venus and Titan.
 
-[Present-day Earth](guides/earth.md) has its own renderer with air, twilight, clouds, water, snow and plants. It reads the height, ground color, tree map and hourly weather of the chosen place.
+[Present-day Earth](guides/earth.md) has its own renderer with air, twilight, clouds, water, snow and plants. It reads the height, ground color, tree map and hourly weather of the chosen place. [Clouds, storms, fog, rain and snow](guides/weather.md) are volumes that you can also set by hand, and the same engine gives Mars its dusty sky and blue sunset.
 
-What it does not: buildings and roads, rain and fog, zodiacal light, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
+What it does not: buildings and roads, lightning, zodiacal light, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
 
 ## Ready scenes and studies
 

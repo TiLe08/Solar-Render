@@ -10,6 +10,9 @@ Not building it yourself? [Open a request](https://github.com/TiLe08/Solar-Rende
 |---|---|---|---|
 | A 3D model, such as a lander or rover | `library/models/NAME/` | `python solar.py new model NAME` | It stands on the ground in a render |
 | A planetary system from a paper | `library/worlds/NAME.json` | `python solar.py new world NAME` | Its star and siblings appear in a render |
+| A type of cloud | `library/clouds/NAME.json` | `python solar.py new cloud NAME` | `--weather` with it looks right near and far, see [guides/weather.md](guides/weather.md) |
+| Ready weather | `library/weather/NAME.json` | `python solar.py new weather NAME` | `--weather NAME` renders |
+| The air of a world | `air` in its `body.json` | [guides/weather.md](guides/weather.md) | Its sky has the color seen by a lander |
 | A nebula | `library/nebulas/NAME.json` | `python solar.py new nebula NAME` | A planet near it shows its shape, and the checker finds its published magnitude |
 | A galaxy | `galaxies/NAME/galaxy.json` | `python solar.py new galaxy NAME` | A planet beside it shows it with the right tilt and total light |
 | A body the toolkit lacks | `bodies/NAME/body.json` | `python solar.py new body NAME` | It works as a place and as a sky object |

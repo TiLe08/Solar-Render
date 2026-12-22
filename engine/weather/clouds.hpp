@@ -72,6 +72,10 @@ struct Sky{
    if(l.kind==STORM){float ice=step(.66f,.84f,q.z/l.thick); // Ice has no hard lumps. Its edge is combed out by the wind.
      sum=mix(sum,220*flat->fractal((p.x*wind.x+p.y*wind.y)/5200,(p.y*wind.x-p.x*wind.y)/700+q.z/900,4)-60,ice);}
    d+=sum*l.lumpy;
+   if(l.kind==LENS){ // Moist and dry air lie in thin sheets, so the rim is stepped, and the wind frays it a little.
+     float wide=flat->fractal(p.x/2600,p.y/2600,3),level=q.z/(.055f*l.thick)+1.2f*wide;
+     d+=l.thick*(.035f*(*flat)(level,3.7f)+.02f*(*flat)(level*2.7f,9.1f)+.06f*wide);
+   }
    if(heap){ // One level where the vapor condenses, not cut with a knife.
      float low=26+20*flat->fractal(p.x/900+3,p.y/900,2)-60*(noise.at(noise.bump,V{o.x,o.y,0}*(1/330.f))-.62f)-26*(noise.at(noise.bump,V{o.x,o.y,90}*(1/140.f))-.62f)+(foot<40?18*(noise.at(noise.soft,o*(1/85.f))-.5f)+13*(noise.at(noise.soft,o*(1/33.f))-.5f):0);
      d=std::min(d,(q.z-low)*.8f);
@@ -81,7 +85,7 @@ struct Sky{
  // Extinction per m. Water content grows with height above the base. Old edges fray, young ones are crisp.
  float thickness(const Layer &l,V p,float z,float d,bool fine)const{
    if(d<=0)return 0;
-   if(l.kind==LENS)return l.ext*sat(d/(.18f*l.thick));
+   if(l.kind==LENS)return l.ext*sat(d/(.10f*l.thick));
    if(l.kind==SHEET){float e=sat(d/(.50f*l.thick));return l.ext*1.7f*e*std::sqrt(e);}
    float old=fine?smooth((noise.at(noise.soft,p*(1/420.f))-.42f)*4):.3f;
    float uneven=fine?.35f+.75f*noise.at(noise.soft,p*(1/95.f))+.55f*noise.at(noise.bump,p*(1/38.f)):1.f;

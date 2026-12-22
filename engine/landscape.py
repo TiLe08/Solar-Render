@@ -25,7 +25,8 @@ EVERGREEN, NEEDLES, DECIDUOUS = {3, 6}, {3: 1., 4: 1., 5: 0., 6: 0., 18: .5, 19:
 SETTINGS = dict(aod=(0, 3), eye=(.05, 500), grass_height=(0, 3), grass=(0, 2), stones=(0, 4), roughness=(0, 3), snowfall=(0, 1),
                 needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20))
 WEATHER = dict(cloud_low=(0, 1), cloud_mid=(0, 1), cloud_high=(0, 1), cloud_base_m=(50, 12000), wind_m_s=(0, 60), wind_from=(0, 360),
-               temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20), rain_mm_h=(0, 200))
+               temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20), rain_mm_h=(0, 200),
+               dust_optical_depth=(0, 8))
 QUALITY = dict(preview=(640, 4), standard=(1200, 9), final=(1920, 20))
 
 
@@ -48,18 +49,7 @@ def validate(p):
         if k in p:
             number(p[k], lo, hi, k)
     w = p.get('weather', 'real')
-    if isinstance(w, str) and w not in ('real', 'clear'):
-        w = skies.preset(w)
-    if w not in ('real', 'clear'):
-        if not isinstance(w, dict) or set(w)-{*WEATHER, 'clouds', 'fog'}:
-            raise ValueError(f"weather is real, clear, {', '.join(skies.names(skies.WEATHER))}, or an object with some of clouds, fog, {', '.join(sorted(WEATHER))}")
-        for k, v in w.items():
-            if k == 'clouds':
-                skies.check_clouds(v)
-            elif k == 'fog':
-                skies.check_fog(v)
-            else:
-                number(v, *WEATHER[k], k)
+    check_weather(w)
     if p.get('color', 'season') not in ('season', 'year'):
         raise ValueError('color is season (satellite passes near the date) or year (cloud-free yearly mean)')
     if 'camera' in p and 'compose' in p:
@@ -77,6 +67,22 @@ def validate(p):
             if type(p[k]) is not int:
                 raise ValueError(k+' is a whole number')
             number(p[k], lo, hi, k)
+
+
+def check_weather(w):
+    """Weather of a scene on Earth: real, clear, a preset name, or settings."""
+    if isinstance(w, str) and w not in ('real', 'clear'):
+        w = skies.preset(w)
+    if w not in ('real', 'clear'):
+        if not isinstance(w, dict) or set(w)-{*WEATHER, 'clouds', 'fog'}:
+            raise ValueError(f"weather is real, clear, {', '.join(skies.names(skies.WEATHER))}, or an object with some of clouds, fog, {', '.join(sorted(WEATHER))}")
+        for k, v in w.items():
+            if k == 'clouds':
+                skies.check_clouds(v)
+            elif k == 'fog':
+                skies.check_fog(v)
+            else:
+                number(v, *WEATHER[k], k)
 
 
 def scene(at, utc, look=None, view='landscape', lens=None, placed=(), stops=None, weather='real'):
@@ -332,7 +338,9 @@ def plan(p, online=False):
             sources.append(dict(direction=sky.direction(body['az'], body['el']).tolist(), power=float(power)))
     rh = w['humidity']
     dusty = levels[1]['cover'].size and float((levels[2]['cover'] == 60).mean()) > .7 and rh < .4 and abs(p['lat']) < 45
-    aod = p.get('aod')
+    dust = w.get('dust_optical_depth')  # Asked for, never part of the record.
+    dusty = dusty or bool(dust)
+    aod = p.get('aod', dust)
     if aod is None:
         # Clean background air, swollen by humidity, thinner above high ground.
         aod = (.16 if dusty else .10 if abs(p['lat']) < 60 else .05)*min(2.2, max(.8, ((1-min(rh, .95))/.5)**-.35))*exp(-max(0, elevation)/2500)

@@ -28,7 +28,7 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 | `landscape`, `lat`, `east`, `utc` | `"earth"`, WGS84 degrees, `2024-08-10T05:30Z` |
 | `camera` | `az`, `el`, `hfov` in degrees, azimuth clockwise from north |
 | `compose` | instead of a camera: `{"target": 10}` for the Sun, `301` for the Moon, `"milky-way"` for the middle of the Galaxy, `"view": "detail"` to fill the frame |
-| `weather` | `"real"`, `"clear"`, or changes such as `{"cloud_low": 0.4, "cloud_base_m": 1200, "wind_m_s": 8}` |
+| `weather` | `"real"`, `"clear"`, a preset such as `"thunderstorm"`, or changes such as `{"cloud_low": 0.4, "wind_m_s": 8}`. Own clouds, fog, rain and snow: [weather.md](weather.md) |
 | `color` | `"season"` uses satellite passes near the date, `"year"` a cloud-free yearly mean |
 | `models` | library models, as in [ground-scenes.md](ground-scenes.md) |
 | `eye` | camera height in m, 1.6 if absent |
@@ -55,8 +55,8 @@ Slopes that lay in mountain shadow during a satellite pass have no usable color.
 
 ## Modeled
 
-- **Rock, soil and relief finer than the height data.** Steep rock gets beds, ledges and joints of plausible size. They are not the real ones, and the rock type is unknown to the renderer.
-- **Clouds.** Amount, base and water come from the record. Thickness, type and the shape and place of each cloud are invented. Low cloud up to 70% is drawn as cumulus, grown from rising plumes on one level base. More than that, and middle cloud, is a sheet of cells. High cloud is a thin veil of ice. Light in them is an estimate for many scatterings, not a full simulation. `seed` moves the clouds.
+- **Rock, soil and relief finer than the height data.** Steep rock is carved in three dimensions: ledges, overhangs, open joints, alcoves, and fallen blocks at the foot. Their sizes are plausible, but they are not the real ones, and the rock type is unknown to the renderer.
+- **Clouds.** Amount, base and water come from the record. Thickness, type and the shape and place of each cloud are invented. The type follows from height, amount and the energy of the air: cumulus, storm, a sheet of cells or a veil of ice. `seed` moves the clouds.
 - **Plants.** Crown shape, species, grass and shrubs. Conifer share follows the vegetation type of ERA5, latitude and altitude.
 - **Haze.** Clean background air that swells with humidity, desert dust over desert. Smoke, smog and Saharan outbreaks are not known. Set `aod`.
 - **Waves.** Slopes from wind speed after Cox and Munk (1954). No surf, swell or tide.
@@ -72,7 +72,7 @@ Slopes that lay in mountain shadow during a satellite pass have no usable color.
 
 ## Not there yet
 
-Star trails and fixed camera settings. Houses, roads, bridges and city light. Rain, fog and lightning. Total solar eclipses (refused). Rainbows and halos. Surf. Palms, cacti and crops as own shapes. Overhangs and arches, because height data hold one height per spot. The scene notes name whatever applies to yours. Contributions: [WANTED.md](../library/WANTED.md).
+Star trails and fixed camera settings. Houses, roads, bridges and city light. Lightning and halos. Total solar eclipses (refused). Surf. Palms, cacti and crops as own shapes. Arches, because height data hold one height per spot. The scene notes name whatever applies to yours. Contributions: [WANTED.md](../library/WANTED.md).
 
 ## Review
 

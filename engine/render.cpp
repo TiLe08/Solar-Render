@@ -198,6 +198,8 @@ double trace(V d){
 // The computed sky of a world with air, where a scene has weather. See engine/skies.py.
 weather::Layer aether;
 V aetherUp{}; // Its light on level ground.
+// Light of that sky on level ground as a multiple of the direct light.
+V skyShare(){return {aetherUp.x/max(1e-9,beam.x),aetherUp.y/max(1e-9,beam.y),aetherUp.z/max(1e-9,beam.z)};}
 V surface(V d,double t,V sun){
  double x=d.x*t,y=d.y*t,z=eye+t*d.z,fp=max(.001,px*t*.42);
  double e=max(relief && rough==0 ? spacing*.83 : .001,fp*.77);
@@ -466,12 +468,13 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
    else if(light>0 && (models.blocks(p,sun)||clasts.blocks(p,sun)))light=0;
    double fill=overcast?0:.06*(1-.5*n.z)*smooth(sun.z*8);
    double glint=light>0&&!overcast?f.gloss*pow(sat(n.dot((sun-d).unit())),60)*1.2:0;
-   col=beam*(f.color*(light+fill)+white*glint);
+   col=aether.on?f.color*(beam*light+aetherUp*(.6+.4*n.z))+beam*white*glint:beam*(f.color*(light+fill)+white*glint);
  }else if(hit.index>=0){
    t=hit.t;
    V point=V{0,0,eye}+d*t;
    V local=base*mix(white,sampleGrid<true>(point.x,point.y),.36);
    V fill=local*(material==0?.14:.18)*smooth(sun.z*8);
+   if(aether.on)fill=local*skyShare();
    col=beam*clasts.shade(hit,{0,0,eye},d,sun,local*(material==0?.77:.52),local*1.14,fill,
      [sun](V p){
        if(overcast)return false;

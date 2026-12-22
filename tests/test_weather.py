@@ -1,0 +1,92 @@
+"""Clouds, dust and the computed sky of any world with air."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from engine import aerosol, library, skies
+from observations import sky
+
+MARS = json.loads((ROOT/'bodies/mars/body.json').read_text())['air']
+
+
+class Weather(unittest.TestCase):
+    def view(self, el, weather='clear', air=MARS, star=0, look=None):
+        with tempfile.TemporaryDirectory() as d:
+            q = skies.compute(d, air, 3389500, [(sky.direction(270, el), 1)], dict(az=270, el=el if look is None else look, hfov=60), 96, 64, [.3, .165, .092], weather, star)
+            return q, skies.picture(d)
+
+    def test_mie(self):
+        # Published efficiencies: Wiscombe 1979 for m=1.5, x=10, and 1.33+1e-5i, x=100.
+        self.assertAlmostEqual(aerosol.sphere(10, 1.5+0j, np.array([1.]))[0], 2.881999, 4)
+        ext, sca, _ = aerosol.sphere(100, 1.33+1e-5j, np.array([1.]))
+        self.assertAlmostEqual(ext, 2.101321, 3)
+        self.assertAlmostEqual(sca, 2.096594, 3)
+
+    def test_phase_functions(self):
+        d = MARS['dust']
+        ext, albedo, phase = aerosol.table(d['radius_um'], d['variance'], d['index'], tuple(map(tuple, d['absorption'])))
+        a = np.radians(aerosol.ANGLES)
+        np.testing.assert_allclose(2*np.pi*np.trapezoid(phase*np.sin(a), a), 1, atol=1e-6)
+        self.assertTrue((np.diff(albedo) > 0).all())  # Iron oxide absorbs blue.
+        self.assertGreater(phase[1, 0], 2*phase[9, 0])  # Blue light stays closer to the Sun.
+
+    def test_mars_has_a_tan_day_and_a_blue_sunset(self):
+        _, day = self.view(40, look=20)
+        r, g, b = day[5, 2, :3]
+        self.assertGreater(r, 1.2*b)
+        _, dusk = self.view(3)
+        r, g, b = dusk[32, 48, :3]
+        self.assertGreater(b, 1.15*r)
+
+    def test_dust_dims_the_sun(self):
+        calm, _ = self.view(40)
+        storm, _ = self.view(40, 'dust-storm')
+        self.assertLess(storm['beam'][1], .2*calm['beam'][1])
+
+    def test_star_color(self):
+        earth = dict(gas_optical_depth=.097, gas_height_m=8400, ozone_du=300)
+        sun, a = self.view(40, air=earth, look=15)
+        dwarf, b = self.view(40, air=earth, star=3200, look=15)
+        self.assertGreater(a[5, 2, 2], 1.5*a[5, 2, 0])
+        self.assertGreater(dwarf['beam'][0]/dwarf['beam'][2], 3*sun['beam'][0]/sun['beam'][2])
+
+    def test_clouds_block_what_is_behind(self):
+        q, a = self.view(40, dict(clouds=[dict(type='cumulus', cover=.4)]), look=20)
+        self.assertAlmostEqual(q['cover_0'], .4, delta=.05)
+        self.assertLess(a[..., 3].min(), .05)
+        self.assertTrue(np.isfinite(a).all())
+
+    def test_library(self):
+        for name in skies.names():
+            skies.check_type(name)
+        for name in skies.names(skies.WEATHER):
+            library.check_weather(name)
+        for bad in ({'clouds': [{'type': 'nothing'}]}, {'clouds': [{'type': 'cumulus', 'cover': 3}]}, {'fog': {}}, {'dust_optical_depth': 99}, {'color': 'red'}, 'no-such-weather'):
+            with self.assertRaises(ValueError):
+                skies.check_weather(bad)
+        with self.assertRaises(ValueError):
+            skies.check_air(dict(gas_optical_depth=.1))
+
+    def test_rock_carving(self):
+        code = '''#include "%s"
+#include <cstdio>
+int main(){rock::Style s;double sum=0;float top=0;int bad=0;for(int i=0;i<20000;i++){double x=i*.37,y=i*.11,z=i*.071;float c=rock::carve(x,y,z,.05f,s);bad+=!(c>=0)||c!=rock::carve(x,y,z,.05f,s);sum+=c;top=std::max(top,c);}
+printf("%%d %%g %%g %%g",bad,sum/20000,top,rock::DEEPEST*s.block);}''' % (ROOT/'engine/rock/relief.hpp')
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d)/'a.cpp').write_text(code)
+            subprocess.run(['g++', '-std=c++17', '-O2', d+'/a.cpp', '-o', d+'/a'], check=True)
+            bad, mean, top, most = map(float, subprocess.run([d+'/a'], stdout=subprocess.PIPE, text=True, check=True).stdout.split())
+        self.assertEqual(bad, 0)
+        self.assertLess(top, most)
+        self.assertGreater(mean, .5)
+
+
+if __name__ == '__main__':
+    unittest.main()

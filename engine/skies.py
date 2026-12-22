@@ -154,7 +154,7 @@ def check_weather(w):
     if not isinstance(w, dict) or set(w)-{'clouds', 'fog', 'dust_optical_depth', *WIND}:
         raise ValueError(f"weather is clear, a preset, or has clouds, fog, dust_optical_depth, {', '.join(WIND)}")
     check_clouds(w.get('clouds', []))
-    if w.get('fog'):
+    if 'fog' in w:
         check_fog(w['fog'])
     for k in set(w) & set(WIND):
         number(w[k], *WIND[k], k)
