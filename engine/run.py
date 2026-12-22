@@ -4,7 +4,7 @@ from observations import worlds
 import argparse,sys,traceback
 from PIL import ImageDraw
 
-SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py'))+tuple(
+SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py','surface.py','ground.hpp','rock/basics.hpp','rock/erosion.hpp','rock/pyramid.hpp','rock/stones.hpp'))+tuple(
     'observations/'+n for n in ('atlas.py','orbits.py','worlds.py','stars.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
 
 def parse(text):
@@ -40,7 +40,8 @@ def rgb(v):
     for x in v:number(x,0,1)
 
 def validate(p):
-    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters boulders models world stars stops photo')
+    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters boulders models world stars stops photo surface')
+    if 'surface' in p:surface.check(p['surface'])
     if p.get('profile','classic') not in ('classic','photo'):
         raise ValueError('Choose classic or photo profile')
     if 'compose' in p:
