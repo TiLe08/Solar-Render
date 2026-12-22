@@ -366,6 +366,47 @@ def land(lat, east, online=False):
         return unpack(f)
 
 
+def shaded(c, level, ok=True):
+    """Land that lay in the shadow of a mountain at the time of the pass looks dark blue. No soil or leaf does."""
+    y = c@np.array([.2126, .7152, .0722], 'f')
+    return ok & (level['cover'] != WATER) & (y < .05) & (c[..., 2] > 1.1*c[..., 0]) & (c[..., 2] > .95*c[..., 1])
+
+
+def snowy(c):
+    return (c@np.array([.2126, .7152, .0722], 'f') > .4) & (c.min(-1) > .7*c.max(-1))
+
+
+def blend(c, fresh, dark, step):
+    """Replace the dark part without a hard line along its edge."""
+    soft = np.maximum(dark, box(dark.astype('f'), max(1, round(20/step))))[..., None]
+    return c*(1-soft)+fresh*soft
+
+
+def mean_color(level):
+    """The yearly mean, where slopes that never see the Sun take the color of the lit land around them."""
+    c = level['rgb'].astype('f')
+    dark = shaded(c, level)
+    if not dark.any():
+        return c
+    good = (~dark & (level['cover'] != WATER) & ~snowy(c)).astype('f')
+    r = max(3, round(500/level['step']))
+    n = box(good, r)[..., None]
+    near = np.stack([box(good*c[..., k], r) for k in range(3)], -1)
+    fresh = (near+.02*np.array([.085, .095, .06], 'f'))/(n+.02)  # Tundra where nothing is lit.
+    return blend(c, fresh, dark, level['step'])
+
+
+def lit_color(c, level, ok):
+    """Colors of a pass. Shaded land gets the yearly mean, or snow in the share that lit land around it had."""
+    dark = shaded(c, level, ok)
+    if not dark.any():
+        return c
+    r = max(3, round(800/level['step']))
+    share = box(snowy(c).astype('f'), r)/np.maximum(box((ok & ~dark).astype('f'), r), .02)
+    share = np.clip(box(share, r//2), 0, 1)[..., None]
+    return blend(c, level['rgb'].astype('f')*(1-share)+np.array([.72, .74, .77], 'f')*share, dark, level['step'])
+
+
 def season(levels, lat, east, utc, online=False):
     """Replace the yearly mean color by satellite passes near the date. Returns what was used.
 
@@ -387,7 +428,7 @@ def season(levels, lat, east, utc, online=False):
         for i in (1, 2, 3):
             c = f[f'c{i}'].astype('f')
             ok = np.isfinite(c[..., 0])
-            levels[i]['rgb'] = np.where(ok[..., None], fill_color(np.nan_to_num(c)), levels[i]['rgb']).astype('f2')
+            levels[i]['rgb'] = np.where(ok[..., None], lit_color(fill_color(np.nan_to_num(c)), levels[i], ok), levels[i]['rgb']).astype('f2')
     n = SIZE//2
     q = (np.mgrid[-n:n+1, -n:n+1]*STEPS[0]/STEPS[1])+n
     levels[0]['rgb'] = bilinear(levels[1]['rgb'].astype('f'), q[0], q[1]).astype('f2')
@@ -396,4 +437,6 @@ def season(levels, lat, east, utc, online=False):
 
 def unpack(f):
     levels = [dict(step=float(s), **{k: f[f'{k}{i}'] for k in ('z', 'rgb', 'cover', 'trees')}) for i, s in enumerate(f['steps'])]
+    for lv in levels[:4]:
+        lv['rgb'] = mean_color(lv).astype('f2')
     return levels, f['singles'], json.loads(str(f['meta']))

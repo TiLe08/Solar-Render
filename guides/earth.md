@@ -51,6 +51,8 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 
 The 30 m heights come from radar and include part of a forest canopy. The mean tree height is taken off where the tree map reaches.
 
+Slopes that lay in mountain shadow during a satellite pass have no usable color. They take the yearly mean, and if that is dark too, the color of the lit land around them.
+
 ## Modeled
 
 - **Rock, soil and relief finer than the height data.** Steep rock gets beds, ledges and joints of plausible size. They are not the real ones, and the rock type is unknown to the renderer.

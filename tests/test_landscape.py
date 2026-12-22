@@ -84,6 +84,18 @@ class Archives(unittest.TestCase):
                 self.assertEqual(satellite.true_offset('x/', 1000, grid, (32, 'T', 'MT'), False), expected)
 
 
+    def test_mountain_shadow_is_no_ground_color(self):
+        level = dict(step=10., cover=np.full((60, 60), 60, 'u1'), rgb=np.full((60, 60, 3), (.10, .12, .08), 'f'))
+        c = np.full((60, 60, 3), (.11, .12, .09), 'f')
+        c[:, 30:] = .003, .005, .012
+        out = earth.lit_color(c, level, np.ones((60, 60), bool))
+        np.testing.assert_allclose(out[30, 50], (.10, .12, .08), atol=.005)
+        np.testing.assert_allclose(out[30, 5], (.11, .12, .09), atol=.001)
+        # A slope that is dark in every pass borrows from the lit land next to it.
+        level['rgb'][:, 30:] = .002, .01, .025
+        np.testing.assert_allclose(earth.mean_color(level)[30, 40], (.10, .12, .08), atol=.01)
+
+
 class Geometry(unittest.TestCase):
     def test_utm_and_square(self):
         # The central meridian is 500 km east. Zurich lies in square 32TMT.
