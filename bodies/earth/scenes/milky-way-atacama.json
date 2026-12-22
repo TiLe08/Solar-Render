@@ -4,5 +4,5 @@
  "east": -70.4084,
  "utc": "2024-06-06T02:00Z",
  "weather": "real",
- "camera": {"az": 115, "el": 30, "hfov": 80}
+ "compose": {"target": "milky-way"}
 }

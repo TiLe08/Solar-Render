@@ -112,7 +112,7 @@ class Geometry(unittest.TestCase):
 class Rules(unittest.TestCase):
     def test_wrong_scenes_are_refused(self):
         for change in (dict(lat=89.), dict(utc='yesterday'), dict(weather='storm'), dict(weather=dict(cloud_low=2)), dict(typo=1),
-                       dict(aod=-1), dict(width=10.5), dict(camera=dict(roll=3)), dict(camera={}, compose=dict(target=10))):
+                       dict(aod=-1), dict(width=10.5), dict(camera=dict(roll=3)), dict(camera={}, compose=dict(target=10)), dict(compose=dict(target=599))):
             with self.assertRaises(ValueError, msg=str(change)):
                 landscape.validate({**SCENE, **change})
         landscape.validate(SCENE)

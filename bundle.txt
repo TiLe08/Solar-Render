@@ -1,7 +1,5 @@
 .gitignore
 AGENTS.md
-AGENTS.md
-AGENTS.md
 CONTRIBUTING.md
 README.md
 black_holes/last_sky/.gitignore
@@ -310,8 +308,6 @@ guides/review.md
 guides/science.md
 library/README.md
 library/WANTED.md
-library/WANTED.md
-library/WANTED.md
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json
@@ -344,8 +340,6 @@ observations/terrain.py
 observations/weather.py
 observations/worlds.py
 requirements.txt
-solar.py
-solar.py
 solar.py
 tests/closeup/check.cpp
 tests/closeup/check_polar.cpp

@@ -202,7 +202,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
    if(primary){
      Seen t;V from=p+V{0,0,bias+.02f};
      if(look(from,q,60000,t,false)){
-      if(t.water)mirror=mirror*.3f;else{
+      if(t.water)mirror=mirror*.07f;else{ // It meets the lake again right at the shore, below the dark bank.
        V lit{};for(size_t k=0;k<sources.size();k++)lit+=beamAt(p,sources[k],tau[k])*max(0.f,(t.kind==1?t.soft:t.normal).dot(sources[k].dir));
        V c=t.albedo*(lit*(t.kind==1?.6f:.8f)+dome.on(t.kind==1?t.soft:t.normal)*t.ao);
        float keep=exp(-t.t*(float(atmosphere.mie[5]+atmosphere.ray[5])));mirror=mix(dome.at({q.x,q.y,.02f}),c,keep);
