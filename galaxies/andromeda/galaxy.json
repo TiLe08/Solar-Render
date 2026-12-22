@@ -87,5 +87,6 @@
   "Places hidden behind foreground stars are filled from the same distance to the center.",
   "Brightness on the photographic plates is scaled to the published profile.",
   "The profile holds a fifth more light than we receive, because the tilted disk hides part of it behind its own dust."
- ]
+ ],
+ "license": "Maps: CC BY-NC-SA 4.0, because they contain Digitized Sky Survey plates. No commercial use"
 }

@@ -34,6 +34,10 @@ They also stand in the skies of planets: `python solar.py andromeda-disk-b --loo
 - **Places behind foreground stars** are filled from the same distance to the center. Gaia motions tell which stars belong to our Galaxy.
 - **The camera** is a long exposure with a little glare. The eye would see a faint gray cloud.
 
+## License of the maps
+
+`light.jpg` and `dust.jpg` of every galaxy here contain plates of the Digitized Sky Survey, also those of the Milky Way through M83. STScI [licenses these](https://archive.stsci.edu/dss/copyright.html) under CC BY-NC-SA 4.0: science, teaching and other non-profit use with credit, no commercial use, and derived pictures under the same terms. The rights belong to the observatories that took the plates: Caltech and AURA for the Palomar surveys, the UK research council and the Anglo-Australian Observatory for the southern ones. The PHANGS-HST mosaics are CC BY 4.0. For commercial pictures, rebuild with Hubble and Pan-STARRS only, by leaving out `survey` and `profile`.
+
 ## Add a galaxy
 
 1. `python solar.py new galaxy NAME`, then fill in center, distance, tilt and published magnitude. The inclination should be below 80 degrees, or there is no disk to unfold.

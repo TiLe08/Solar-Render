@@ -55,5 +55,6 @@
   "Which side is nearer follows from the rotation and from arms that trail.",
   "Places hidden behind foreground stars are filled from the same distance to the center.",
   "The Hubble mosaic is sharp, the outer disk only as sharp as a photograph from the ground."
- ]
+ ],
+ "license": "Maps: CC BY-NC-SA 4.0, because they contain Digitized Sky Survey plates. No commercial use"
 }

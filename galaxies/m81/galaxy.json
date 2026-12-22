@@ -59,5 +59,6 @@
   "Which side is nearer follows from the rotation and from arms that trail.",
   "Places hidden behind foreground stars are filled from the same distance to the center.",
   "Brightness on the photographic plates is scaled to the published profile."
- ]
+ ],
+ "license": "Maps: CC BY-NC-SA 4.0, because they contain Digitized Sky Survey plates. No commercial use"
 }
