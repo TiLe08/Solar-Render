@@ -57,8 +57,8 @@ A disk map takes `url`, `west` (longitude of the left edge), `credit`, and optio
 `galaxy.py` moves the observer.
 
 - **Up to 300 parsecs** the measured maps stay, and every star shifts by its own distance. The Sun becomes a star. Stars too faint for our catalog but bright from there are drawn at random, with the measured numbers per volume, color and brightness.
-- **Farther away** a model replaces the maps. It adds up disk, bar, halo, spiral arms, dust and gas along every line of sight, from the measurements in `galaxies/milky-way` and `galaxies/andromeda`. Seen from the Sun, its mean light is within 10 percent of the Gaia map, and within 20 percent at every galactic latitude.
-- **Single clouds, arms and stars there are random.** Nobody has seen our Galaxy from outside. Say so with every picture.
+- **Farther away** a model replaces the maps. It adds up disk, bar, halo, spiral arms, dust and gas along every line of sight, from the measurements in `galaxies/milky-way` and `galaxies/andromeda`. From outside a galaxy, its map built from telescope images takes over, see [galaxies/README.md](../galaxies/README.md). Seen from the Sun, its mean light is within 10 percent of the Gaia map, and within 20 percent at every galactic latitude.
+- **Single clouds, arms and stars inside a galaxy are random.** Nobody has seen our Galaxy from outside. Its picture from there has the measured bar, light profile and nearest large arm, with clouds and clusters borrowed from M83. Say so with every picture.
 - Nebulas in `library/nebulas` have measured place, size and total light. Their shape in depth is random. They show from places more than 300 parsecs away from the Sun.
 - How a planetary system is turned around the line to the Sun is unknown for most exoplanets, so the sky may be rotated by any angle around that line. `pole_galactic` sets it if known.
 

@@ -361,6 +361,32 @@ class Elsewhere(unittest.TestCase):
         # The Ring Nebula has magnitude 8.8 at 2000 light-years.
         self.assertAlmostEqual(magnitude('ring', .0006, 1024), 8.8-5*np.log10(61.32), delta=.3)
 
+    def test_galaxy_portraits_keep_light_and_tilt(self):
+        from galaxies import portrait
+        from galaxies.build import read_maps
+        everything = galaxy.galaxies()
+        g = everything['m74']
+        # Without angles the camera stands on the line to the Earth.
+        self.assertAlmostEqual(portrait.camera(g)['tilt_deg'], g['tilt']['inclination_deg'], delta=.1)
+        for tilt in (0., 60., 180.):
+            c = portrait.camera(g, tilt, 40.)
+            frame = np.array([c['right'], c['up'], -c['look']])
+            np.testing.assert_allclose(frame@frame.T, np.eye(3), atol=1e-9)
+            self.assertAlmostEqual(np.linalg.det(frame), 1)
+            self.assertAlmostEqual(-c['look']@g['axes'][2], np.cos(np.radians(tilt)))
+        c = portrait.camera(g, 0., 0.)
+        a = galaxy.diffuse(c['eye'], 200, with_nebulas=False, axis=c['look'], only=['m74'],
+                           camera=dict(height=200, lens=c['half']*1.2, spp=4, right=c['right'], up=c['up']))
+        x = (np.arange(200)+.5)/100-1
+        x, y = np.meshgrid(x, x)
+        area = (np.degrees(2*c['half']*1.2/200))**2/(1+(c['half']*1.2)**2*(x*x+y*y))**1.5
+        seen = 10-2.5*np.log10((a[..., 1]*area).sum())-5*np.log10(c['distance_kpc']*100)
+        light, _, radius = read_maps('m74')
+        whole = 4.83-2.5*np.log10(light[..., 1].sum(dtype='f8')*(2000*radius/len(light))**2)
+        # Dust hides between a tenth and a half of the light of a disk seen from above.
+        self.assertGreater(seen-whole, 0.)
+        self.assertLess(seen-whole, .75)
+
     def test_an_empty_halo_has_almost_no_stars(self):
         near = galaxy.unseen(np.array([.4, 0, 0]))[1]
         far = galaxy.unseen(galaxy.place(worlds.systems()['galactic-halo']['place']))[1]

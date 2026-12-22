@@ -34,8 +34,8 @@ def get(url, start, stop):
 
 class Parts(io.RawIOBase):
     """A remote file of which only some byte ranges were fetched."""
-    def __init__(self, size, parts):
-        self.size, self.parts, self.at = size, parts, 0
+    def __init__(self, url, size, parts):
+        self.url, self.size, self.parts, self.at = url, size, parts, 0
 
     def readable(self):
         return True
@@ -56,36 +56,54 @@ class Parts(io.RawIOBase):
                 out = data[self.at-start:self.at-start+n]
                 self.at += n
                 return bytes(out)
-        raise OSError('This range was not fetched')
+        out = get(self.url, self.at, self.at+n)
+        self.at += n
+        return out
 
 
-def partition(job):
+def catalog_files():
+    """Address and size of all partitions of the catalog."""
+    keys, token = [], ''
+    while True:
+        text = urllib.request.urlopen(f'{BUCKET}?list-type=2&prefix={PREFIX}'+(f'&continuation-token={urllib.parse.quote(token)}' if token else '')).read().decode()
+        keys += [(k, int(n)) for k, n in re.findall(r'<Key>([^<]*Npix[^<]*parquet)</Key>.*?<Size>(\d+)', text)]
+        more = re.search('<NextContinuationToken>([^<]*)', text)
+        if not more:
+            return keys
+        token = more[1]
+
+
+def read(key, size, columns):
+    """Some columns of one partition, fetched without the rest of the file."""
     import pyarrow.parquet as pq
-    key, size, folder = job
-    out = folder/(re.sub(r'\W+', '_', key.split('dataset/')[1])+'.npz')
-    if out.exists():
-        return
     url = BUCKET+key
     tail = get(url, max(0, size-600000), size)
     n = int.from_bytes(tail[-8:-4], 'little')+8
     if n > len(tail):
         tail = get(url, size-n, size)
     end = (size-len(tail), tail)
-    meta = pq.read_metadata(Parts(size, [end]))
+    meta = pq.read_metadata(Parts(url, size, [end]))
     index = {meta.row_group(0).column(i).path_in_schema: i for i in range(meta.num_columns)}
     spans = []
     for g in range(meta.num_row_groups):
-        for c in COLUMNS:
+        for c in columns:
             q = meta.row_group(g).column(index[c])
             start = min(q.data_page_offset, q.dictionary_page_offset or q.data_page_offset)
             spans.append((start, start+q.total_compressed_size))
     with ThreadPoolExecutor(12) as pool:
         data = list(pool.map(lambda s: get(url, *s), spans))
-    file = pq.ParquetFile(Parts(size, [end]+[(s[0], d) for s, d in zip(spans, data)]), metadata=meta)
-    # Some partitions of this copy hold rows twice.
-    t = [file.read_row_group(g, columns=COLUMNS, use_threads=False) for g in range(meta.num_row_groups)]
-    place, mag, color, parallax = (np.concatenate([g[c].to_numpy() for g in t]) for c in COLUMNS)
-    once = np.unique(place, return_index=True)[1]
+    file = pq.ParquetFile(Parts(url, size, [end]+[(s[0], d) for s, d in zip(spans, data)]), metadata=meta)
+    t = [file.read_row_group(g, columns=columns, use_threads=False) for g in range(meta.num_row_groups)]
+    return [np.concatenate([g[c].to_numpy() for g in t]) for c in columns]
+
+
+def partition(job):
+    key, size, folder = job
+    out = folder/(re.sub(r'\W+', '_', key.split('dataset/')[1])+'.npz')
+    if out.exists():
+        return
+    place, mag, color, parallax = read(key, size, COLUMNS)
+    once = np.unique(place, return_index=True)[1]  # Some partitions of this copy hold rows twice.
     once = once[np.isfinite(mag[once])]
     place, mag, color, parallax = place[once], mag[once], color[once], parallax[once]
     u, j = np.unique((place >> 42).astype(np.int64), return_inverse=True)  # HEALPix order 8, nested
@@ -102,14 +120,7 @@ def partition(job):
 
 def main(folder):
     folder.mkdir(parents=True, exist_ok=True)
-    keys, token = [], ''
-    while True:
-        text = urllib.request.urlopen(f'{BUCKET}?list-type=2&prefix={PREFIX}'+(f'&continuation-token={urllib.parse.quote(token)}' if token else '')).read().decode()
-        keys += [(k, int(n), folder) for k, n in re.findall(r'<Key>([^<]*Npix[^<]*parquet)</Key>.*?<Size>(\d+)', text)]
-        more = re.search('<NextContinuationToken>([^<]*)', text)
-        if not more:
-            break
-        token = more[1]
+    keys = [(k, n, folder) for k, n in catalog_files()]
     with ProcessPoolExecutor() as pool:
         for i, _ in enumerate(pool.map(partition, keys)):
             if i % 100 == 0:
