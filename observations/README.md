@@ -35,7 +35,7 @@ Then add an entry to the body, finest product first:
 ]
 ```
 
-`near` is latitude, east longitude and half width in degrees. `beyond` limits a polar product. `scale` and `offset` turn stored values into meters above the reference sphere or areoid. Gaps in one product are filled from the next. Before you trust it, sample a point you know:
+`near` is latitude, east longitude and half width in degrees. `beyond` limits a polar product. `inside` gives the exact bounds [south, west, north, east] of a local map. With `"island": true` nothing measured lies around it: the ground carries on smoothly from its edge, and the invented relief of the world grows in, as for the five Galileo maps of Europa. `detail_m` states the true resolution where a map is stored on a finer grid than it resolves, and invented relief fills in below it. `scale` and `offset` turn stored values into meters above the reference sphere or areoid. Gaps in one product are filled from the next. Before you trust it, sample a point you know:
 
 ```sh
 python -c "import numpy as np; from observations.raster import Field; print(Field('URL', True, scale=.5).sample(np.array([20.19]), np.array([30.77])))"

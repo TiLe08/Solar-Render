@@ -11,14 +11,14 @@ python solar.py places mars
 |---|---|---|---|---|---|
 | `sun` | 10 | uniform color | no surface |  | arcade.hpp |
 | `mercury` | 199 | mission map | measured, 665 m | caloris rembrandt |  |
-| `venus` | 299 | uniform color | measured, 4.6 km | maxwell venera13 |  |
+| `venus` | 299 | uniform color | measured, 4.6 km, lava slabs synthetic | maxwell venera13 |  |
 | `moon` | 301 | mission map | measured, 1.5 m, 5 m, 10 m, 118 m | apollo11 apollo12 apollo14 apollo15 apollo16 apollo17 shackleton-rim tycho copernicus | lunar.py, scenes |
 | `earth` | 399 | mission map | measured, see [guides/earth.md](../guides/earth.md) | see `places earth` | devonian, hadean, zanclean |
 | `phobos` | 401 | mission map | shape model | stickney |  |
 | `deimos` | 402 | mission map | shape model |  |  |
 | `mars` | 499 | mission map | measured, 1 m, 20 m, 200 m | olympus-mons gale jezero viking1 hellas valles-marineris pathfinder insight | scenes |
 | `io` | 501 | mission map | synthetic | loki pele pillan | dis_mons, pillan, scenes |
-| `europa` | 502 | mission map | synthetic | conamara pwyll | scenes |
+| `europa` | 502 | mission map | measured at five places, 180 m to 3 km, elsewhere synthetic | conamara pwyll yelland-ridges rhadamanthys cilix agenor | scenes |
 | `ganymede` | 503 | mission map | synthetic |  |  |
 | `callisto` | 504 | mission map | synthetic | valhalla |  |
 | `jupiter` | 599 | mission map | no surface |  |  |
@@ -27,7 +27,7 @@ python solar.py places mars
 | `tethys` | 603 | mission map | synthetic | odysseus |  |
 | `dione` | 604 | mission map | synthetic |  |  |
 | `rhea` | 605 | mission map | synthetic |  |  |
-| `titan` | 606 | uniform color | synthetic | huygens | occultation.hpp |
+| `titan` | 606 | uniform color | synthetic | huygens belet ligeia-shore | occultation.hpp |
 | `iapetus` | 608 | mission map | synthetic | ridge |  |
 | `saturn` | 699 | mission map | no surface |  |  |
 | `ariel` | 701 | uniform color | synthetic |  |  |

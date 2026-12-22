@@ -278,7 +278,7 @@ def draw(g,params,exe,out,online=False):
         if heaven:
             heaven['rows'].tofile(path.parent/'stars');heaven['glow'].tofile(path.parent/'glow')
             values+=[*heaven['glow'].shape[1::-1]]+[x for axis in heaven['axes'] for x in out3(axis)]+out3(drift)
-        values+=surface.numbers(params.get('surface'),g,base,material,air or haze>.6,w,spp,ground)
+        values+=surface.numbers(params.get('surface'),g,base,material,air or haze>.6,w,spp,ground,air)
         subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats'),str(path.parent)],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
         if not np.isfinite(a).all():raise ValueError('Non-finite output')

@@ -188,6 +188,8 @@ def _fields(d, lat, east, online):
             a, b, size = e['near']
             if abs(lat-a) > size or abs((east-b+180) % 360-180)*cos(radians(lat)) > size:
                 continue
+        if 'inside' in e and not (e['inside'][0] <= lat <= e['inside'][2] and (east-e['inside'][1]) % 360 <= (e['inside'][3]-e['inside'][1]) % 360):
+            continue
         if 'beyond' in e and (lat-e['beyond'])*(1 if e['beyond'] > 0 else -1) < 0:
             continue
         out.append((e, Field(e['url'], online, e.get('west'), e.get('scale', 1.), e.get('offset', 0.))))
@@ -212,7 +214,7 @@ def terrain(d, lat, east, radius, axes=None, online=False, n=513):
     """
     if 'elevation' not in d and 'shape' not in d:
         return None
-    key = hashlib.sha256(json.dumps([d.get('elevation'), d.get('shape'), d['disk'], lat, east, radius, n, 6]).encode()).hexdigest()[:20]
+    key = hashlib.sha256(json.dumps([d.get('elevation'), d.get('shape'), d['disk'], lat, east, radius, n, 8]).encode()).hexdigest()[:20]
     path = CACHE/f"terrain-{d['key']}-{key}.npz"
     if path.exists():
         with np.load(path, allow_pickle=False) as p:
@@ -283,10 +285,29 @@ def _offset(e, f, fields, sampled, lat, east, radius):
     return float(np.nanmedian(d)) if np.isfinite(d).sum() > 8 else 0.
 
 
+def _onward(h, gap):
+    """Fill gaps with a smooth continuation of what surrounds them."""
+    if gap.all():
+        return np.zeros_like(h)
+    middle = np.median(h[~gap])
+    # Halve the grid until no gap is left, then fill each one from the next coarser grid.
+    stack = [(np.where(gap, 0, h-middle), (~gap).astype(float))]
+    while len(stack[-1][0]) > 2:
+        v, w = (np.pad(q, ((0, len(q) % 2), (0, len(q) % 2)), 'edge') for q in stack[-1])
+        total, value = (sum(q[i::2, j::2] for i in (0, 1) for j in (0, 1)) for q in (w, v*w))
+        stack.append((value/np.maximum(total, 1e-9), np.minimum(total, 1)))
+    fill = stack[-1][0]
+    for v, w in stack[-2::-1]:
+        at = (np.arange(len(v))-.5)/2
+        y, x = np.meshgrid(at, at, indexing='ij')
+        fill = v*w+cubic(np.pad(fill, 3, 'edge'), y+3, x+3)*(1-w)
+    return fill+middle
+
+
 def _mapped(d, lat, east, radius, online, n):
     fields = _fields(d, lat, east, online)
     if not fields:
-        raise ValueError('No elevation product covers this site')
+        raise ValueError('There is no data on heights at this site')
     best = fields[0][1].spacing(radius)
     reach = min(.42*radius, 500000.)
     # Four samples per measured pixel close by, then coarser rings out past the horizon.
@@ -324,16 +345,31 @@ def _mapped(d, lat, east, radius, online, n):
                 w = edge*(1-weight)
                 h += np.where(there, v+shift[e['url']], 0)*w
                 weight += w
-                fineness += float(w.mean())*np.log(max(step, f.spacing(radius)))
+                fineness += float(w.mean())*np.log(max(step, e.get('detail_m', f.spacing(radius))))
                 used[e['url']] = dict(credit=e['credit'], spacing_m=round(f.spacing(radius), 2), **f.tiff.file.provenance())
         gap = weight < .5
         h = h/np.maximum(weight, .5)
         detail.append(float(np.exp(fineness/max(weight.mean(), 1e-9))))
-        if gap[n//4:-(n//4), n//4:-(n//4)].mean() > .02:
+        if fields[-1][0].get('island'):
+            # A small map in unknown country. Smooth ground carries on from its edge, and the renderer adds the rest.
+            if step == steps[0] and gap[n//2, n//2]:
+                raise ValueError('The elevation map has no data at this site. Choose a mapped place, or leave out measured terrain')
+            h = _onward(h, gap)
+        elif gap[n//4:-(n//4), n//4:-(n//4)].mean() > .02:
             raise ValueError('The elevation map has no data at this site. Choose a mapped place, or leave out measured terrain')
-        h[gap] = np.median(h[~gap])
+        if gap.any() and not fields[-1][0].get('island'):
+            h[gap] = np.median(h[~gap])
         heights.append((radius+h)*z-radius+sag)
-    return steps, heights, dict(kind='elevation map', spacing_m=round(best, 2), grid_m=[round(x, 2) for x in detail], sources=list(used.values()))
+    meta = dict(kind='elevation map', spacing_m=round(fields[0][0].get('detail_m', best), 2), grid_m=[round(x, 2) for x in detail], sources=list(used.values()))
+    if fields[-1][0].get('island'):
+        south, west, north, east1 = fields[-1][0]['inside']
+        half = 1.1*radius*radians(max(north-south, ((east1-west) % 360)*cos(radians(lat))))
+        a, b, _, _ = _grid(lat, east, radius, 65, half/32)
+        there = np.mean([~np.isnan(f.sample(a, b, f.spacing(radius), radius)) for _, f in fields], 0) > 0
+        soft = np.asarray(Image.fromarray(np.uint8(there*255)).filter(ImageFilter.BoxBlur(2)), float)/255
+        meta['cover'] = dict(n=65, half_m=round(half), tenths=''.join(str(int(round(9*x))) for x in (np.clip(2*soft-1, 0, 1)*there).flat))
+        meta['note'] = 'Measured heights cover only an area around the site. Everything beyond it is invented.'
+    return steps, heights, meta
 
 
 def _irregular(d, lat, east, radius, axes, online, n):

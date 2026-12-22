@@ -70,9 +70,15 @@ def check_body(name):
         ground(d['ground'])
     if 'surface' in d:
         surface.check(d['surface'])
+    for r in d.get('regions', []):
+        need(len(r.get('near', [])) == 3 and r['near'][2] > 0 and set(r) <= {'near', 'surface', 'ground', 'basis'}, 'a region needs near with LAT, EAST and radius in km, and may set surface, ground and basis')
+        surface.check(r.get('surface', {}))
+        ground({**d['ground'], **r.get('ground', {})})
     if 'atmosphere' in d:
         color(d['atmosphere']['beam'], 'atmosphere beam')
         color(d['atmosphere']['sky_rgb'], 'atmosphere sky_rgb')
+        need(all(x > 0 for x in d['atmosphere'].get('sight_rgb_m', [1])), 'sight_rgb_m is three distances in meters')
+        need(0 <= d['atmosphere'].get('toward_sun', 0) <= 1, 'toward_sun runs from 0 to 1')
         need(d['atmosphere']['sight_m'] > 0, 'sight_m is a distance in meters')
     if 'air' in d:
         skies.check_air(d['air'])

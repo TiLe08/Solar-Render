@@ -320,6 +320,7 @@ engine/render.cpp
 engine/rock/basics.hpp
 engine/rock/craters.hpp
 engine/rock/erosion.hpp
+engine/rock/landforms.hpp
 engine/rock/pyramid.hpp
 engine/rock/relief.hpp
 engine/rock/stones.hpp
