@@ -25,7 +25,7 @@
   "days": 30,
   "speed_km_s": 0.45,
   "bands": 0.5,
-  "striae": 420
+  "striae": 700
  },
  "ion": {
   "share": 0.004,

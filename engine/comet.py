@@ -92,7 +92,7 @@ def striae(c, jd, rng, total, now):
     k, m = d.get('striae', 0), 60
     if not k:
         return np.zeros((0, 3)), np.zeros(0), np.zeros(0)
-    age = np.sort(d['days']*(.16+.8*rng.random(k)))
+    age = np.sort(d['days']*(.3+.68*rng.random(k)))
     parent = .55+.25*rng.random(k)
     split = .35+.3*rng.random(k)  # Part of its life that the parent stayed whole.
     s = [comets.kepler(orbit, jd-a) for a in age]
@@ -104,8 +104,8 @@ def striae(c, jd, rng, total, now):
     each = max(1, total//(k*m))
     t = rng.random((k, m-1, each))[..., None]
     q = e[:, :-1, None]*(1-t)+e[:, 1:, None]*t
-    shape = (np.sin(np.pi*x[:, :-1])**2*np.exp(1.1*rng.normal(size=(k, 1))))[..., None]
-    wide = (9e-5*age*np.exp(.6*rng.normal(size=k)))[:, None, None]
+    shape = (np.sin(np.pi*x[:, :-1])**2*np.exp(.5*rng.normal(size=(k, 1))))[..., None]
+    wide = (1.8e-4*age*np.exp(.6*rng.normal(size=k)))[:, None, None]
     q = q+rng.normal(size=q.shape)*wide[..., None]*.6
     strength = np.interp(age, [0, d['days']], [1., .25])[:, None, None]
     return q.reshape(-1, 3), np.broadcast_to(wide, q.shape[:3]).ravel(), (np.broadcast_to(shape*strength, q.shape[:3])/each).ravel()
