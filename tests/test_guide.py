@@ -24,7 +24,7 @@ def names(text):
 class Search(unittest.TestCase):
     def test_words_of_a_request(self):
         for text, want in (('land on a comet', 'comet-cliffs'), ('curiosity rover on mars', 'curiosity-gale'), ('osiris-rex sample site', 'bennu-nightingale'),
-                           ('black hole', 'last-sky'), ('exoplanet in the habitable zone', 'red-dwarf-day'), ('olympus mons', 'olympus-mons')):
+                           ('black hole', 'shadow-of-m87'), ('falling into a black hole infall', 'last-sky'), ('exoplanet in the habitable zone', 'red-dwarf-day'), ('olympus mons', 'olympus-mons')):
             self.assertIn(want, names(text)[:3], text)
 
     def test_misspelled_names(self):

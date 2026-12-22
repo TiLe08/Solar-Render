@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from observations import comets, ephemeris, stars
+from observations.remote import Offline
 from observations.sky import direction
 
 
@@ -57,7 +58,13 @@ def sky(g, cam, w, h, folder, names=(), seed=1, online=False):
     """Write every comet that belongs to this sky. Returns the record for the evidence file."""
     if 'eye_kpc' in g:
         return []
-    at, local, jd = eye(g, online)
+    try:
+        at, local, jd = eye(g, online)
+    except Offline:
+        # Without the ephemeris file at hand, only a comet that was asked for is worth stopping for.
+        if names:
+            raise
+        return []
     unit = 10**(.4*stars.SUN)*pi*g['sun']['au']**2
     total, out = 0, []
     for k, s in comets.bright(at, jd, names).items():

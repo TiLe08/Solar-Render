@@ -171,10 +171,15 @@ def sky(g, online=False, cam=None, width=1000):
         u = u/np.linalg.norm(u, axis=1, keepdims=True)
         rows = np.hstack([u@local.T, color*light[:, None]])
         axes = GALACTIC@local.T
-        eye = (e.state(g['body'], et)[0]+m.T@pos-e.state(10, et)[0])/ephemeris.AU
-        glow = low = measured()+zodiacal.chart(eye, GALACTIC, measured().shape[:2])
+        glow, dust = measured(), 'modeled dust cloud, brightness of Leinert et al. 1998'
+        try:
+            eye = (e.state(g['body'], et)[0]+m.T@pos-e.state(10, et)[0])/ephemeris.AU
+            glow = glow+zodiacal.chart(eye, GALACTIC, glow.shape[:2])
+        except Offline:
+            dust = None
+        low = glow
         scale = pi*g['sun']['au']**2
-        note = dict(kind='measured from the Sun', planets=planet_note, zodiacal_light='modeled dust cloud, brightness of Leinert et al. 1998')
+        note = dict(kind='measured from the Sun', planets=planet_note, zodiacal_light=dust)
     rows[:, 3:] *= scale
     # Tenth-magnitude stars per square degree, to radiance.
     unit = 10**(-.4*(10-SUN))*scale/radians(1)**2

@@ -489,7 +489,11 @@ def draw(q, out, online=False):
         raise ValueError('Non-finite output')
     white = adapt(stats) if not p.get('linear') else np.ones(3, 'f')
     a = a*white
-    exposure = expose(a, .38 if polar else .11 if asked and seen else 0)*2**p.get('stops', 0)
+    weigh = np.array([.2126, .7152, .0722], 'f')
+    shown = polar and np.percentile(shine[..., :3]@weigh, 97) > .2*np.percentile(a@weigh, 97)
+    # An aurora sets the exposure alone. The sky around it stays dark.
+    exposure = .36/float(np.percentile(a@weigh, 97)) if shown else expose(a, .11 if asked and seen else 0)
+    exposure *= 2**p.get('stops', 0)
     if p.get('linear'):
         np.save(out.with_suffix('.npy'), a*exposure)
     info = PngImagePlugin.PngInfo()

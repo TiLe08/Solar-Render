@@ -18,7 +18,7 @@ python3 solar.py mars --utc 2014-10-19T18:20Z --look siding-spring --online
 ## Aurora
 
 ```sh
-python3 solar.py earth --at 69.62 18.12 --utc 2025-01-28T21:00Z --aurora curtains --weather clear --online
+python3 solar.py earth --at 69.698 18.62 --utc 2025-03-22T22:00Z --aurora curtains --lens 248 21 80 --weather clear --online
 python3 solar.py earth --at 36.98 -110.10 --utc 2024-05-11T06:00Z --aurora great-storm --weather clear --online
 ```
 
