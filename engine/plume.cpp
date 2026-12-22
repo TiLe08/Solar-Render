@@ -52,7 +52,7 @@ int main(int argc,char **argv){
          // Streams from uneven parts of the vent stay streams all the way up and come down as curtains.
          double u=x.dot(p.e1),v=x.dot(p.e2),l=max(1e-9,hypot(u,v)),soft=min(1.,arc*25);V y{u/l*3*soft+7,v/l*3*soft+7,arc*2.2-h*1.1+k*3.1};
          double rough=.55*noise(y,seed+k)+.42*noise({y.x*2.7+3,y.y*2.7,y.z*2.7},seed+k+100)+.34*noise({y.x*6.5+9,y.y*6.5,y.z*4.2},seed+k+200)+.22*noise({y.x*15+9,y.y*15,y.z*8},seed+k+300);
-         rho*=exp(p.streams*1.3*rough*min(1.,arc*14)-.3*p.streams*p.streams)*step*p.depth*p.strength;
+         rho*=exp(p.streams*1.3*rough*min(1.,arc*arc*30)-.3*p.streams*p.streams)*step*p.depth*p.strength;
          double along=x.dot(sun);sumAll+=rho;if(along>0||r*r-along*along>R*R)lit+=rho;
        }
        if(sumAll<1e-12)continue;

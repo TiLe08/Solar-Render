@@ -195,6 +195,10 @@ def draw(g,params,exe,out,online=False):
         # A camera that looks toward the Sun closes its shutter sooner, so that the glow keeps its color.
         glow=skies.picture(folder.name)[...,:3]@np.array([.2126,.7152,.0722])
         exposure=min(exposure,1.7/max(1e-12,float(np.percentile(glow,96))))
+    smoke=plume.paint(params['plumes'],g,cam,w,h,seed) if params.get('plumes') else None
+    if smoke and automatic:
+        # A sunlit plume over dark ground is the subject, so it must not burn out.
+        exposure=min(exposure,1.1/max(1e-12,float(np.percentile(smoke[0].max(2),98))))
     if 'surface' in params and automatic:exposure*=.66  # This ground is lit from all sides, so it needs less.
     exposure*=2**params.get('stops',0)
     exposure,photo=lighting.photograph(params.get('photo',{}),g,exposure) if 'photo' in params else (exposure,None)
@@ -281,7 +285,7 @@ def draw(g,params,exe,out,online=False):
         seen=[]
         if heaven and (params.get('comets') or g['sun']['el']<0):seen=lights.sky(g,cam,w,h,path.parent,params.get('comets',()),seed,online)
         if params.get('plumes'):
-            lights.write(path.parent/'close',cam,*plume.paint(params['plumes'],g,cam,w,h,seed))
+            lights.write(path.parent/'close',cam,*smoke)
         values+=surface.numbers(params.get('surface'),g,base,material,air or haze>.6,w,spp,ground)
         subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats'),str(path.parent)],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
