@@ -1,0 +1,41 @@
+{
+ "id": 1000012,
+ "name": "67P/Churyumov-Gerasimenko",
+ "visit": "2014-11-12",
+ "parent": 10,
+ "aliases": ["67p", "chury", "comet"],
+ "radii_km": [2.4, 1.55, 1.2],
+ "disk": {
+  "color": [0.066, 0.058, 0.049]
+ },
+ "orbit": {
+  "horizons": "90000702",
+  "from": "2008-01-01",
+  "to": "2028-12-01",
+  "step_days": 10,
+  "credit": "JPL Horizons, solution K154/5"
+ },
+ "spin": {
+  "pole_ra": 69.54,
+  "pole_dec": 64.11,
+  "meridian": [114.69, 696.543884683],
+  "credit": "IAU report 2015, NAIF pck00011. Valid for 2014 before perihelion. The comet spins faster since, so the time of day at later dates is arbitrary"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.06, 0.0525, 0.0445],
+  "roughness": 1.2,
+  "fragment_density": 1.4,
+  "craters": 0.0,
+  "exposure": 6.0,
+  "boulders": 0.15
+ },
+ "shape": {
+  "url": "https://naif.jpl.nasa.gov/pub/naif/ROSETTA/kernels/dsk/ROS_CG_K195_OSPCLPS_N_V1.BDS",
+  "credit": "ESA/Rosetta/MPS for OSIRIS Team, SPC shape model, 24 m plates (Jorda et al. 2016)",
+  "gm_km3s2": 6.665e-07
+ },
+ "places": {
+  "agilkia": [-12.04, 335.69]
+ }
+}

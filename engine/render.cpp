@@ -1,5 +1,7 @@
 // Surface / CPU renderer. East, north, up. Ground in m, celestial distances in km.
 #include <algorithm>
+#include <array>
+#include <functional>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -58,12 +60,13 @@ fragments::Field clasts;
 mesh::Scene models;
 // Light that reaches the ground: color relative to unobstructed sunlight, zero in a total eclipse.
 V beam{1,1,1};
+double boulders=0;         // Blocks of 3 to 30 m, 1 as on Bennu.
 double craters=0;          // Abundance of modeled impact craters below the elevation grid.
 bool overcast=false;       // Dense atmosphere: no visible Sun or sky objects, light from the whole dome.
 bool ambient=false;        // The same dome light under a clear black sky: starlight only.
 V veil{};double sight=1e30; // Dome color and the distance over which contrast drops to 1/e.
 struct SkyBody{int kind;V dir,light,pole,color;double d,a,b,r1,r2,strength;
- double band=1;V prime{},ninety{};int w=0,h=0;vector<float> map{};
+ double band=1;bool solid=false;V prime{},ninety{};int w=0,h=0;vector<float> map{};
  V paint(V p)const{ // Equirectangular disk map. p is a unit body-centered position.
    double u=atan2(p.dot(ninety),p.dot(prime))/(2*PI)+.5,v=.5-asin(clamp(p.dot(pole),-1.,1.))/PI;
    double x=u*w-.5,y=clamp(v*h-.5,0.,h-1.);int i=floor(x),j=floor(y);double f=x-i,g=y-j;
@@ -198,6 +201,7 @@ V surface(V d,double t,V sun){
  double x=d.x*t,y=d.y*t,z=eye+t*d.z,fp=max(.001,px*t*.42);
  double e=max(relief && rough==0 ? spacing*.83 : .001,fp*.77);
  auto h=[&](double a,double b){return height(a,b,t*px*.33);};
+ z=h(x,y); // The ray stops within a few mm of the ground, enough to shadow a slope in grazing light.
  V n=V{h(x-e,y)-h(x+e,y),h(x,y-e)-h(x,y+e),2*e}.unit();
  double u=x+offx+27.1,v=y+offy+3.7;
  double dust=fb(u*.91,v*.91,4), grit=fb(u*37,v*43,3);
@@ -212,7 +216,7 @@ V surface(V d,double t,V sun){
  if(light>0 && !overcast){
    double maxr=reach;
    if(models.blocks({x,y,z+.01},sun))light=0;
-   if(t<350 && clasts.blocks({x,y,z+.00015},sun))light=0;
+   if(t<clasts.range && clasts.blocks({x,y,z+.00015},sun))light=0;
    for(double s=e*2;light>0 && s<maxr;s*=1.47){
      if(s>42 && sun.z>.65 && material==0 && !relief && features.size()==1 && features[0].kind==0)break;
      double xx=x+sun.x*s,yy=y+sun.y*s;
@@ -273,6 +277,7 @@ V sky(V d,DiskCount *counts,bool foreground,V behind={}){
  if(ca>cos(max(solarRad,px*.62)))col=beam*(1/max({beam.x,beam.y,beam.z}))*(80*min(1.,sq(solarRad/(px*.62))));
  for(size_t index=0;index<planets.size();index++){
    const auto &p=planets[index];
+   if(p.solid)continue; // Drawn from its plate model instead.
    double cone=d.dot(p.dir);
    if(p.kind==399 && beam.x<1e-3 && beam.x>3*beam.z && cone>0){
      // Total eclipse: Earth's air bends red sunlight around the limb. The real band is about
@@ -429,10 +434,23 @@ V solarSample(V x,V y,int q,uint32_t index,V sun,double solarRad){
  double a=2*PI*(q*.61803398875+rnd(index^0x83a44c63u));
  return sun*z+(x*cos(a)+y*sin(a))*sqrt(max(0.,1-z*z));
 }
+int nearby=0,neighbor=-1; // Triangles from the first number on belong to this sky object.
 V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
  double t=trace(d);
  auto hit=clasts.trace({0,0,eye},d,t>0?t:1.e20);
  auto solid=models.trace({0,0,eye},d,hit.index>=0?hit.t:t>0?t:1.e20);
+ if(neighbor>=0&&solid.index>=0&&models.faces[solid.index].id>=nearby){
+   // A neighbor so close that its real shape shows, such as Didymos above Dimorphos.
+   const auto &f=models.faces[solid.index];V p=V{0,0,eye}+d*solid.t,n=models.normal(solid.index,d);
+   models.paint(solid.index,p,solid.t*px,n,d);
+   V c=n;double fine=solid.t*px;
+   for(double s:{26.,9.,3.2})if(s>2*fine){V q=p*(1/s);c=c+V{vol(q,3),vol(q+V{9,2,4},3),vol(q+V{3,8,1},3)}*.42;}
+   if(c.dot(d)<0)n=c.unit();
+   double mu0=max(0.,n.dot(sun)),mu=max(0.,-n.dot(d));
+   if(mu0>0&&models.blocks(p+models.normal(solid.index,d)*.6,sun))mu0=0;
+   counts[neighbor].all++;counts[neighbor].clear++;counts[neighbor].lit+=mu0>0;
+   return beam*f.color*(1+.35*vol(p*(1/14.),4))*(.5*mu0+mu0/(mu+mu0+.05)*.5);
+ }
  bool foreground=t>=0||hit.index>=0||solid.index>=0;
  ground+=foreground;
  V col{};
@@ -447,12 +465,14 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
      V c=n+V{vol(p*5,4),vol(p*5+V{9,2,4},4),vol(p*5+V{3,8,1},4)}*(.9*(f.gloss-.4)/.6+.25);
      if(c.dot(d)<0)n=c.unit();
    }
+   V paint=models.paint(solid.index,p,t*px,n,d)*f.color;
    double light=max(0.,n.dot(sun));
    if(overcast)light=.45+.55*max(0.,n.z);
    else if(light>0 && (models.blocks(p,sun)||clasts.blocks(p,sun)))light=0;
-   double fill=overcast?0:.06*(1-.5*n.z)*smooth(sun.z*8);
+   // Shadows on a model are lit by the ground around it and, under an atmosphere, by the sky.
+   V fill=overcast?V{}:(base*(.5*(1-n.z)*max(0.,sun.z))+hue*(.17*sat(haze/1.8)*(1+n.z))+white*.012)*smooth(sun.z*8);
    double glint=light>0&&!overcast?f.gloss*pow(sat(n.dot((sun-d).unit())),60)*1.2:0;
-   col=beam*(f.color*(light+fill)+white*glint);
+   col=beam*(paint*(white*light+fill)+white*glint);
  }else if(hit.index>=0){
    t=hit.t;
    V point=V{0,0,eye}+d*t;
@@ -584,10 +604,22 @@ int extend(string folder,V &key,double &keyRad){
    for(int i=0;i<triangles;i++){
      float *q=&raw[size_t(i)*15];
      V a{q[0],q[1],q[2]},b{q[3],q[4],q[5]},c{q[6],q[7],q[8]};
-     models.faces.push_back({a,b-a,c-a,{q[9],q[10],q[11]},q[12]});
+     models.faces.push_back({a,b-a,c-a,{q[9],q[10],q[11]},q[12],i});
      anchors.push_back({q[13],q[14],0});
+     if(q[13]>1e8&&neighbor<0){nearby=i;neighbor=int(q[14]);planets[neighbor].solid=true;}
+   }
+   int images=readnum();
+   if(images>=0){ // Smooth corner normals, texture coordinates and an image number for each triangle.
+     models.skins.resize(triangles);
+     if(!load(folder+"/skin",models.skins.data(),size_t(triangles)*sizeof(mesh::Skin)))return 10;
+     for(int i=0;i<images;i++){
+       int w=readnum(),h=readnum();vector<uint8_t> raw(size_t(w)*h*3);
+       if(!load(folder+"/image"+to_string(i),raw.data(),raw.size()))return 10;
+       models.images.emplace_back(w,h,raw);
+     }
    }
  }
+ boulders=readnum();
  ambient=readnum()>0;
  int points=readnum();
  if(points){
@@ -633,10 +665,23 @@ int main(int argc,char**argv){
  eye=height(0,0,0)+sensorHeight;
  // Models arrive with z above the ground at their anchor point.
  if(!models.faces.empty()){
-   for(size_t i=0;i<anchors.size();i++)models.faces[i].a.z+=height(anchors[i].x,anchors[i].y,.05);
+   for(size_t i=0;i<anchors.size();i++)if(anchors[i].x<1e8)models.faces[i].a.z+=height(anchors[i].x,anchors[i].y,.05);
    models.finish();
  }
- clasts.make([](double x,double y){return height(x,y,0.);},abundance);
+ // Nobody parks on a boulder. Keep the footprint of each model free of anything bigger than a fist.
+ vector<array<double,3>> parked;
+ for(size_t i=0;i<anchors.size();i++){
+   if(anchors[i].x>1e8)break;
+   if(parked.empty()||parked.back()[0]!=anchors[i].x||parked.back()[1]!=anchors[i].y)parked.push_back({anchors[i].x,anchors[i].y,0});
+ }
+ for(auto &p:parked)for(auto &f:models.faces){
+   if(abs(f.a.x-p[0])<20&&abs(f.a.y-p[1])<20)p[2]=max(p[2],hypot(f.a.x-p[0],f.a.y-p[1]));
+ }
+ clasts.taken=[&](double x,double y,double s){
+   for(auto &p:parked)if(s>.09&&hypot(x-p[0],y-p[1])<p[2]*.85+s)return true;
+   return false;
+ };
+ clasts.make([](double x,double y){return height(x,y,0.);},abundance,0,boulders);
  px=2*tan(hfov*rad*.5)/W;
  V F=direction(az,el),right=direction(az+90,0),up=direction(az,el+90);
  vector<float> out(W*H*3);

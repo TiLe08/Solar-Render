@@ -117,6 +117,25 @@ def night_sky(g,params,air,online,cam=None):
     except ValueError as why:print('Stars left out:',why)
 
 
+def neighbor(g,p,index,online):
+    """Plate model of a small body that hangs close overhead, as triangles in local meters."""
+    from observations import ephemeris,orbits,shape
+    d=orbits.small().get(p['id'],{})
+    if 'shape' not in d or p['diameter']<1 or 'body' not in g or 'eye_kpc' in g:return None
+    v,t,source=shape._cached(d['shape']['url'],online)
+    e=ephemeris.shared(online);et=ephemeris.seconds(g['utc'])
+    pos,enu=ephemeris.stand(g['body'],e.radii(g['body']),g['lat'],g['east'],0.,online)
+    far=e.state(p['id'],et)[0]-e.state(g['body'],et)[0]
+    q=((v@e.frame(p['id'],et)+far)@e.frame(g['body'],et).T-pos)@enu.T*1000
+    f=q[t];n=np.cross(f[:,1]-f[:,0],f[:,2]-f[:,0]);corner=np.zeros_like(q)
+    for k in range(3):np.add.at(corner,t[:,k],n)
+    corner/=np.maximum(np.linalg.norm(corner,axis=1,keepdims=True),1e-30)
+    m=len(t);color=p.get('color') or d['disk']['color']
+    rows=np.concatenate((f.reshape(m,9),np.tile([*color,0,1e9,index],(m,1))),1).astype('f')
+    skin=np.concatenate((corner[t].reshape(m,9),np.zeros((m,6)),np.full((m,1),-1.)),1).astype('f')
+    return rows,skin,dict(name=d['name'],triangles=m,credit=d['shape']['credit'],url=source['url'],sha256=source['sha256'])
+
+
 def draw(g,params,exe,out,online=False):
     k=g['site'];triton=g['body']==801
     name=params.get('pack') or (k if k in SITES else None)
@@ -208,7 +227,22 @@ def draw(g,params,exe,out,online=False):
         for i,(step,cells) in enumerate(levels or []):
             cells.astype('f').tofile(path.parent/f'level{i}');values+=[len(cells),float(step)]
         rows,placed=meshes.place(params.get('models',[]))
+        dressed=meshes.dress(params['models'],rows) if len(rows) else None
+        for i,p in enumerate(sorted(bodies,key=lambda x:-x['distance_km'])):
+            close=neighbor(g,p,i,online)
+            if close:
+                skin=dressed[1] if dressed else np.tile(np.array([0.]*15+[-1],'f'),(len(rows),1))
+                dressed=np.concatenate((dressed[0] if dressed else rows,close[0])),np.concatenate((skin,close[1])),dressed[2] if dressed else []
+                placed.append(close[2]);break
+        if dressed:rows=dressed[0]
         rows.tofile(path.parent/'mesh');values.append(len(rows))
+        if len(rows):
+            values.append(len(dressed[2]) if dressed else -1)
+            if dressed:
+                dressed[1].tofile(path.parent/'skin')
+                for i,im in enumerate(dressed[2]):
+                    im.tofile(path.parent/f'image{i}');values+=[im.shape[1],im.shape[0]]
+        values.append(params.get('boulders',0))
         values.append(int(light['kind']=='starlight'))
         if heaven:heaven['report']['bright_enough_in_frame']=stars.count(heaven,cam,w,h,exposure,drift)
         values.append(len(heaven['rows']) if heaven else 0)

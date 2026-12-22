@@ -28,7 +28,7 @@ def text(d, *keys):
 
 
 def ground(g):
-    known = {'material', 'albedo', 'roughness', 'fragment_density', 'craters', 'exposure', 'haze', 'sky_rgb'}
+    known = {'material', 'albedo', 'roughness', 'fragment_density', 'craters', 'boulders', 'exposure', 'haze', 'sky_rgb'}
     need(set(g) <= known, f'unknown ground settings {sorted(set(g)-known)}')
     need(g.get('material') in MATERIALS, 'ground material is rock or ice')
     color(g.get('albedo'), 'ground albedo')
@@ -52,6 +52,16 @@ def check_body(name):
         text(e, 'url', 'credit')
     if 'shape' in d:
         text(d['shape'], 'url', 'credit')
+    if 'orbit' in d:
+        o = d['orbit']
+        text(o, 'credit')
+        if 'horizons' in o:
+            need((ROOT/'data/orbits'/(d['key']+'.npz')).exists(), f"run python -m observations.orbits {d['key']} to ship its orbit")
+        else:
+            need('around' in o and o.get('distance_km', 0) > 0, 'an orbit needs horizons, from and to, or around and distance_km')
+        need('spin' in d and len(d.get('radii_km', [])) == 3, 'a body with its own orbit needs spin and radii_km')
+        need(-90 <= d['spin']['pole_dec'] <= 90 and 0 <= d['spin']['pole_ra'] < 360 and len(d['spin']['meridian']) >= 2, 'spin needs pole_ra, pole_dec and meridian')
+        text(d['spin'], 'credit')
     if 'ground' in d:
         ground(d['ground'])
     if 'atmosphere' in d:
@@ -60,7 +70,7 @@ def check_body(name):
         need(d['atmosphere']['sight_m'] > 0, 'sight_m is a distance in meters')
     for k, (lat, _) in d.get('places', {}).items():
         need(SLUG.fullmatch(k) and -90 <= lat <= 90, f'place {k} needs a lower-case name and LAT EAST')
-    parts = [k for k in ('map' if 'map' in disk else '', 'elevation', 'shape', 'atmosphere') if k and (k == 'map' or k in d)]
+    parts = [k for k in ('map' if 'map' in disk else '', 'elevation', 'shape', 'orbit', 'atmosphere') if k and (k == 'map' or k in d)]
     return ', '.join(parts) or 'uniform color'
 
 
@@ -133,6 +143,23 @@ def entries():
     yield from (('world', k, check_world) for k in worlds.systems())
     yield from (('nebula', k, check_nebula) for k in galaxy.nebulas())
     yield from (('galaxy', k, check_galaxy) for k in galaxy.galaxies())
+    from engine import guide
+    yield from (('shot', s['name'], check_shot) for s in guide.shots())
+
+
+def check_shot(name):
+    from engine import guide
+    import solar
+    s = next(x for x in guide.shots() if x['name'] == name)
+    text(s, 'title', 'run')
+    need(SLUG.fullmatch(name), 'use a lower-case name')
+    names = set(solar.SURFACES) | set(atlas.bodies()) | {d['key'] for d in atlas.bodies().values()}
+    need(name not in names and not worlds.find(name), 'this name already means a body or a world')
+    a = solar.parser().parse_args(solar.shlex.split(s['run']))
+    need(a.command in names or worlds.find(a.command) or a.command in solar.studies.NOTES, f'unknown place {a.command}')
+    for m in a.model or []:
+        need((models.LIBRARY/m.split(',')[0]/'model.json').exists(), f'unknown model {m}')
+    return s['title']
 
 
 def check(only=None):
@@ -151,7 +178,7 @@ def check(only=None):
     if only and not seen:
         raise ValueError(f'Nothing called {only} in bodies or library')
     known = set(inventory())
-    loose = [str(p.relative_to(ROOT)) for folder in ('bodies', 'library', 'galaxies', 'data/disks') for p in sorted((ROOT/folder).rglob('*'))
+    loose = [str(p.relative_to(ROOT)) for folder in ('bodies', 'library', 'galaxies', 'data/disks', 'data/orbits') for p in sorted((ROOT/folder).rglob('*'))
              if p.is_file() and '__pycache__' not in p.parts and str(p.relative_to(ROOT)) not in known]
     if loose:
         problems.append('not in bundle.txt: '+', '.join(loose[:8]))
@@ -182,9 +209,17 @@ TEMPLATES = dict(
         places={})))
 
 
+TEMPLATES['asteroid'] = ('bodies/{}/body.json', dict(
+    id=0, name='TODO', parent=10, aliases=[], visit='2027-01-01', radii_km=[1., 1., 1.],
+    orbit={'horizons': 'DES=TODO;', 'from': '1950-01-01', 'to': '2099-12-01', 'step_days': 10, 'credit': 'JPL Horizons'},
+    spin=dict(pole_ra=0., pole_dec=90., meridian=[0., 360.], credit='TODO'),
+    disk=dict(color=[.1, .095, .09]), shape=dict(url='TODO address of a SPICE DSK file', credit='TODO', gm_km3s2=1e-9),
+    ground=dict(material='rock', albedo=[.05, .048, .045], roughness=.9, fragment_density=2., craters=0., boulders=1.), places={}))
+
+
 def new(kind, name):
     """Start an entry from a template."""
-    need(kind in TEMPLATES, 'use: new model, world, nebula, galaxy or body, then NAME')
+    need(kind in TEMPLATES, 'use: new model, world, nebula, galaxy, body or asteroid, then NAME')
     need(name and SLUG.fullmatch(name), 'use a short lower-case name with hyphens')
     where, content = TEMPLATES[kind]
     path = ROOT/where.format(name)

@@ -1,0 +1,41 @@
+{
+ "id": 2162173,
+ "name": "Ryugu",
+ "visit": "2019-02-21",
+ "parent": 10,
+ "aliases": ["162173 ryugu"],
+ "radii_km": [0.502, 0.502, 0.438],
+ "disk": {
+  "color": [0.044, 0.0435, 0.0425]
+ },
+ "orbit": {
+  "horizons": "DES=2162173;",
+  "from": "1990-01-01",
+  "to": "2080-12-01",
+  "step_days": 10,
+  "credit": "JPL Horizons"
+ },
+ "spin": {
+  "pole_ra": 96.43112,
+  "pole_dec": -66.38741,
+  "meridian": [274.16225, 1131.98280286],
+  "credit": "Hayabusa2 project, NAIF ryugu_v10"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.043, 0.0425, 0.0415],
+  "roughness": 0.9,
+  "fragment_density": 3.4,
+  "craters": 0.0,
+  "exposure": 8.0,
+  "boulders": 1.1
+ },
+ "shape": {
+  "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/dsk/ryugu_shape_spc_200k_v20200323.bds",
+  "credit": "Hayabusa2 SPC shape model, 6 m plates (JAXA, University of Aizu, Kobe University)",
+  "gm_km3s2": 2.98e-08
+ },
+ "places": {
+  "first-touchdown": [4.3, 206.47]
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "id": 2099942,
+ "name": "Apophis",
+ "visit": "2029-04-12",
+ "parent": 10,
+ "aliases": ["99942 apophis"],
+ "radii_km": [0.2265, 0.1575, 0.138],
+ "disk": {
+  "color": [0.27, 0.235, 0.19]
+ },
+ "orbit": {
+  "horizons": "DES=2099942;",
+  "from": "1990-01-01",
+  "to": "2060-12-01",
+  "step_days": 10,
+  "close": [
+   ["2029-04-04", "2029-04-23"]
+  ],
+  "credit": "JPL Horizons, small-body solution 220"
+ },
+ "spin": {
+  "pole_ra": 118.79,
+  "pole_dec": -79.41,
+  "meridian": [0.0, 315.56],
+  "credit": "Angular momentum axis and 27.38 h precession from Pravec et al. 2014. Apophis tumbles. Here it turns evenly about that axis with an arbitrary start, so which side faces Earth at a given minute is not known"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.23, 0.195, 0.155],
+  "roughness": 0.7,
+  "fragment_density": 2.2,
+  "craters": 0.0,
+  "exposure": 2.1,
+  "boulders": 0.5
+ },
+ "shape": {
+  "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/apophis_g_25000mm_rad_obj_0000n00000_v001.bds",
+  "credit": "Radar shape model, 25 m resolution (Brozovic et al. 2018)",
+  "gm_km3s2": 2.65e-09
+ }
+}

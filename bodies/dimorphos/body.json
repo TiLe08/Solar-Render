@@ -1,0 +1,41 @@
+{
+ "id": 120065803,
+ "name": "Dimorphos",
+ "visit": "2022-10-02",
+ "parent": 920065803,
+ "aliases": [],
+ "radii_km": [0.09078, 0.06932, 0.06131],
+ "disk": {
+  "color": [0.155, 0.14, 0.12]
+ },
+ "orbit": {
+  "around": 920065803,
+  "distance_km": 1.1542,
+  "from": "2022-10-01",
+  "to": "2027-06-01",
+  "credit": "JPL Horizons, Hera trajectory solution. Covers the time after the DART impact"
+ },
+ "spin": {
+  "pole_ra": 69.326861,
+  "pole_dec": -72.72455,
+  "meridian": [156.4267, 760.05255],
+  "credit": "Tidal lock fitted to JPL Horizons 2023 to 2027. The true orbit is slightly oval and shifts Didymos by up to 6 degrees"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.13, 0.117, 0.1],
+  "roughness": 0.9,
+  "fragment_density": 3.4,
+  "craters": 0.0,
+  "exposure": 3.1,
+  "boulders": 1.0
+ },
+ "shape": {
+  "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/dart/dart_spice/spice_kernels/dsk/dimorphos_g_00972mm_spc_0000n00000_v004.bds",
+  "credit": "DART DRACO shape model, 1 m plates (NASA/JHUAPL), as it was before the impact",
+  "gm_km3s2": 2.98e-10
+ },
+ "places": {
+  "dart-impact": [-8.84, 264.3]
+ }
+}

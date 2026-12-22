@@ -7,9 +7,10 @@ How the toolkit gets real measurements, and how to add more. Nothing here needs 
 | `atlas.py` | Reads `bodies/*/body.json`. Gives the disk map, the terrain around a site and named places |
 | `sky.py` | Where the Sun and other bodies stand. Uses JPL Horizons, and falls back to `ephemeris.py` |
 | `ephemeris.py` | The same answer computed from public SPICE kernels, 1900 to 2099, for the Sun, the planets, Pluto and their larger moons |
+| `orbits.py` | Small bodies: fetches a compact orbit table from JPL Horizons once, and reads it offline |
 | `scout.py` | Finds when and where a target is well placed. Costs milliseconds, so use it before rendering |
 | `raster.py` | Reads small windows of huge GeoTIFF mosaics by HTTP range. `Field` samples one at any latitude and longitude |
-| `shape.py` | Reads plate models of irregular bodies from SPICE DSK files |
+| `shape.py` | Reads plate models of irregular bodies from SPICE DSK files, and computes their surface gravity |
 | `remote.py` | Byte-range reader with a cache on disk in `.build/remote`. Records the address, revision and a digest of what was read |
 | `galaxy.py` | Skies from any place in or outside the Galaxy, nebulas |
 | `worlds.py` | Skies of planets around other stars, from published orbits |

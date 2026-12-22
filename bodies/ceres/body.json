@@ -1,0 +1,49 @@
+{
+ "id": 2000001,
+ "name": "Ceres",
+ "visit": "2016-01-01",
+ "parent": 10,
+ "aliases": ["1 ceres"],
+ "radii_km": [483.1, 481.0, 445.9],
+ "disk": {
+  "color": [0.094, 0.091, 0.088],
+  "map": {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif",
+   "west": 0,
+   "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA/USGS, Dawn framing camera mosaic"
+  }
+ },
+ "orbit": {
+  "horizons": "DES=2000001;",
+  "from": "1900-01-01",
+  "to": "2099-12-01",
+  "step_days": 40,
+  "credit": "JPL Horizons, small-body solution 48"
+ },
+ "spin": {
+  "pole_ra": 291.418,
+  "pole_dec": 66.764,
+  "meridian": [170.65, 952.1532],
+  "credit": "IAU report 2015, NAIF pck00011"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.092, 0.089, 0.086],
+  "roughness": 0.6,
+  "fragment_density": 0.6,
+  "craters": 1.0,
+  "exposure": 3.9
+ },
+ "elevation": [
+  {
+   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ceres_Dawn_FC_HAMO_DTM_DLR_Global_60ppd_Oct2016.tif",
+   "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA/USGS, Dawn HAMO stereo DTM, 137 m",
+   "above_sphere_km": 470,
+   "spheroid_km": [482.05, 445.9]
+  }
+ ],
+ "places": {
+  "occator": [19.86, 238.85],
+  "ahuna-mons": [-10.9, 315.0]
+ }
+}

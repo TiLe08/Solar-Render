@@ -1,0 +1,25 @@
+{
+ "title": "InSight lander, deployed",
+ "mesh": "mesh.npz",
+ "size_m": [6.14, 4.35, 2.19],
+ "materials": {
+  "default": {"color": [0.5, 0.5, 0.5], "gloss": 0.05},
+  "4": {"color": [0.8, 0.8, 0.8], "gloss": 0.05, "image": "image0.jpg"},
+  "5": {"color": [0.8, 0.8, 0.8], "gloss": 0.38, "image": "image1.jpg"},
+  "6": {"color": [1.0, 1.0, 1.0], "gloss": 0.38},
+  "7": {"color": [0.8, 0.8, 0.8], "gloss": 0.38, "image": "image2.jpg"},
+  "8": {"color": [0.8, 0.8, 0.8], "gloss": 0.38, "image": "image3.jpg"},
+  "9": {"color": [0.8, 0.8, 0.8], "gloss": 0.38, "image": "image4.jpg"},
+  "10": {"color": [0.8, 0.8, 0.8], "gloss": 0.38, "image": "image5.jpg"},
+  "2": {"color": [1.0, 1.0, 1.0], "gloss": 0.05, "image": "image6.jpg"},
+  "3": {"color": [0.8, 0.8, 0.8], "gloss": 0.38, "image": "image7.jpg"},
+  "1": {"color": [0.8, 0.8, 0.8], "gloss": 0.05, "image": "image8.jpg"},
+  "0": {"color": [1.0, 1.0, 1.0], "gloss": 0.05, "image": "image9.jpg"},
+  "11": {"color": [0.1611, 0.1611, 0.1611], "gloss": 0.38},
+  "12": {"color": [0.8, 0.8, 0.8], "gloss": 0.2, "image": "image10.jpg"}
+ },
+ "source": "https://science.nasa.gov/resource/insight-lander-3d-model/",
+ "credit": "NASA/JPL-Caltech",
+ "license": "NASA media guidelines, not copyrighted in the United States. Name NASA as the source and do not imply endorsement: https://www.nasa.gov/nasa-brand-center/images-and-media/",
+ "accuracy": "NASA visual model at real scale, with the covered seismometer and the heat probe on the ground beside it."
+}

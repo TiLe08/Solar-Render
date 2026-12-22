@@ -1,0 +1,41 @@
+{
+ "id": 2000433,
+ "name": "Eros",
+ "visit": "2001-02-12",
+ "parent": 10,
+ "aliases": ["433 eros"],
+ "radii_km": [17.0, 5.5, 5.5],
+ "disk": {
+  "color": [0.26, 0.215, 0.17]
+ },
+ "orbit": {
+  "horizons": "DES=2000433;",
+  "from": "1950-01-01",
+  "to": "2099-12-01",
+  "step_days": 10,
+  "credit": "JPL Horizons"
+ },
+ "spin": {
+  "pole_ra": 11.35,
+  "pole_dec": 17.22,
+  "meridian": [326.07, 1639.38864745],
+  "credit": "IAU report 2015, NAIF pck00011"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.22, 0.18, 0.142],
+  "roughness": 0.7,
+  "fragment_density": 0.8,
+  "craters": 0.6,
+  "exposure": 2.2,
+  "boulders": 0.08
+ },
+ "shape": {
+  "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/dsk/asteroids/eros/near-a-msi-5-erosshape-v1_0_64q.bds",
+  "credit": "NEAR MSI shape model, 245 m plates (Gaskell 2008, NASA PDS)",
+  "gm_km3s2": 0.00044628
+ },
+ "places": {
+  "near-landing": [-35.7, 80.5]
+ }
+}
