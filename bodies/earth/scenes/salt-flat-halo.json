@@ -1,0 +1,13 @@
+{
+ "landscape": "earth",
+ "lat": 40.79,
+ "east": -113.83,
+ "utc": "2024-01-20T19:35Z",
+ "camera": {
+  "az": 180,
+  "el": 23,
+  "hfov": 100
+ },
+ "weather": "ring-around-the-sun",
+ "stops": 0.75
+}

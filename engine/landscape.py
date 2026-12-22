@@ -525,11 +525,11 @@ def balance(a, strength=.14):
 
 def develop(a, seed):
     """Lens glare, film-like tone curve and a trace of sensor noise."""
-    a = np.minimum(np.maximum(a, 0), 4000.)
+    a = np.minimum(np.maximum(a, 0), 40000.)
     wide = np.zeros_like(a)
-    for size, share in ((8, .6), (24, .4)):
+    for size, share in ((3, .35), (8, .6), (24, .4)):
         h, w = (max(1, n//size) for n in a.shape[:2])
-        small = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., k], 600)).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
+        small = np.stack([np.asarray(Image.fromarray(a[..., k]).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
         for _ in range(3):
             q = np.pad(small, ((2, 2), (2, 2), (0, 0)), 'edge')
             q = (q[:-4]+4*q[1:-3]+6*q[2:-2]+4*q[3:-1]+q[4:])/16

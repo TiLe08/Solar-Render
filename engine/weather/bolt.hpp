@@ -38,12 +38,13 @@ struct Storm{
    auto dense=[&](V p){float z=sky.heightOf(p),e=0;for(auto &l:sky.layers){if(l.kind==clouds::ICE||z<l.base||z>l.base+l.thick||Sky::absent(l,p))continue;V q=sky.place(p);q.z=z-l.base;e+=sky.thickness(l,q.z,Sky::grid(l,l.dist,q),l.water.empty()?0:Sky::grid(l,l.water,q));}
      return e;};
    for(int n=0;n<flashes;n++){
-     V s{};float best=-9,high=home->base+std::min(.34f*home->thick,3200.f)*(.7f+.5f*r());
+     V s{};int thick=0;float best=-9,high=home->base+std::min(.34f*home->thick,3200.f)*(.7f+.5f*r());
      for(int k=0;k<3000;k++){ // Flashes start in thick cloud over the heaviest rain.
-       V p;if(near.x!=0||near.y!=0){float a=6.2832f*r(),e=(n?4000.f:400.f+2.5f*k)*std::sqrt(r());p={near.x+e*std::cos(a),near.y+e*std::sin(a),0};}
+       V p;if(near.x!=0||near.y!=0){float a=6.2832f*r(),e=(n?4000.f:400.f+4.f*k)*std::sqrt(r());p={near.x+e*std::cos(a),near.y+e*std::sin(a),0};}
        else if(home->x!=0||home->y!=0){float a=6.2832f*r(),e=16000*std::sqrt(r());p={home->x+e*std::cos(a),home->y+e*std::sin(a),0};}
        else{float t=3000+45000*r(),b=(r()-.5f)*.9f;V side{ahead.y,-ahead.x,0};p=(ahead+side*b)*t;p.z=0;}
-       float sag=(p.x*p.x+p.y*p.y)/(2*sky.R),w=.7f*wet(*home,p)+.3f*r()-(near.x!=0||near.y!=0?(p-near).len()/5000:0);for(int m=1;m<=6;m++)w+=dense({p.x,p.y,mix(home->base,high,m/6.f)-sag})>.004f?.25f:0;if(w>best){best=w;s=p;}}
+       float sag=(p.x*p.x+p.y*p.y)/(2*sky.R),w=.7f*wet(*home,p)+.3f*r()-(near.x!=0||near.y!=0?(p-near).len()/9000:0);int in=0;for(int m=1;m<=6;m++)in+=dense({p.x,p.y,mix(home->base,high,m/6.f)-sag})>.004f;w+=.4f*in;if(w>best){best=w;s=p;thick=in;}}
+     if(thick<4)continue; // No cloud, no flash.
      float base=home->base,sag=(s.x*s.x+s.y*s.y)/(2*sky.R);
      bool strike=n==0||r()<.65f;struck+=strike;size_t first=pieces.size();V top{s.x,s.y,high-sag};float level=ground(s.x,s.y);
      if(strike){float g=6.2832f*r(),e=(high-base)*(.2f+.6f*r());float x=s.x+e*std::cos(g),y=s.y+e*std::sin(g);channel(top,{x,y,ground(x,y)-2},1,1,0,r,level);}

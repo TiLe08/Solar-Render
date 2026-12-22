@@ -493,7 +493,7 @@ int main(int argc,char**argv){
      float x=.5f*W+d.dot(right)/d.dot(F)/px,y=.5f*H-d.dot(up)/d.dot(F)/px;V L,T;veil.find(clamp(x,0.f,W-1.f),clamp(y,0.f,H-1.f),t,L,T);
      pass[i]=T*heaven.storm.tint*(all[i].power*k/(4*t*t));} // Irradiance at the lens, with a white card in sunlight as 1.
    int reach=W/14;vector<float> flare(size_t(reach+1)*(reach+1));double total=0;float core=W/2600.f; // Glare falls off with nearly the cube of the angle.
-   for(int b=0;b<=reach;b++)for(int a=0;a<=reach;a++){float q=hypot(float(a),float(b)),v=q<reach?pow(1+sq(q/core),-1.4f)-pow(1+sq(reach/core),-1.4f):0;flare[size_t(b)*(reach+1)+a]=v;total+=v*(a?2:1)*(b?2:1);}
+   for(int b=0;b<=reach;b++)for(int a=0;a<=reach;a++){float q=hypot(float(a),float(b)),v=q<reach?pow(1+sq(q/core),-1.7f)-pow(1+sq(reach/core),-1.7f):0;flare[size_t(b)*(reach+1)+a]=v;total+=v*(a?2:1)*(b?2:1);}
    for(size_t i=0;i<all.size();i++){
      if(pass[i].top()<=0)continue;V a=all[i].a-eye,b=all[i].b-eye;float fa=a.dot(F),fb=b.dot(F);if(fa<1||fb<1)continue;
      float xa=.5f*W+a.dot(right)/fa/px,ya=.5f*H-a.dot(up)/fa/px,xb=.5f*W+b.dot(right)/fb/px,yb=.5f*H-b.dot(up)/fb/px;int n=max(1,int(ceil(hypot(xb-xa,yb-ya)*2)));if(n>40000)continue;

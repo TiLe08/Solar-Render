@@ -119,7 +119,9 @@ for(float r:{17.f,21.6f,22.6f,30.f}){V sum{};for(int i=0;i<360;i++){float a=i*PI
         storm = dict(clouds=[dict(type='cumulonimbus', at=[270, 15], cover=.02, rain_mm_h=40)])
         dark, a = self.view(-14, storm, air=EARTH, look=15)
         lit, b = self.view(-14, dict(storm, lightning=dict(flashes=2, shutter_s=4, at=[270, 14])), air=EARTH, look=15)
-        self.assertGreater(np.median(b[..., 1]), 4*np.median(a[..., 1]))  # The mean holds the last twilight.
+        cloud = b[..., 3] < .3
+        self.assertGreater(cloud.mean(), .05)
+        self.assertGreater(np.percentile(b[cloud, 1], 90), 5*np.percentile(a[cloud, 1], 90))  # The far side stays dark.
         self.assertTrue(np.isfinite(b).all())
 
     def test_rock_carving(self):

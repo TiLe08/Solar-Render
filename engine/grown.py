@@ -58,7 +58,15 @@ def cut(water, dx, kind, rain=None, least=320):
         for axis, n in ((1, y1-y0), (2, x1-x0)):  # Loose shreds that reach the side end there, but not flat.
             i = np.arange(n)
             d = np.minimum(d, np.minimum(i, n-1-i).reshape([-1 if k == axis else 1 for k in range(3)])-1.)
-        yield d*dx, q*1.15*np.exp(-z[start:top]/9500)[:, None, None], None if rain is None else rain[max(0, start-2):start+1, y0:y1, x0:x1].mean(0), start
+        yield d*dx, q*1.15*np.exp(-z[start:top]/9500)[:, None, None], None if rain is None else fallen(rain, start, kind, dx)[y0:y1, x0:x1], start
+
+
+def fallen(rain, start, kind, dx):
+    """Rain at the base. A young tower still holds it, so there it is the rain about to fall."""
+    if kind == 'storm':
+        return rain[max(0, start-2):start+1].mean(0)
+    from scipy import ndimage as nd
+    return nd.gaussian_filter(rain[:start+int(2500/dx)].max(0), 250/dx, mode='wrap')
 
 
 def pack(name, kind, d, q, rain, dx, about=''):
@@ -110,7 +118,7 @@ def main(a):
         nx, ny, nz, dx = int(a[2]), int(a[3]), int(a[4]), float(a[5])
         q = np.fromfile(a[1], 'f4').reshape(nz, ny, nx)
         r = Path(a[1][:-4]+'-rain.f32')
-        r = np.fromfile(r, 'f4').reshape(nz, ny, nx) if a[6] == 'storm' and r.exists() else None
+        r = np.fromfile(r, 'f4').reshape(nz, ny, nx) if a[6] != 'fair' and r.exists() else None
         for i, (d, w, rain, start) in enumerate(cut(q, dx, a[6], r)):
             pack(a[7]+('' if a[6] != 'fair' else f'-{i+1}'), a[6], d, w, rain, dx, Path(a[1]).stem)
         return 0

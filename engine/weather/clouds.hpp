@@ -117,7 +117,7 @@ struct Sky{
    float wet=0;d=grown(l,{q.x+shift.x,q.y+shift.y,std::max(0.f,q.z+shift.z*std::min(1.f,q.z/(2*grain)))},&wet);if(water)*water=wet;
    if(d<-1.5f*grain)return d;
    float ice=l.kind==STORM?step(.60f,.80f,q.z/l.thick):0,firm=mix(.35f,1.f,sat(wet/.5f))*(1-.75f*ice),sum=0;w=2.2f*grain;
-   for(int i=0;i<8&&w>foot*2.f;i++,w*=.47f){V c=o*(1/w)+shift*(.6f/w)+V{i*1.7f,i*2.9f,i*.7f};sum+=w*sat(w/(3*foot)-.6f)*(firm*.62f*(noise.at(noise.bump,c)-.68f)+(1-firm)*.9f*(noise.at(noise.soft,c)-.5f));}
+   for(int i=0;i<8&&w>foot*2.f;i++,w*=.47f){V c=o*(1/w)+shift*(.6f/w)+V{i*1.7f,i*2.9f,i*.7f};sum+=w*sat(w/(3*foot)-.6f)*std::pow(l.kind==STORM?.80f:.95f,float(i))*(firm*.62f*(noise.at(noise.bump,c)-.68f)+(1-firm)*.9f*(noise.at(noise.soft,c)-.5f));}
    d+=sum*l.lumpy;
    if(ice>0){float u=p.x*wind.x+p.y*wind.y,v=p.y*wind.x-p.x*wind.y;d+=ice*(150*flat->fractal(u/7000,v/1500+q.z/2500,5,.55f)-40);} // Falling ice crystals are combed out by the wind.
    float low=8+14*flat->fractal(p.x/700+3,p.y/700,2)+(foot<40?16*(noise.at(noise.soft,o*(1/85.f))-.5f)+10*(noise.at(noise.soft,o*(1/33.f))-.5f):0);
@@ -270,12 +270,12 @@ struct Sky{
        float gain=l.ext*l.thick*open/std::max(1e-6,sum);l.ext*=gain;for(float &x:ext)x*=gain;
      }
      if(l.rain>0){ // It rains where the cloud is deep.
-       l.wet.assign(floor,0);
+       l.wet.assign(floor,0);bool map=l.kind==STORM||(l.kind==HEAPS&&!l.stand.empty()&&library[l.stand[0].what].kind==1); // Grown towers know where they rain.
        for(size_t q=0;q<floor;q++){
-         if(l.kind==STORM){for(auto &t:l.stand){const Grown &g=library[t.what];float x=(q%l.n)*l.dx-t.x,y=(q/l.n)*l.dx-t.y,size=l.n*l.dx;x-=size*std::round(x/size);y-=size*std::round(y/size);
+         if(map){for(auto &t:l.stand){const Grown &g=library[t.what];float x=(q%l.n)*l.dx-t.x,y=(q/l.n)*l.dx-t.y,size=l.n*l.dx;x-=size*std::round(x/size);y-=size*std::round(y/size);
            int i=std::floor((x*t.c+y*t.s)/(t.size*g.dx)+.5f*g.nx),j=std::floor((y*t.c-x*t.s)*t.flip/(t.size*g.dx)+.5f*g.ny);if(i>=0&&j>=0&&i<g.nx&&j<g.ny)l.wet[q]=std::max(l.wet[q],std::sqrt(g.rain[size_t(j)*g.nx+i]/255.f));}continue;}
-         int deep=0;for(int k=0;k<l.nz;k++)deep+=l.dist[k*floor+q]>0;l.wet[q]=l.kind==SHEET?sat(deep*.7f):step(.42f,.70f,deep/float(l.nz));}
-       if(l.kind==STORM)for(int turn=0;turn<2;turn++){int n=l.n,w=1;vector<float> soft(floor); // Curtains of rain thin out sideways.
+         int deep=0;for(int k=0;k<l.nz;k++)deep+=l.dist[k*floor+q]>0;l.wet[q]=l.kind==SHEET?sat(deep*.7f):step(.20f,.48f,deep/float(l.nz));}
+       if(map)for(int turn=0;turn<2;turn++){int n=l.n,w=l.kind==STORM?1:3;vector<float> soft(floor); // Curtains of rain thin out sideways.
          #pragma omp parallel for
          for(int j=0;j<n;j++)for(int i=0;i<n;i++){float sum=0;for(int k=-w;k<=w;k++)sum+=turn&1?l.wet[size_t((j+k+n)%n)*n+i]:l.wet[size_t(j)*n+(i+k+n)%n];soft[size_t(j)*n+i]=sum/(2*w+1);}
          l.wet.swap(soft);}

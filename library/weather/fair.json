@@ -1,6 +1,6 @@
 {
  "title": "A summer day with scattered cumulus",
- "clouds": [{"type": "cumulus", "cover": 0.2}, {"type": "cirrus", "cover": 0.2}],
+ "clouds": [{"type": "cumulus", "cover": 0.09}, {"type": "cirrus", "cover": 0.2}],
  "wind_m_s": 4,
  "temperature_c": 22,
  "humidity": 0.5
