@@ -1,7 +1,7 @@
 """Rebuild catalog.npz and glow.npz from the star catalogs that NAIF distributes.
 
-Only needed to change the magnitude limit or the map. It takes about five minutes, 1.5 GB of
-disk and `pip install spiceypy scipy`. Download hipparcos.xdb.Z and tycho2.xdb.Z from
+Only needed to change the magnitude limit or the maps. It takes about 20 minutes, 2.5 GB of
+disk and `pip install spiceypy scipy healpy pyarrow`. First run `python data/stars/gaia.py FOLDER`. Download hipparcos.xdb.Z and tycho2.xdb.Z from
 https://naif.jpl.nasa.gov/pub/naif/generic_kernels/stars/ and the program tobin from
 https://naif.jpl.nasa.gov/naif/utilities.html, unpack with gzip -d, convert with
 `tobin tycho2.xdb tycho2.bdb`, then run `python data/stars/build.py FOLDER`.
@@ -14,20 +14,13 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 LIMIT = 9.  # Fainter stars go into the glow map.
-FIELDS = ('RA', 'DEC', 'RA_EPOCH', 'DEC_EPOCH', 'RA_PM', 'DEC_PM', 'VISUAL_MAGNITUDE')
+FIELDS = ('RA', 'DEC', 'RA_EPOCH', 'DEC_EPOCH', 'RA_PM', 'DEC_PM', 'VISUAL_MAGNITUDE', 'PARLAX')
 # Galactic axes in ICRF (Hipparcos catalog, vol. 1, eq. 1.5.11).
 GALACTIC = np.array([[-.0548755604, -.8734370902, -.4838350155],
                      [.4941094279, -.4448296300, .7469822445],
                      [-.8676661490, -.1980763734, .4559837762]])
 # Typical B-V by spectral class, from this Hipparcos and Tycho-2 match.
 CLASSES = dict(O=-.25, B=-.05, A=.12, F=.4, G=.75, K=1.2, M=1.6)
-# Light beyond the reach of Tycho-2. Integrated starlight at 0.55 micrometers is 577 nW/m2/sr over
-# the whole sky and 250 at the galactic pole (Leinert et al. 1998, table 24), or 89 and 38 stars of
-# magnitude 10 per square degree. The catalog holds 66 and 30. Scaling its stars fainter than
-# magnitude 10 by 2.35 closes both gaps (the pole alone would ask for 2.27).
-UNSEEN = 2.35
-# Nearby galaxies: RA, Dec, V magnitude, full length and width in degrees, position angle (RC3).
-GALAXIES = [(80.89, -69.76, .9, 10.7, 9.2, 170), (13.19, -72.83, 2.7, 5.3, 3.1, 45), (10.68, 41.27, 3.44, 3.2, 1.0, 35)]
 
 
 def read(job):
@@ -52,7 +45,25 @@ def vectors(ra, dec):
     return np.stack([np.cos(d)*np.cos(r), np.cos(d)*np.sin(r), np.sin(d)], -1)
 
 
-def build(hip, spectral, tycho, codes):
+def to_v(g, c):
+    """Gaia G to Johnson V, and BP-RP to B-V (Gaia DR3 documentation, table 5.9, and matched stars)."""
+    c = np.clip(np.where(np.isfinite(c), c, 1.), -.4, 4)
+    return (g+.02704-.01424*c+.2156*c**2-.01426*c**3,
+            np.interp(c, [-.4, -.2, 0, .4, .82, 1.1, 1.5, 2., 3., 4.], [-.3, -.17, .01, .34, .65, .92, 1.27, 1.5, 1.75, 2.2]))
+
+
+def gaia(folder):
+    cells, single = np.zeros((3, 3, 786432)), []
+    for path in sorted(folder.glob('*.npz')):
+        with np.load(path) as f:
+            for k in range(3):
+                np.add.at(cells[k], (f['s'], f['u']), f['f'][k])
+            single.append(f['b'])
+    return cells, np.vstack(single)
+
+
+def build(hip, spectral, tycho, codes, cells, single, gas=None):
+    import healpy
     from scipy.ndimage import gaussian_filter
     from scipy.spatial import cKDTree
     # In this edition of Tycho-2 the spectral type holds B-V in hundredths.
@@ -75,52 +86,73 @@ def build(hip, spectral, tycho, codes):
     bright = hip[:, 6] < LIMIT
     rows = np.vstack([hip[bright], tycho[lone]])
     bv = np.concatenate([use[bright], color[lone]])
-    bv = np.clip(np.where(np.isfinite(bv), bv, .6), -.35, 2.2)
-    rows, bv = (a[np.argsort(rows[:, 6], kind='stable')] for a in (rows, bv))
     # Move every star from its own epoch to J2000. RA motion is per year of the coordinate itself.
     ra = (rows[:, 0]+(50-rows[:, 2])*rows[:, 4]) % 360
     dec = rows[:, 1]+(50-rows[:, 3])*rows[:, 5]
     motion = np.c_[rows[:, 4]*np.cos(np.radians(dec)), rows[:, 5]]*3.6e6
-    motion[np.hypot(*motion.T) < 30] = 0  # Below 0.05 arcminutes in a century.
-    np.savez_compressed(HERE/'catalog.npz', ra=np.uint32(np.round(ra*36000)), dec=np.int32(np.round(dec*36000)),
-                        motion=np.int16(np.round(motion)), magnitude=np.int16(np.round(rows[:, 6]*100)),
-                        color=np.int16(np.round(bv*100)))
-    print(len(rows), 'stars,', lone.sum(), 'only in Tycho-2')
+    v, parallax = rows[:, 6], rows[:, 7]*3.6e6
 
-    # Unresolved light in galactic coordinates, stars of magnitude 10 per square degree.
-    h, w = 360, 720
-    g = t@GALACTIC.T
-    lat = np.degrees(np.arcsin(np.clip(g[:, 2], -1, 1)))
-    lon = np.degrees(np.arctan2(g[:, 1], g[:, 0])) % 360
-    power = 10**(-.4*(tycho[:, 6]-10))*np.where(tycho[:, 6] >= 10, UNSEEN, 1)*(tycho[:, 6] >= LIMIT)
-    total = np.histogram2d(lat, lon, (np.linspace(-90, 90, h+1), np.linspace(0, 360, w+1)), weights=power)[0]
-    b = np.radians(np.linspace(-90, 90, h+1))
-    area = np.diff(np.sin(b))[:, None]*180/np.pi*360/w
-    middle = (b[1:]+b[:-1])/2
-    glow = np.zeros((h, w))
-    # Average over the same angle at every latitude. Sparse regions need a wider one.
-    for i in range(h):
-        s = .55+1.6*min(1, abs(np.degrees(middle[i]))/40)
-        near = np.abs(np.arange(h)-i)*.5 < 4*s
-        k = np.exp(-.5*((np.arange(h)-i)*.5/s)**2)*near
-        wide = min(w/3, s*2/max(.004, np.cos(middle[i])))
-        glow[i] = gaussian_filter((total*k[:, None]).sum(0), wide, mode='wrap')/(area[:, 0]*k).sum()
-    p, q = np.meshgrid((np.arange(w)+.5)/w*2*np.pi, middle)
+    # Better distances from Gaia, whose positions are for 2016.
+    size = 2**29
+    where = np.stack(healpy.pix2vec(size, single[:, 0].astype(np.int64), nest=True), -1)
+    gv, gbv = to_v(single[:, 1], single[:, 2])
+    later = vectors(ra+16*rows[:, 4], dec+16*rows[:, 5])
+    gap, near = cKDTree(where).query(later)
+    match = (gap < 4/206265) & (np.abs(gv[near]-v) < 1.2) & (single[near, 3] > .05)
+    parallax = np.where(match, single[near, 3], parallax)
+    # The rest gets a typical distance for its color: main sequence if blue, giant if red.
+    lost = ~(parallax > .05)
+    guess = 10**((np.interp(np.nan_to_num(bv, nan=.6), [-.3, 0, .5, 1, 1.6], [-3, .5, 3, .8, -.5])-v-5)/5)*1000
+    parallax = np.where(lost, guess, parallax)
+    print(f'{match.mean():.1%} distances from Gaia, {lost.mean():.1%} estimated')
+    # Faint neighbors, which become bright from other stars nearby.
+    add = (single[:, 3] > 20) & (gv >= LIMIT) & (gv < 15.5) & (cKDTree(later).query(where)[0] > 4/206265)
+    a = np.degrees(np.arctan2(where[add, 1], where[add, 0])) % 360
+    ra, dec = np.r_[ra, a], np.r_[dec, np.degrees(np.arcsin(where[add, 2]))]
+    motion = np.vstack([motion, np.zeros((add.sum(), 2))])
+    v, bv, parallax = np.r_[v, gv[add]], np.r_[bv, gbv[add]], np.r_[parallax, single[add, 3]]
+
+    bv = np.clip(np.where(np.isfinite(bv), bv, .6), -.35, 2.2)
+    motion[np.hypot(*motion.T) < 30] = 0  # Below 0.05 arcminutes in a century.
+    o = np.argsort(v, kind='stable')
+    np.savez_compressed(HERE/'catalog.npz', ra=np.uint32(np.round(ra[o]*36000)), dec=np.int32(np.round(dec[o]*36000)),
+                        motion=np.int16(np.round(motion[o])), magnitude=np.int16(np.round(v[o]*100)),
+                        color=np.int16(np.round(bv[o]*100)), parallax=np.uint32(np.maximum(1, np.round(parallax[o]*100))))
+    print((v < LIMIT).sum(), 'stars and', add.sum(), 'faint neighbors within 50 pc')
+
+    # Light of everything else, from Gaia, on a galactic grid of a quarter degree.
+    h, w = 720, 1440
+    p, q = np.meshgrid((np.arange(w)+.5)/w*2*np.pi, np.radians((np.arange(h)+.5)/h*180-90))
     sky = np.stack([np.cos(q)*np.cos(p), np.cos(q)*np.sin(p), np.sin(q)], -1)@GALACTIC
-    for ra, dec, v, length, width, pa in GALAXIES:
-        u = vectors(ra, dec)
-        east = np.array([-np.sin(np.radians(ra)), np.cos(np.radians(ra)), 0])
-        north = np.cross(u, east)
-        x, y = np.degrees(sky@east), np.degrees(sky@north)
-        c, s = np.cos(np.radians(pa)), np.sin(np.radians(pa))
-        # Exponential disk. Its outline at 25 mag per square arcsecond is about 3.2 scale lengths out.
-        r = np.hypot((x*s+y*c)/(length/6.4), (x*c-y*s)/(width/6.4))
-        spot = np.exp(-r)*(sky@u > .8)
-        glow += spot*10**(-.4*(v-10))/(spot*area).sum()
-    np.savez_compressed(HERE/'glow.npz', log=np.uint8(np.clip(np.round(np.log2(glow)*20), 0, 255)))
-    print('unresolved light', (glow*area).sum()/41252.96, 'S10 on average')
+    area = 41252.96/786432
+    flux, weighted, known = cells[:, 1]+cells[:, 2]
+    c = np.where(known > 0, weighted/np.maximum(known, 1e-12), .9)
+    # Between G 10 and the drawing limit in V.
+    rest = (gv >= LIMIT) & (single[:, 1] < 10)
+    cell = healpy.vec2pix(256, *where[rest].T, nest=True)
+    vf = flux*10**(-.4*(to_v(0, c)[0]))+np.bincount(cell, 10**(-.4*(gv[rest]-10)), len(flux))
+    bvc = to_v(0, c)[1]
+    # Smooth over a cell and its neighbors, so that single stars leave no squares.
+    fine = healpy.reorder(np.stack([vf, vf*bvc]), n2r=True)
+    fine = np.stack([healpy.smoothing(m, sigma=np.radians(.2)) for m in fine])
+    pix = healpy.vec2ang(sky.reshape(-1, 3))
+    light, tone = (healpy.get_interp_val(m, *pix).reshape(h, w) for m in fine)
+    light = np.maximum(light, 1e-3)/area
+    tone = np.clip(tone/area/light, 0, 2.2)
+    out = dict(light=np.uint8(np.clip(np.round(np.log2(light+1)*16), 0, 255)), color=np.uint8(np.round(tone*50)*2))
+    if gas is not None:
+        # H alpha in Rayleigh (Finkbeiner 2003), ring-ordered HEALPix in galactic coordinates.
+        g = healpy.get_interp_val(np.maximum(gas, 0), np.pi/2-q, p)
+        out['gas'] = np.uint16(np.clip(np.round(np.sqrt(g)*8), 0, 65535))
+    np.savez_compressed(HERE/'glow.npz', **out)
+    a = np.cos(q)
+    print('light of the map', (light*a).sum()/a.sum(), 'and of drawn stars', (10**(-.4*(v[v < LIMIT]-10))).sum()/41252.96, 'S10')
 
 
 if __name__ == '__main__':
     folder = Path(sys.argv[1])
-    build(*table(folder/'hipparcos.bdb'), *table(folder/'tycho2.bdb'))
+    gas = None
+    if (folder/'halpha.fits').exists():
+        import healpy
+        gas = healpy.read_map(folder/'halpha.fits')
+    build(*table(folder/'hipparcos.bdb'), *table(folder/'tycho2.bdb'), *gaia(folder/'gaia'), gas)

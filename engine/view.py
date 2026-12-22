@@ -111,9 +111,9 @@ def chart_for(p,cam,width,air,online):
     return atlas.disk(info,p['diameter']/cam['hfov']*width*(1 if cam['hfov']<90 else .7)*pi,online)
 
 
-def night_sky(g,params,air,online):
-    if not params.get('stars') or air or 'world' in params:return None
-    try:return stars.sky(g,online)
+def night_sky(g,params,air,online,cam=None):
+    if not params.get('stars') or air:return None
+    try:return stars.sky(g,online,cam,params.get('width',1000))
     except ValueError as why:print('Stars left out:',why)
 
 
@@ -148,12 +148,12 @@ def draw(g,params,exe,out,online=False):
     bodies=g.get('targets',[g['planet']] if g['planet'] else [])
     for p in bodies:p.setdefault('id',g['parent'])
     mean={p['id']:p.get('color') or known.get(p['id'],{}).get('disk',{}).get('color') or ([.25,.29,.36] if p['id']==399 else [.4]*3) for p in bodies}
-    heaven=night_sky(g,params,air,online)
+    heaven=night_sky(g,params,air,online,cam)
     light=lighting.resolve(g,mean,air,heaven and heaven['ambient'])
     if automatic and light['kind']!='diffuse sky':
         # Expose for the light there is, as a camera would. Full Sun keeps the old value.
         # Under starlight alone the sky outshines the ground, so expose for the Milky Way.
-        if light['kind']=='starlight':exposure=.065/float(np.percentile(heaven['glow'],97))
+        if light['kind']=='starlight':exposure=.055/heaven['bright']
         else:exposure=min(1e12,exposure/max(max(light['beam']),1e-12)**.97)
     exposure*=2**params.get('stops',0)
     levels,ground=None,None
@@ -206,7 +206,7 @@ def draw(g,params,exe,out,online=False):
         values.append(len(heaven['rows']) if heaven else 0)
         if heaven:
             heaven['rows'].tofile(path.parent/'stars');heaven['glow'].tofile(path.parent/'glow')
-            values+=[*heaven['glow'].shape[::-1],*out3(heaven['glow_rgb'])]+[x for axis in heaven['axes'] for x in out3(axis)]
+            values+=[*heaven['glow'].shape[1::-1]]+[x for axis in heaven['axes'] for x in out3(axis)]
         subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats'),str(path.parent)],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
         if not np.isfinite(a).all():raise ValueError('Non-finite output')

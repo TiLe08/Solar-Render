@@ -1,0 +1,26 @@
+{
+ "title": "Carina Nebula",
+ "place": {
+  "ra": 161.265,
+  "dec": -59.685,
+  "distance_pc": 2299.5
+ },
+ "magnitude": 4.8,
+ "radius_pc": 45.99,
+ "luminosity_Lsun": 54400.0,
+ "oxygen": 0.35,
+ "dust": 0.9,
+ "filaments": 0.3,
+ "rgb": [
+  1.0,
+  0.13,
+  0.27
+ ],
+ "seed": 4,
+ "source": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-caldwell-catalog/caldwell-92",
+ "credit": "Distance, magnitude and size: NASA Hubble catalog page",
+ "assumptions": [
+  "The three-dimensional structure is random within the measured size. Color follows the lines of hydrogen and oxygen.",
+  "Luminosity from the visual magnitude, without correction for dust in front."
+ ]
+}

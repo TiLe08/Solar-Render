@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from observations import galaxy
+
 LIBRARY = Path(__file__).resolve().parents[1]/'library/worlds'
 AU, SUN_KM, EARTH_KM = 149597870.7, 695700., 6371.
 
@@ -31,6 +33,32 @@ def star_rgb(teff):
     planck = lambda t: np.array([1/(exp(.0143877688/(w*t))-1) for w in (610e-9, 550e-9, 465e-9)])
     c = planck(teff)/planck(5772.)
     return (c/c.max()).tolist()
+
+
+def visual(teff):
+    """Visible light per total light of a star, relative to the Sun, for a black body at 550 nm."""
+    share = lambda t: 1/(exp(.0143877688/(550e-9*t))-1)/t**4
+    return share(teff)/share(5772.)
+
+
+def compass(s):
+    """Galactic directions of the system's own axes: x to the Sun, z the pole of the orbits.
+
+    A transiting planet passes between its star and us, so x is known for real systems. How the
+    orbits are turned around that line is not, unless the file gives the pole as galactic
+    longitude and latitude.
+    """
+    eye = galaxy.place(s['place'])
+    if 'pole_galactic' in s:
+        l, b = map(radians, s['pole_galactic'])
+        z = np.array([cos(b)*cos(l), cos(b)*sin(l), sin(b)])
+        x = -eye-z*(z@-eye)
+    else:
+        x = -eye
+        x = x/np.linalg.norm(x)
+        z = np.array([0, 0, 1.])-x*x[2]
+    x, z = x/np.linalg.norm(x), z/np.linalg.norm(z)
+    return np.array([x, np.cross(z, x), z])
 
 
 def geometry(p):
@@ -75,7 +103,12 @@ def geometry(p):
                    pole_enu=(enu@[0, 0, 1.]).tolist(), solar_enu=light.tolist(), sub_east=0.,
                    color=[a*b for a, b in zip(q.get('color', [.25, .23, .21]), star_rgb(s['star']['teff_k']))])
         targets.append(out)
-    return dict(site=p['world'], station=0, lat=p['lat'], east=p['east'] % 360, radius=radius*1000, utc=p['utc'], body=9000,
-                parent=None, observer_m=1.6, vent_xy_m=None, sun=sun, planet=targets[0], targets=targets,
+    total = s['star']['radius_sun']**2*(s['star']['teff_k']/5772)**4/sun['au']**2
+    sky = {}
+    if 'place' in s:
+        sky = dict(eye_kpc=galaxy.place(s['place']).tolist(), to_galactic=(enu@compass(s)).tolist(),
+                   light_vs_sun=float(total*visual(s['star']['teff_k'])))
+    return dict(**sky, site=p['world'], station=0, lat=p['lat'], east=p['east'] % 360, radius=radius*1000, utc=p['utc'], body=9000,
+                parent=None, observer_m=1.6, vent_xy_m=None, sun=sun, planet=targets[0] if targets else None, targets=targets,
                 star_rgb=star_rgb(s['star']['teff_k']), assumptions=s['assumptions'], source=s['source'],
-                irradiance_W_m2=1361*s['star']['radius_sun']**2*(s['star']['teff_k']/5772)**4/sun['au']**2)
+                irradiance_W_m2=1361*total)

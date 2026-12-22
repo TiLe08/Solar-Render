@@ -103,7 +103,7 @@ def surface_plan(p, online):
         t.setdefault('id',g['parent'])
         # Fetch now what the renderer will need, so that rendering itself runs offline.
         run.chart_for(t,cam,p.get('width',640),air,online)
-    heaven=run.night_sky(g,p,air,online)
+    heaven=run.night_sky(g,p,air,online,cam)
     light=run.lighting.resolve(g,{},air,heaven and heaven['ambient'])
     ground=None
     notes=[]

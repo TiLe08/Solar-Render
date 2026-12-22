@@ -1,10 +1,11 @@
-"""Check, list and start additions to the toolkit: bodies, models, worlds."""
+"""Check, list and start additions to the toolkit: bodies, models, worlds, nebulas, galaxies."""
 import json
+from math import log10
 import re
 
 from engine import models
 from engine.bundle import ROOT, inventory
-from observations import atlas, worlds
+from observations import atlas, galaxy, worlds
 
 SLUG = re.compile('[a-z0-9]+(-[a-z0-9]+)*')
 MATERIALS = ('rock', 'ice')
@@ -88,6 +89,8 @@ def check_world(name):
     ground(s['ground'])
     star = s['star']
     need(1000 < star['teff_k'] < 60000 and star['radius_sun'] > 0, 'check the star')
+    if 'place' in s:
+        galaxy.place(s['place'])
     masses = []
     for k, q in s['planets'].items():
         need(min(q['radius_earth'], q['period_d'], q['a_au']) > 0, f'planet {k} has a value that is not positive')
@@ -95,13 +98,41 @@ def check_world(name):
         masses.append(q['a_au']**3/(q['period_d']/365.25)**2)
     # Kepler's third law gives the same stellar mass for every planet, or a number is wrong.
     need(max(masses)/min(masses) < 1.05, f'periods and distances imply different stellar masses {[round(m, 4) for m in masses]}')
-    return f"{len(masses)} planets, star of {masses[0]:.3f} solar masses"
+    return f"{len(masses)} planets, star of {masses[0]:.3f} solar masses"+('' if 'place' in s else ', no place, so no stars')+(', invented' if s.get('invented') else '')
+
+
+def check_nebula(name):
+    n = galaxy.nebulas()[name]
+    text(n, 'title', 'credit', 'source')
+    need(n.get('assumptions'), 'list what is assumed, not measured')
+    color(n['rgb'], 'nebula rgb')
+    at = galaxy.place(n['place'])
+    need(n['radius_pc'] > 0 and n['luminosity_Lsun'] > 0, 'radius_pc and luminosity_Lsun are positive')
+    for k in ('shell', 'filaments', 'oxygen', 'dust'):
+        need(0 <= n.get(k, 0) <= 1, k+' is 0 to 1')
+    distance = float((at**2).sum()**.5)*1000
+    seen = 4.83-2.5*log10(n['luminosity_Lsun'])+5*log10(distance/10)
+    need(abs(seen-n['magnitude']) < .1, f'luminosity_Lsun gives magnitude {seen:.1f} at this distance, not {n["magnitude"]}')
+    return f"magnitude {n['magnitude']}, {distance:.0f} pc away, radius {n['radius_pc']} pc"
+
+
+def check_galaxy(name):
+    g = galaxy.galaxies()[name]
+    text(g, 'title', 'credit', 'source')
+    need(g.get('assumptions'), 'list what is assumed, not measured')
+    d = g['disk']
+    need(0 < d['length_kpc'] < 20 and min(d['old_Lsun_pc2'], d['young_Lsun_pc2'], g['bulge_Lsun']) >= 0, 'check the disk')
+    total = 6.283*(d['length_kpc']*1000)**2*(d['old_Lsun_pc2']+d['young_Lsun_pc2']+.64*d['thick_Lsun_pc2'])+g['bulge_Lsun']+g['halo_Lsun']
+    need(1e6 < total < 1e12, f'{total:.1e} solar luminosities is no galaxy')
+    return f"{total:.1e} solar luminosities, {float((g['at']**2).sum()**.5):.0f} kpc away"
 
 
 def entries():
     yield from (('body', d['key'], check_body) for d in atlas.bodies().values())
     yield from (('model', p.parent.name, check_model) for p in sorted(models.LIBRARY.glob('*/model.json')))
     yield from (('world', k, check_world) for k in worlds.systems())
+    yield from (('nebula', k, check_nebula) for k in galaxy.nebulas())
+    yield from (('galaxy', k, check_galaxy) for k in galaxy.galaxies())
 
 
 def check(only=None):
@@ -120,7 +151,7 @@ def check(only=None):
     if only and not seen:
         raise ValueError(f'Nothing called {only} in bodies or library')
     known = set(inventory())
-    loose = [str(p.relative_to(ROOT)) for folder in ('bodies', 'library', 'data/disks') for p in sorted((ROOT/folder).rglob('*'))
+    loose = [str(p.relative_to(ROOT)) for folder in ('bodies', 'library', 'galaxies', 'data/disks') for p in sorted((ROOT/folder).rglob('*'))
              if p.is_file() and '__pycache__' not in p.parts and str(p.relative_to(ROOT)) not in known]
     if loose:
         problems.append('not in bundle.txt: '+', '.join(loose[:8]))
@@ -134,9 +165,17 @@ TEMPLATES = dict(
         source='TODO address of the drawing, scan or data', credit='TODO', license='TODO SPDX name, must allow redistribution',
         accuracy='TODO what is exact and what is simplified')),
     world=('library/worlds/{}.json', dict(
-        title='TODO', star=dict(radius_sun=1., teff_k=5772), planets=dict(b=dict(radius_earth=1., period_d=365.25, a_au=1., t0_bjd=2451545.)),
+        title='TODO', place=dict(ra=0., dec=0., distance_pc=0.), star=dict(radius_sun=1., teff_k=5772), planets=dict(b=dict(radius_earth=1., period_d=365.25, a_au=1., t0_bjd=2451545.)),
         ground=dict(material='rock', albedo=[.17, .155, .14], roughness=.8, fragment_density=.8, craters=.3),
         source='TODO address of the paper', credit='TODO', license='Facts from the cited paper', assumptions=['TODO'])),
+    nebula=('library/nebulas/{}.json', dict(
+        title='TODO', place=dict(ra=0., dec=0., distance_pc=1000.), magnitude=6., radius_pc=1., luminosity_Lsun=3404., oxygen=.4, dust=.4,
+        filaments=.3, shell=0, rgb=[1., .13, .27], seed=1, source='TODO address', credit='TODO', assumptions=['TODO'])),
+    galaxy=('galaxies/{}/galaxy.json', dict(
+        title='TODO', center=dict(ra=0., dec=0., distance_kpc=1000.), tilt=dict(inclination_deg=0., position_angle_deg=0., near_side_deg=90.),
+        disk=dict(length_kpc=3., old_Lsun_pc2=300., young_Lsun_pc2=100., thick_Lsun_pc2=60.), bulge_Lsun=3e9, halo_Lsun=5e8, dust_mag_kpc=15.,
+        arms=dict(pitch_deg=12., phase_deg=0., ring_kpc=0), color_BV=dict(old=.85, young=.05, thick=.8, bulge=1., halo=.65),
+        source='TODO address of the paper', credit='TODO', assumptions=['TODO'])),
     body=('bodies/{}/body.json', dict(
         id=0, name='TODO', parent=10, disk=dict(color=[.4, .4, .4]),
         ground=dict(material='rock', albedo=[.15, .14, .13], roughness=.8, fragment_density=.6, craters=1.),
@@ -145,7 +184,7 @@ TEMPLATES = dict(
 
 def new(kind, name):
     """Start an entry from a template."""
-    need(kind in TEMPLATES, 'use: new model NAME, new world NAME or new body NAME')
+    need(kind in TEMPLATES, 'use: new model, world, nebula, galaxy or body, then NAME')
     need(name and SLUG.fullmatch(name), 'use a short lower-case name with hyphens')
     where, content = TEMPLATES[kind]
     path = ROOT/where.format(name)

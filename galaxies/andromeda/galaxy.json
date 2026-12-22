@@ -1,0 +1,14 @@
+{
+ "title": "Andromeda galaxy",
+ "center": {"ra": 10.6847, "dec": 41.2688, "distance_kpc": 765},
+ "tilt": {"inclination_deg": 77, "position_angle_deg": 38, "near_side_deg": 308},
+ "disk": {"length_kpc": 5.5, "old_Lsun_pc2": 75, "young_Lsun_pc2": 16, "thick_Lsun_pc2": 9},
+ "bulge_Lsun": 8.0e9,
+ "halo_Lsun": 2.0e9,
+ "dust_mag_kpc": 3.5,
+ "arms": {"pitch_deg": 8, "phase_deg": 0, "ring_kpc": 10.5},
+ "color_BV": {"old": 0.95, "young": 0.1, "thick": 0.9, "bulge": 1.0, "halo": 0.75},
+ "source": "https://arxiv.org/abs/0906.4821",
+ "credit": "Scale length 5.5 kpc and 2.65e10 solar luminosities: Yin et al. 2009. Tilt: RC3 and the dust lanes on the north-western side",
+ "assumptions": ["The bulge has the shape of the Milky Way's bar.", "The arms follow the bright ring at 10 kpc. Clouds and knots are random."]
+}

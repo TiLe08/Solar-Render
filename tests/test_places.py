@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 from engine import library, lighting, models, place, run, view
-from observations import atlas, ephemeris, raster, shape, sky, stars, worlds
+from observations import atlas, ephemeris, galaxy, raster, shape, sky, stars, worlds
 from observations.remote import Offline
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -310,6 +310,74 @@ class Geometry(unittest.TestCase):
             self.skipTest('no cached kernels')
 
 
+def mean_light(sky):
+    area = np.cos(np.radians((np.arange(len(sky))+.5)/len(sky)*180-90))
+    return ((sky@[.2126, .7152, .0722]).mean(1)*area).sum()/area.sum()
+
+
+class Elsewhere(unittest.TestCase):
+    """Skies away from the solar system."""
+    def test_the_sun_seen_from_alpha_centauri(self):
+        # A star of magnitude 0.4 in Cassiopeia, opposite to Alpha Centauri in our sky.
+        g = dict(eye_kpc=galaxy.place(dict(ra=219.9, dec=-60.83, distance_pc=1.34)), to_galactic=np.eye(3), light_vs_sun=1.)
+        s = stars.sky(g)
+        self.assertAlmostEqual(s['report']['sun']['magnitude'], .46, delta=.05)
+        v = galaxy.GALACTIC.T@s['rows'][-1, :3]
+        self.assertAlmostEqual(np.degrees(np.arctan2(v[1], v[0])), 39.9, delta=.1)
+        self.assertAlmostEqual(np.degrees(np.arcsin(v[2])), 60.83, delta=.1)
+        np.testing.assert_allclose(np.linalg.norm(s['rows'][:, :3], axis=1), 1, atol=1e-5)
+
+    def test_constellations_hold_nearby_and_dissolve_far_away(self):
+        c = stars.catalog()
+        i = np.argmax(c['position']@[.0, -.0, 1.])  # Any star will do. The one nearest the pole is easy to find.
+        far = galaxy.position(0, 0, .1)
+        moved = c['position'][i]*c['distance_pc'][i]/1000-galaxy.GALACTIC.T@far
+        u, light, *_ = stars.elsewhere(far, dict(to_galactic=np.eye(3)), None, 1000)
+        best = np.max(u@(galaxy.GALACTIC@moved/np.linalg.norm(moved)))
+        self.assertGreater(best, np.cos(np.radians(.01)))
+
+    def test_model_agrees_with_the_measured_sky(self):
+        model, real = galaxy.diffuse(np.zeros(3), 512, with_nebulas=False), stars.measured()
+        self.assertAlmostEqual(mean_light(model)/mean_light(real), 1, delta=.15)
+        for lo, hi in ((5, 10), (10, 20), (20, 40)):
+            part = []
+            for sky in (model, real):
+                b = np.abs((np.arange(len(sky))+.5)/len(sky)*180-90)
+                part.append(sky[(b >= lo) & (b < hi)][..., 1].mean())
+            self.assertAlmostEqual(part[0]/part[1], 1, delta=.25)
+
+    def test_light_of_whole_galaxies_and_nebulas(self):
+        def magnitude(name, away, width):
+            target = galaxy.landmarks()[name]
+            eye = target+np.array([away, 0, 0])
+            ray, d = galaxy.toward(name, eye)
+            a = galaxy.diffuse(eye, width, axis=ray, cone=np.cos(np.radians(30)))
+            area = np.cos(np.radians((np.arange(width//2)+.5)/width*360-90))
+            s10 = ((a@[.2126, .7152, .0722]).sum(1)*area).sum()*(360/width)**2
+            return 10-2.5*np.log10(s10)-5*np.log10(d*100)
+        # Magnitude 3.4 at 765 kpc is -21.0. Without the dust of a disk seen nearly edge-on, about -21.5.
+        self.assertAlmostEqual(magnitude('andromeda', 60., 1024), -21.5, delta=.5)
+        # The Ring Nebula has magnitude 8.8 at 2000 light-years.
+        self.assertAlmostEqual(magnitude('ring', .0006, 1024), 8.8-5*np.log10(61.32), delta=.3)
+
+    def test_an_empty_halo_has_almost_no_stars(self):
+        near = galaxy.unseen(np.array([.4, 0, 0]))[1]
+        far = galaxy.unseen(galaxy.place(worlds.systems()['galactic-halo']['place']))[1]
+        self.assertGreater(len(near), 30000)
+        self.assertLess(len(far), 100)
+
+    def test_planner_aims_at_landmarks(self):
+        for name in galaxy.landmarks():
+            p = place.scene('trappist-1-e', look=name)
+            g = worlds.geometry(p)
+            ray, _ = galaxy.toward(name, np.array(g['eye_kpc']))
+            v = np.array(g['to_galactic'])@ray
+            self.assertGreater(v[2], 0)
+            self.assertLess(g['sun']['el'], 0)
+            c = p['camera']
+            self.assertGreater(v@sky.direction(c['az'], c['el']), np.cos(np.radians(c['hfov']/2)))
+
+
 class Stars(unittest.TestCase):
     def at(self, lat, east, utc, ra, dec):
         """Azimuth and altitude on Earth of a J2000 position."""
@@ -327,7 +395,8 @@ class Stars(unittest.TestCase):
         self.assertAlmostEqual(az, 68.0337+180, delta=.03)
 
     def test_catalog_holds_the_known_bright_stars(self):
-        p, _, magnitude, color = stars.catalog()
+        c = stars.catalog()
+        p, magnitude, color = c['position'], c['magnitude'], c['color']
         for name, ra, dec, v, bv in (('Sirius', 101.287, -16.716, -1.44, .01), ('Vega', 279.235, 38.784, .03, .0),
                                      ('Betelgeuse', 88.793, 7.407, .45, 1.6), ('Polaris', 37.955, 89.264, 1.97, .6)):
             r, d = np.radians([ra, dec])
@@ -340,12 +409,10 @@ class Stars(unittest.TestCase):
         self.assertAlmostEqual((magnitude < 6.5).sum(), 8785, delta=400)
 
     def test_unresolved_light_matches_the_published_mean(self):
-        with np.load(stars.FOLDER/'glow.npz') as f:
-            glow = 2**(f['log']/20.)
-        area = np.cos(np.radians((np.arange(360)+.5)/2-90))
-        *_, magnitude, _ = stars.catalog()
-        total = (glow.mean(1)*area).sum()/area.sum()+(10**(-.4*(magnitude-10))).sum()/41252.96
-        self.assertAlmostEqual(total, 89, delta=5)  # Leinert et al. 1998, 577 nW/m2/sr at 0.55 um
+        m = stars.catalog()['magnitude']
+        drawn = (10**(-.4*(m[m < 9]-10))).sum()/41252.96
+        # Leinert et al. 1998: 577 nW/m2/sr at 0.55 um, 89 S10. Published values differ by 15 percent.
+        self.assertAlmostEqual(mean_light(stars.measured())+drawn, 89, delta=14)
 
     def test_star_colors(self):
         red, sun, blue = stars.rgb([1.6, .65, -.2])
@@ -359,8 +426,8 @@ class Stars(unittest.TestCase):
             g = dict(site='custom', station=0, lat=0., east=0., radius=1737400., utc='2027-01-01T00:00Z', body=301, parent=399,
                      vent_xy_m=None, planet=None, targets=[], sun=dict(az=90., el=-40., au=1., diameter=.53))
             up, down = sky.direction(12., 20.), sky.direction(12., -6.)
-            heaven = dict(rows=np.array([[*up, 1e-8, 1e-8, 1e-8], [*down, 1e-6, 1e-6, 1e-6]], 'f'), glow=np.full((4, 8), 1e-9, 'f'),
-                          glow_rgb=np.ones(3), axes=np.eye(3), ambient=np.full(3, 1e-9), report={})
+            heaven = dict(rows=np.array([[*up, 1e-8, 1e-8, 1e-8], [*down, 1e-6, 1e-6, 1e-6]], 'f'), glow=np.full((4, 8, 3), 1e-9, 'f'),
+                          bright=1.5e-9, axes=np.eye(3), ambient=np.full(3, 1e-9), report={})
             p = dict(width=200, height=160, spp=1, profile='classic', linear=True, stars=True, exposure='auto', fragment_density=0,
                      camera=dict(az=0., el=10., hfov=60.))
             with mock.patch.object(stars, 'sky', lambda *_: heaven):

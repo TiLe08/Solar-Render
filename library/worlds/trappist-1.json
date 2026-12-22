@@ -1,5 +1,6 @@
 {
  "title": "TRAPPIST-1",
+ "place": {"ra": 346.6264, "dec": -5.0435, "distance_pc": 12.43},
  "star": {"radius_sun": 0.1192, "teff_k": 2566},
  "planets": {
   "b": {"radius_earth": 1.116, "period_d": 1.510826, "a_au": 0.01154, "t0_bjd": 2457257.55044},

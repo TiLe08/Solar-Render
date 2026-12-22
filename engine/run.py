@@ -5,7 +5,7 @@ import argparse,sys,traceback
 from PIL import ImageDraw
 
 SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py'))+tuple(
-    'observations/'+n for n in ('atlas.py','worlds.py','stars.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
+    'observations/'+n for n in ('atlas.py','worlds.py','stars.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
 
 def parse(text):
     s=text.strip()

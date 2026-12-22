@@ -246,13 +246,13 @@ struct DiskCount { unsigned long long all=0, clear=0, lit=0; };
 // Objects are serialized far to near. Only the last opaque hit is visible.
 // Light of unresolved stars, in galactic coordinates.
 struct Glow {
- int w=0,h=0;vector<float> map;V color,x,y,z;
+ int w=0,h=0;vector<float> map;V x,y,z;
  V at(V d)const{
    if(!w)return {};
    double u=(atan2(d.dot(y),d.dot(x))/(2*PI)+1)*w-.5,v=clamp((asin(clamp(d.dot(z),-1.,1.))/PI+.5)*h-.5,0.,h-1.001);
    int i=int(u),j=int(v);u-=i;v-=j;
-   auto g=[&](int a,int b){return double(map[size_t(b)*w+a%w]);};
-   return color*mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);
+   auto g=[&](int a,int b){const float *q=&map[(size_t(b)*w+a%w)*3];return V{q[0],q[1],q[2]};};
+   return mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);
  }
 } glow;
 // Share of light from outside that a thin dusty atmosphere lets through.
@@ -563,8 +563,8 @@ int extend(string folder,V &key,double &keyRad){
    vector<float> raw(size_t(points)*6);
    if(!load(folder+"/stars",raw.data(),raw.size()*4))return 9;
    for(int i=0;i<points;i++){float *q=&raw[size_t(i)*6];stars.push_back({{q[0],q[1],q[2]},{q[3],q[4],q[5]}});}
-   glow.w=readnum();glow.h=readnum();glow.color=readv();glow.x=readv();glow.y=readv();glow.z=readv();
-   glow.map.resize(size_t(glow.w)*glow.h);
+   glow.w=readnum();glow.h=readnum();glow.x=readv();glow.y=readv();glow.z=readv();
+   glow.map.resize(size_t(glow.w)*glow.h*3);
    if(!load(folder+"/glow",glow.map.data(),glow.map.size()*4))return 9;
  }
  return 0;

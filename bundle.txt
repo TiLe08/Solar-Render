@@ -240,6 +240,7 @@ data/mahilani.npz
 data/patch_7c1e9cfa146173b4.npz
 data/stars/build.py
 data/stars/catalog.npz
+data/stars/gaia.py
 data/stars/glow.npz
 engine/bundle.py
 engine/closeup/.gitignore
@@ -273,6 +274,7 @@ engine/render.cpp
 engine/run.py
 engine/studies.py
 engine/view.py
+galaxies/andromeda/galaxy.json
 galaxies/cluster_lens/.gitignore
 galaxies/cluster_lens/README.md
 galaxies/cluster_lens/build.sh
@@ -285,6 +287,8 @@ galaxies/cluster_lens/model.py
 galaxies/cluster_lens/render.py
 galaxies/cluster_lens/requirements.txt
 galaxies/cluster_lens/scenes/supercluster.json
+galaxies/milky-way/galaxy.json
+galaxies/sky/galaxy.cpp
 gallery/footprint-results.txt
 guides/ground-scenes.md
 guides/review.md
@@ -294,10 +298,21 @@ library/WANTED.md
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json
+library/nebulas/carina.json
+library/nebulas/crab.json
+library/nebulas/eagle.json
+library/nebulas/helix.json
+library/nebulas/orion.json
+library/nebulas/ring.json
+library/worlds/above-the-disk.json
+library/worlds/andromeda-disk.json
+library/worlds/galactic-halo.json
+library/worlds/orion-neighbor.json
 library/worlds/trappist-1.json
 observations/README.md
 observations/atlas.py
 observations/ephemeris.py
+observations/galaxy.py
 observations/maps.py
 observations/prepare.py
 observations/raster.py
