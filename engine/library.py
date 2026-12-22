@@ -52,6 +52,10 @@ def check_body(name):
         text(e, 'url', 'credit')
     if 'shape' in d:
         text(d['shape'], 'url', 'credit')
+        if 'blocks' in d['shape']:
+            b = d['shape']['blocks']
+            text(b, 'credit')
+            need(all(b.get(k, 0) > 0 for k in ('per_km2', 'size_m', 'slope', 'largest_m')), 'blocks need per_km2, size_m, slope and largest_m')
     if 'orbit' in d:
         o = d['orbit']
         text(o, 'credit')
@@ -182,7 +186,7 @@ def check(only=None):
     if only and not seen:
         raise ValueError(f'Nothing called {only} in bodies or library')
     known = set(inventory())
-    loose = [str(p.relative_to(ROOT)) for folder in ('bodies', 'library', 'galaxies', 'data/disks', 'data/orbits') for p in sorted((ROOT/folder).rglob('*'))
+    loose = [str(p.relative_to(ROOT)) for folder in ('bodies', 'library', 'galaxies', 'data/disks', 'data/orbits', 'data/clouds') for p in sorted((ROOT/folder).rglob('*'))
              if p.is_file() and '__pycache__' not in p.parts and str(p.relative_to(ROOT)) not in known]
     if loose:
         problems.append('not in bundle.txt: '+', '.join(loose[:8]))

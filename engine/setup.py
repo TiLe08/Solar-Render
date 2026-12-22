@@ -30,6 +30,6 @@ def install():
         if not PYTHON.exists():
             print('Creating .venv', flush=True)
             subprocess.run([sys.executable, '-m', 'venv', str(ROOT/'.venv')], check=True)
-        print('Installing NumPy, Pillow and SciPy', flush=True)
-        subprocess.run([str(PYTHON), '-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-r', str(ROOT/'requirements.txt'), 'scipy==1.17.0'], check=True)
+        print('Installing NumPy, Pillow, SciPy and h5py', flush=True)
+        subprocess.run([str(PYTHON), '-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-r', str(ROOT/'requirements.txt'), 'scipy==1.17.0', 'h5py'], check=True)
     enter()

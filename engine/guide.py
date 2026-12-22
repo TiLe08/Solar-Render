@@ -111,9 +111,19 @@ def notes(plan, meta, report, command):
     model.append('Ground color between mapped points, camera response and exposure')
     for m in meta.get('placed_models') or []:
         sources.append(f"Model {m['name']}: {m['credit']}. {m.get('url') or origin(m['name'])}".strip())
+        if m.get('modeled_blocks'):
+            model.append(f"The places and shapes of {m['modeled_blocks']} blocks on {m['name']}. How many there are of each size is measured")
+            sources.append(f"Blocks on {m['name']}: {m['blocks_credit']}")
     for s in meta.get('sky_models') or []:
         if s.get('map'):
             sources.append(f"Map of {known.get(s['id'], {}).get('name', s['id'])}: {known.get(s['id'], {}).get('disk', {}).get('map', {}).get('credit', 'see image.json')}")
+        if s.get('clouds'):
+            c = s['clouds']
+            sources.append(f"Clouds on Earth: {c['credit']}, {c['day']}. {c['url']}")
+            if c['day'] == g['utc'][:10]:
+                real.append('Clouds on Earth, from weather satellites on that day')
+            else:
+                model.append(f"The weather on Earth. The clouds are real, but from {c['day']}")
     stars = meta.get('stars') or {}
     if stars.get('sources') and stars.get('bright_enough_in_frame'):
         sources.append('Stars: '+stars['sources'])
