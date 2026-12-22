@@ -1,0 +1,25 @@
+{
+ "title": "Crab Nebula",
+ "place": {
+  "ra": 83.633,
+  "dec": 22.015,
+  "distance_pc": 1992.9
+ },
+ "magnitude": 8.4,
+ "radius_pc": 0.92,
+ "luminosity_Lsun": 1480.0,
+ "oxygen": 0.35,
+ "filaments": 0.8,
+ "rgb": [
+  1.0,
+  0.45,
+  0.38
+ ],
+ "seed": 5,
+ "source": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-1",
+ "credit": "Distance, magnitude and size: NASA Hubble catalog page",
+ "assumptions": [
+  "The three-dimensional structure is random within the measured size. Color follows the lines of hydrogen and oxygen.",
+  "Luminosity from the visual magnitude, without correction for dust in front."
+ ]
+}

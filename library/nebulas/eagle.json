@@ -1,0 +1,26 @@
+{
+ "title": "Eagle Nebula",
+ "place": {
+  "ra": 274.7,
+  "dec": -13.807,
+  "distance_pc": 2146.2
+ },
+ "magnitude": 6.0,
+ "radius_pc": 10.731,
+ "luminosity_Lsun": 15700.0,
+ "oxygen": 0.35,
+ "dust": 0.9,
+ "filaments": 0.25,
+ "rgb": [
+  1.0,
+  0.13,
+  0.27
+ ],
+ "seed": 8,
+ "source": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-16",
+ "credit": "Distance, magnitude and size: NASA Hubble catalog page",
+ "assumptions": [
+  "The three-dimensional structure is random within the measured size. Color follows the lines of hydrogen and oxygen.",
+  "Luminosity from the visual magnitude, without correction for dust in front."
+ ]
+}

@@ -11,6 +11,7 @@ How the toolkit gets real measurements, and how to add more. Nothing here needs 
 | `raster.py` | Reads small windows of huge GeoTIFF mosaics by HTTP range. `Field` samples one at any latitude and longitude |
 | `shape.py` | Reads plate models of irregular bodies from SPICE DSK files |
 | `remote.py` | Byte-range reader with a cache on disk in `.build/remote`. Records the address, revision and a digest of what was read |
+| `galaxy.py` | Skies from any place in or outside the Galaxy, nebulas |
 | `worlds.py` | Skies of planets around other stars, from published orbits |
 | `maps.py` | Imports your own already projected raster as a local pack |
 | `terrain.py`, `prepare.py` | Older strip downloads for Moon and Mars packs |
@@ -41,11 +42,32 @@ A disk map takes `url`, `west` (longitude of the left edge), `credit`, and optio
 
 ## Stars
 
-`stars.py` places 130,000 stars down to magnitude 9 from Hipparcos and Tycho-2, with proper motion, aberration and color from B-V. Fainter stars and three nearby galaxies form a map of diffuse light. The planets appear as points when they are not drawn as disks. `data/stars/build.py` rebuilds both files from the NAIF catalogs.
+`stars.py` draws 130,000 stars down to magnitude 9 with proper motion, aberration and color. Positions come from Hipparcos and Tycho-2, distances mostly from Gaia DR3. The light of the other 1.8 billion Gaia stars forms a color map with cells of a quarter degree. Glowing hydrogen comes from the all-sky H alpha map of Finkbeiner (2003). The planets appear as points when they are not drawn as disks. `data/stars/gaia.py` and `data/stars/build.py` rebuild both files. This work has made use of data from the European Space Agency mission Gaia, processed by the Gaia Data Processing and Analysis Consortium (DPAC).
 
 - Brightness is physical, relative to sunlight at that distance. A sunlit scene needs roughly 2,000 times more exposure before bright stars show.
-- With no Sun and no lit planet, the ground is lit by the stars themselves and the camera exposes for the Milky Way.
-- Limits: the diffuse map scales the counted stars by one factor (2.35) to match the published mean brightness of the sky. It has a resolution of about one degree and underestimates the galactic center, whose stars are too faint for Tycho-2. Zodiacal light is missing. Planet magnitudes assume a diffuse globe.
+- With no Sun and no lit planet, the ground is lit by the stars themselves and the camera exposes for the sky.
+- Color is what a camera with daylight white balance records. The eye sees the Milky Way gray, because it is too faint for color vision.
+- Checks: Venus from Washington in 1987 within 0.03 degrees (Meeus). The mean light of the sky is 101 tenth-magnitude stars per square degree, 14 percent above the 89 of Leinert et al. (1998).
+- Limits: zodiacal light, airglow and the green oxygen light of bright nebulas are missing in the sky seen from the solar system. Planet magnitudes assume a diffuse globe.
+
+## Skies far from the Sun
+
+`galaxy.py` moves the observer.
+
+- **Up to 300 parsecs** the measured maps stay, and every star shifts by its own distance. The Sun becomes a star. Stars too faint for our catalog but bright from there are drawn at random, with the measured numbers per volume, color and brightness.
+- **Farther away** a model replaces the maps. It adds up disk, bar, halo, spiral arms, dust and gas along every line of sight, from the measurements in `galaxies/milky-way` and `galaxies/andromeda`. Seen from the Sun, its mean light is within 10 percent of the Gaia map, and within 20 percent at every galactic latitude.
+- **Single clouds, arms and stars there are random.** Nobody has seen our Galaxy from outside. Say so with every picture.
+- Nebulas in `library/nebulas` have measured place, size and total light. Their shape in depth is random. They show from places more than 300 parsecs away from the Sun.
+- How a planetary system is turned around the line to the Sun is unknown for most exoplanets, so the sky may be rotated by any angle around that line. `pole_galactic` sets it if known.
+
+## Long exposures
+
+`"photo": {"shutter_s": 7200, "fstop": 2.8, "iso": 100, "track": false}` in a scene, or `--shutter`, `--fstop`, `--iso`, `--track`. Brightness follows ISO 12232 for a sensor in real sunlight. The Apollo film settings (f/11, 1/250 s, ISO 160) give a well exposed Moon. Without `iso` it is chosen for you, and the report names it.
+
+- Stars and Milky Way turn with the measured rotation of the body, around the stated minute as the middle of the exposure.
+- Sun, planets and shadows stand still at that minute. That is wrong for hours of daylight.
+- `track` keeps the stars sharp and the ground too, like the two joined exposures of a landscape photographer.
+- Film grain, sensor noise and dark current are not modeled.
 
 ## How exact is the sky
 

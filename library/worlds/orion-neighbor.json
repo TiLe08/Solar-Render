@@ -1,0 +1,39 @@
+{
+ "title": "Next to the Orion Nebula",
+ "invented": true,
+ "place": {
+  "near": "orion",
+  "away_pc": 9.0
+ },
+ "star": {
+  "radius_sun": 0.7,
+  "teff_k": 4700
+ },
+ "planets": {
+  "b": {
+   "radius_earth": 1.0,
+   "period_d": 112.4285,
+   "a_au": 0.4,
+   "t0_bjd": 2461000.0
+  }
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [
+   0.17,
+   0.155,
+   0.14
+  ],
+  "roughness": 0.85,
+  "fragment_density": 0.9,
+  "craters": 0.4
+ },
+ "source": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-42",
+ "credit": "Sky from the nebula in library/nebulas/orion.json",
+ "license": "Own work",
+ "assumptions": [
+  "This star and planet are invented to show the sky from a place where no planet is known.",
+  "Tidally locked rotation: the star stands still above longitude 0.",
+  "No atmosphere and a basalt-like ground."
+ ]
+}
