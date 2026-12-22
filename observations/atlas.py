@@ -14,7 +14,7 @@ import re
 import zipfile
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from observations import shape
 from observations.raster import Field, Tiff, cubic
@@ -212,7 +212,7 @@ def terrain(d, lat, east, radius, axes=None, online=False, n=513):
     """
     if 'elevation' not in d and 'shape' not in d:
         return None
-    key = hashlib.sha256(json.dumps([d.get('elevation'), d.get('shape'), d['disk'], lat, east, radius, n, 5]).encode()).hexdigest()[:20]
+    key = hashlib.sha256(json.dumps([d.get('elevation'), d.get('shape'), d['disk'], lat, east, radius, n, 6]).encode()).hexdigest()[:20]
     path = CACHE/f"terrain-{d['key']}-{key}.npz"
     if path.exists():
         with np.load(path, allow_pickle=False) as p:
@@ -272,6 +272,17 @@ def skyline(d, lat, east, online=False):
     return up, far
 
 
+def _offset(e, f, fields, sampled, lat, east, radius):
+    """Height to add to a local map so that it agrees with the global one below it. They count from slightly different levels."""
+    last, g = fields[-1]
+    if e is last or e.get('level') == 'global':
+        return 0.
+    step = max(4*f.spacing(radius), 1.2*g.spacing(radius))
+    a, b, _, _ = _grid(lat, east, radius, 17, min(step, 1500.))
+    d = sampled(last, g, a, b, step)-sampled(e, f, a, b, f.spacing(radius)*2)
+    return float(np.nanmedian(d)) if np.isfinite(d).sum() > 8 else 0.
+
+
 def _mapped(d, lat, east, radius, online, n):
     fields = _fields(d, lat, east, online)
     if not fields:
@@ -283,28 +294,46 @@ def _mapped(d, lat, east, radius, online, n):
     steps = [min(max(best/4, .4), top)]
     while steps[-1] < top/1.01:
         steps.append(min(steps[-1]*5, top))
-    heights, used = [], {}
+    heights, used, detail, shift = [], {}, [], {}
+
+    def sampled(e, f, a, b, step):
+        v = f.sample(a, b, step, radius)
+        if 'spheroid_km' in e:
+            # Some products count from a sphere. The toolkit counts from the flattened body.
+            p, (wide, pole) = np.radians(a), e['spheroid_km']
+            v = v+1000*(e['above_sphere_km']-wide*pole/np.sqrt((pole*np.cos(p))**2+(wide*np.sin(p))**2))
+        return v
+
     for step in steps:
         a, b, z, sag = _grid(lat, east, radius, n, step)
-        h = np.full(a.shape, np.nan)
+        h, weight = np.zeros(a.shape), np.zeros(a.shape)
+        fineness = 0.
         for e, f in fields:
-            hole = np.isnan(h)
-            if not hole.any():
+            if weight.min() > .999:
                 break
-            v = f.sample(a, b, step, radius)
-            if 'spheroid_km' in e:
-                # Some products count from a sphere. The toolkit counts from the flattened body.
-                p, (wide, pole) = np.radians(a), e['spheroid_km']
-                v = v+1000*(e['above_sphere_km']-wide*pole/np.sqrt((pole*np.cos(p))**2+(wide*np.sin(p))**2))
-            if (~np.isnan(v)&hole).any():
-                h[hole] = v[hole]
+            v = sampled(e, f, a, b, step)
+            there = ~np.isnan(v)
+            if there.any():
+                if e['url'] not in shift:
+                    shift[e['url']] = _offset(e, f, fields, sampled, lat, east, radius)
+                # The finer map fades into the coarser one toward its edge, so that no step shows.
+                edge = there.astype(float)
+                if not there.all() and e is not fields[-1][0]:
+                    soft = np.asarray(Image.fromarray(np.uint8(there*255)).filter(ImageFilter.BoxBlur(9)), float)/255
+                    edge = np.clip(2*soft-1, 0, 1)*there
+                w = edge*(1-weight)
+                h += np.where(there, v+shift[e['url']], 0)*w
+                weight += w
+                fineness += float(w.mean())*np.log(max(step, f.spacing(radius)))
                 used[e['url']] = dict(credit=e['credit'], spacing_m=round(f.spacing(radius), 2), **f.tiff.file.provenance())
-        gap = np.isnan(h)
+        gap = weight < .5
+        h = h/np.maximum(weight, .5)
+        detail.append(float(np.exp(fineness/max(weight.mean(), 1e-9))))
         if gap[n//4:-(n//4), n//4:-(n//4)].mean() > .02:
             raise ValueError('The elevation map has no data at this site. Choose a mapped place, or leave out measured terrain')
-        h[gap] = np.nanmedian(h)
+        h[gap] = np.median(h[~gap])
         heights.append((radius+h)*z-radius+sag)
-    return steps, heights, dict(kind='elevation map', spacing_m=round(best, 2), sources=list(used.values()))
+    return steps, heights, dict(kind='elevation map', spacing_m=round(best, 2), grid_m=[round(x, 2) for x in detail], sources=list(used.values()))
 
 
 def _irregular(d, lat, east, radius, axes, online, n):
@@ -335,7 +364,7 @@ def _irregular(d, lat, east, radius, axes, online, n):
         y, x = np.mgrid[-(n//2):n//2+1, -(n//2):n//2+1]*step
         fine = cubic(z, y/coarse+m//2, x/coarse+m//2)
         heights.append(np.minimum(fine, z.max())+(x*x+y*y)/(2*radius))
-    return steps, heights, dict(kind='shape model', spacing_m=round(float(edge), 1),
+    return steps, heights, dict(kind='shape model', spacing_m=round(float(edge), 1), grid_m=[round(float(max(edge, s)), 1) for s in steps],
                                 sources=[dict(credit=d['shape']['credit'], **source)])
 
 

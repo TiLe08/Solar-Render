@@ -10,6 +10,7 @@ import json
 import numpy as np
 
 from observations import atlas, ephemeris, galaxy, scout, stars, worlds
+from engine import surface
 from engine.models import LIBRARY
 from observations.sky import custom, table
 
@@ -107,7 +108,8 @@ def world(name, at, utc, look, view, lens, models):
         sister = look if look and any(look == f'{name[:-len(worlds.find(name)[1])]}{k}' for k in system['planets']) else None
         at, utc = meeting(name, at, utc, sister)
         print(f'Chose --at {at[0]:g} {at[1]:g} --utc {utc}.')
-    p = dict(name=name, world=name, lat=float(at[0]), east=float(at[1]), utc=utc, exposure='auto', **system['ground'])
+    p = dict(name=name, world=name, lat=float(at[0]), east=float(at[1]), utc=utc, exposure='auto',
+             surface={**surface.defaults(system['ground']), **system.get('surface', {})}, **system['ground'])
     if 'place' in system:
         p['stars'] = True
     if lens or not look or look in ('sun', 'star'):
@@ -255,7 +257,7 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
         p['compose'] = dict(target=target['id'], view=view)
     else:
         p['camera'] = overlook(d, where, table(d['id'], 10, where[0], where[1], 1.6, utc, online) if not air else dict(az=0.), online)
-    p.update(ground, exposure='auto')
+    p.update(ground, exposure='auto', surface={**surface.defaults(ground, bool(air)), **d.get('surface', {})})
     if far:
         g = custom(p, online)
         aim(p, far, g, stars.orientation(g, online)[4]@galaxy.GALACTIC.T, g['sun']['el'] > 0)
