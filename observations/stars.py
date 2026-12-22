@@ -96,7 +96,7 @@ def orientation(g, online=False):
         m = e.frame(body, et)
     except Offline:
         m = e.frame(body, et, precise=False)
-    pos, enu = ephemeris.site(e.radii(body), g['lat'], g['east'], 0.)
+    pos, enu = ephemeris.stand(body, e.radii(body), g['lat'], g['east'], 0., online)
     return e, et, m, pos, enu@m
 
 
@@ -111,7 +111,7 @@ def turning(g, online=False):
             m = e.frame(g['body'], t)
         except Offline:
             m = e.frame(g['body'], t, precise=False)
-        return ephemeris.site(e.radii(g['body']), g['lat'], g['east'], 0.)[1]@m
+        return ephemeris.stand(g['body'], e.radii(g['body']), g['lat'], g['east'], 0., online)[1]@m
     r = ground(et+300)@ground(et-300).T
     v = np.array([r[2, 1]-r[1, 2], r[0, 2]-r[2, 0], r[1, 0]-r[0, 1]])/2
     size = np.linalg.norm(v)

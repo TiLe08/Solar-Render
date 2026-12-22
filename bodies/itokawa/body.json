@@ -1,0 +1,41 @@
+{
+ "id": 2025143,
+ "name": "Itokawa",
+ "visit": "2005-11-20",
+ "parent": 10,
+ "aliases": ["25143 itokawa"],
+ "radii_km": [0.268, 0.147, 0.104],
+ "disk": {
+  "color": [0.29, 0.245, 0.195]
+ },
+ "orbit": {
+  "horizons": "DES=2025143;",
+  "from": "1990-01-01",
+  "to": "2080-12-01",
+  "step_days": 10,
+  "credit": "JPL Horizons"
+ },
+ "spin": {
+  "pole_ra": 90.53,
+  "pole_dec": -66.3,
+  "meridian": [0.0, 712.143],
+  "credit": "IAU report 2015, NAIF pck00011"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [0.24, 0.2, 0.16],
+  "roughness": 0.5,
+  "fragment_density": 2.4,
+  "craters": 0.0,
+  "exposure": 2.0,
+  "boulders": 0.35
+ },
+ "shape": {
+  "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/dsk/asteroids/itokawa/hay_a_amica_5_itokawashape_v1_0_64q.bds",
+  "credit": "Hayabusa AMICA shape model, 4.7 m plates (Gaskell 2008, NASA PDS)",
+  "gm_km3s2": 2.36e-09
+ },
+ "places": {
+  "muses-sea": [-70.0, 60.0]
+ }
+}

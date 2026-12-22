@@ -42,7 +42,7 @@ def body(which):
     """Look a body up by folder name, display name or numeric ID."""
     text = str(which).strip().lower()
     for d in bodies().values():
-        if text in (d['key'], d['name'].lower(), str(d['id'])):
+        if text in (d['key'], d['name'].lower(), str(d['id']), *d.get('aliases', [])):
             return d
     raise ValueError(f'No body called {which}. Known: '+' '.join(d['key'] for d in bodies().values()))
 
@@ -246,6 +246,32 @@ def terrain(d, lat, east, radius, axes=None, online=False, n=513):
     return levels, meta
 
 
+def skyline(d, lat, east, online=False):
+    """Elevation in degrees of the terrain horizon for every fifth azimuth, for eyes at 1.6 m, and its distance."""
+    from observations import ephemeris
+    axes = ephemeris.reference(d['id'], ephemeris.shared(online).radii(d['id']))
+    radius = 1000*float(np.mean(axes))
+    center = np.degrees(np.arctan((axes[2]/axes[0])**2*np.tan(radians(max(-89.99, min(89.99, lat))))))
+    levels = terrain(d, float(center), east, radius, None, online)[0]
+    az = np.radians(np.arange(0, 360, 5.))[:, None]
+    up, far = np.full(72, -90.), np.zeros(72)
+    base = levels[0][1][len(levels[0][1])//2, len(levels[0][1])//2, 0]
+    inner = 0
+    for step, cells in levels:
+        half = len(cells)//2
+        r = np.arange(max(8*step if not inner else inner, 1.), step*(half-2), step)
+        inner = step*(half-2)
+        if not len(r):
+            continue
+        x, y = np.round(r*np.sin(az)/step).astype(int)+half, np.round(r*np.cos(az)/step).astype(int)+half
+        e = np.degrees(np.arctan2(cells[y, x, 0]-r*r/(2*radius)-base-1.6, r))
+        best = e.argmax(1)
+        higher = e[np.arange(72), best] > up
+        far = np.where(higher, r[best], far)
+        up = np.maximum(up, e.max(1))
+    return up, far
+
+
 def _mapped(d, lat, east, radius, online, n):
     fields = _fields(d, lat, east, online)
     if not fields:
@@ -266,6 +292,10 @@ def _mapped(d, lat, east, radius, online, n):
             if not hole.any():
                 break
             v = f.sample(a, b, step, radius)
+            if 'spheroid_km' in e:
+                # Some products count from a sphere. The toolkit counts from the flattened body.
+                p, (wide, pole) = np.radians(a), e['spheroid_km']
+                v = v+1000*(e['above_sphere_km']-wide*pole/np.sqrt((pole*np.cos(p))**2+(wide*np.sin(p))**2))
             if (~np.isnan(v)&hole).any():
                 h[hole] = v[hole]
                 used[e['url']] = dict(credit=e['credit'], spacing_m=round(f.spacing(radius), 2), **f.tiff.file.provenance())
@@ -281,12 +311,17 @@ def _irregular(d, lat, east, radius, axes, online, n):
     """Terrain of a small body from its plate model. Smoothing removes the flat facets."""
     v, t, source = shape.plates(d['shape']['url'], online)
     p, q = radians(lat), radians(east)
-    up = np.array([cos(p)*cos(q), cos(p)*np.sin(q), np.sin(p)])
-    right = np.array([-np.sin(q), cos(q), 0.])
-    enu = np.array([right, np.cross(up, right), up])
-    origin = up*radius/1000
     edge = np.linalg.norm(v[t[:, 0]]-v[t[:, 1]], axis=1).mean()*1000
-    whole = 2.2*radius/(n-1)
+    whole, deep = 2.2*radius/(n-1), 1.4*radius
+    if 'orbit' in d:
+        origin, enu = shape.stand(d, lat, east, online)
+        far = np.linalg.norm(v, axis=1).max()*1000
+        whole, deep = 4.1*far/(n-1), 2*far
+    else:
+        up = np.array([cos(p)*cos(q), cos(p)*np.sin(q), np.sin(p)])
+        right = np.array([-np.sin(q), cos(q), 0.])
+        enu = np.array([right, np.cross(up, right), up])
+        origin = up*radius/1000
     steps = [min(edge/12, whole/4), whole]
     heights = []
     for step in steps:
@@ -294,7 +329,9 @@ def _irregular(d, lat, east, radius, axes, online, n):
         coarse = max(step, edge/2)
         m = 2*ceil((n//2)*step/coarse)+9
         z = shape.patch(v, t, origin, enu, m, coarse/1000)*1000
-        z[~np.isfinite(z)] = -1.4*radius
+        if 'orbit' in d and z[m//2, m//2] > 3*edge:
+            raise ValueError('This spot lies under an overhang of the shape model. Move a few degrees')
+        z[~np.isfinite(z)] = -deep
         y, x = np.mgrid[-(n//2):n//2+1, -(n//2):n//2+1]*step
         fine = cubic(z, y/coarse+m//2, x/coarse+m//2)
         heights.append(np.minimum(fine, z.max())+(x*x+y*y)/(2*radius))

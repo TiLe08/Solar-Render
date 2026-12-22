@@ -8,11 +8,13 @@ Not building it yourself? [Open a request](https://github.com/TiLe08/Solar-Rende
 
 | You have | Put it in | Start with | Done when |
 |---|---|---|---|
-| A 3D model, such as a lander or rover | `library/models/NAME/` | `python solar.py new model NAME` | It stands on the ground in a render |
+| A 3D model, such as a lander or rover | `library/models/NAME/` | `python solar.py adopt FILE.glb NAME --length METERS`, or `new model NAME` for one you write | It stands on the ground in a render |
 | A planetary system from a paper | `library/worlds/NAME.json` | `python solar.py new world NAME` | Its star and siblings appear in a render |
 | A nebula | `library/nebulas/NAME.json` | `python solar.py new nebula NAME` | A planet near it shows its shape, and the checker finds its published magnitude |
 | A galaxy | `galaxies/NAME/galaxy.json` | `python solar.py new galaxy NAME` | A planet beside it shows it with the right tilt and total light |
 | A body the toolkit lacks | `bodies/NAME/body.json` | `python solar.py new body NAME` | It works as a place and as a sky object |
+| An asteroid or comet | `bodies/NAME/body.json` | `python solar.py new asteroid NAME` | Same, and its orbit agrees with JPL Horizons |
+| A picture others should be able to repeat | `library/shots.json` | copy a line | `python solar.py NAME` renders it |
 | A better map or elevation product | the `disk.map` or `elevation` entry of an existing `body.json` | [observations/README.md](observations/README.md) | The new source shows up in the evidence JSON |
 | A named landing site or landmark | `places` in `body.json` | latitude and east longitude | `--at NAME` finds it |
 | An era, such as the Cretaceous | `bodies/earth/ERA/` | copy the layout of `bodies/earth/devonian/` | The study runs from `python solar.py ERA` |
@@ -33,7 +35,9 @@ Do not create a folder for a single picture. A finished picture is a scene JSON 
 
 ## Models
 
-Use a Wavefront OBJ file in meters with its origin on the ground, at the center of the footprint, and +y as the front. Set `up` to `y` if the file uses that convention, and `scale` if it is not in meters. Colors are linear RGB per material in `model.json`, not textures. `size_m` is the real width, depth and height from your source. The check compares it with the mesh, which catches wrong units at once. Keep it under 400,000 triangles and 20 MB. A generated model, like [apollo-lm](library/models/apollo-lm/build.py), should ship its script.
+`adopt` reads binary glTF (.glb), STL and OBJ. It keeps smooth surfaces and pictures, puts the feet on the ground and scales the longest side to `--length`. Take that number from the mission page, not from the file. `--turn` rotates the model until its front points to +y. NASA offers many as .glb, some packed with Draco, which needs `python -m pip install DracoPy`. Read who made the model and under which terms before you add it.
+
+To write a model by hand, use a Wavefront OBJ file in meters with its origin on the ground, at the center of the footprint, and +y as the front. Set `up` to `y` if the file uses that convention, and `scale` if it is not in meters. Colors are linear RGB per material in `model.json`, with an optional `image` beside it. `size_m` is the real width, depth and height from your source. The check compares it with the mesh, which catches wrong units at once. Keep it under 400,000 triangles and 20 MB. A generated model, like [apollo-lm](library/models/apollo-lm/build.py), should ship its script.
 
 ```sh
 python solar.py moon --at apollo17 --utc 1972-12-11T21:00Z --lens 300 4 45 --model apollo-lm,-16,11,150 --online
@@ -53,7 +57,14 @@ Copy star radius and temperature, planet radii, periods, distances and epochs fr
 
 ## Bodies
 
-The numeric ID is the JPL one. `disk.color` is the mean linear albedo color seen from space. `ground` holds defaults for a camera on the surface. An irregular body uses `shape` with a SPICE DSK plate model, a round one uses `elevation`. After adding a map, run `python -m observations.atlas NAME`, which ships a reduced copy so that others can render without a download. Positions come from the kernels in `observations/ephemeris.py`. A body outside those needs its kernel registered there.
+The numeric ID is the JPL one. `disk.color` is the mean linear albedo color seen from space. `ground` holds defaults for a camera on the surface. An irregular body uses `shape` with a SPICE DSK plate model, a round one uses `elevation`. After adding a map, run `python -m observations.atlas NAME`, which ships a reduced copy so that others can render without a download. Positions come from the kernels in `observations/ephemeris.py`. A small body outside those brings an `orbit` and a `spin`:
+
+- `orbit.horizons` is the Horizons name, such as `DES=2101955;`. `from`, `to` and `step_days` set the table, `close` adds a dense part for a near pass. `python -m observations.orbits NAME` fetches it once and ships about 100 KB. A moon of an asteroid uses `around` and `distance_km` instead.
+- `spin` is the pole in degrees (J2000) and `meridian`, the angle at J2000 and the turn in degrees per day, both from the same source as the shape.
+- `shape.gm_km3s2` is the gravity parameter. The toolkit computes which way is down from it.
+- `shape.blocks` strews boulders over the body when it hangs in the sky of a neighbor: `per_km2` blocks larger than `size_m`, the `slope` of the counts, the `largest_m` one and the paper as `credit`. Shape models leave them out, and without them a rubble pile looks like polished stone.
+- `visit` is a date when somebody was there. Searches without `--utc` start then.
+- `ground.boulders` from 0 to 4 adds rocks of 3 to 30 m, for rubble piles.
 
 ## Rules that keep the toolkit trustworthy
 

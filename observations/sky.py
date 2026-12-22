@@ -49,7 +49,10 @@ def ask(url,online):
 
 def table(body,target,lat,lon,height,utc,online):
     """Observer table from a cached or live Horizons reply, otherwise from public SPICE kernels."""
-    try:return horizons(body,target,lat,lon,height,utc,online)
+    from observations import orbits
+    try:
+        if {body,target}&set(orbits.small()):raise NoReply('Uses its own orbit table')
+        return horizons(body,target,lat,lon,height,utc,online)
     except NoReply as why:
         from observations import ephemeris
         try:return ephemeris.table(body,target,lat,lon,height,utc,online)

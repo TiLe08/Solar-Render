@@ -41,6 +41,21 @@ python solar.py places mars
 | `charon` | 901 | mission map | measured, 300 m |  |  |
 | `pluto` | 999 | mission map | measured, 300 m | sputnik tenzing-montes | scenes |
 
+Asteroids, dwarf planets and a comet. Their orbits are small tables in `data/orbits`, made from JPL Horizons. Down is where the real gravity of the shape and its spin point, so a cliff on 67P stands as it does there.
+
+| Folder | ID | In the sky | Terrain | Named places | Also here |
+|---|---|---|---|---|---|
+| `ceres` | 2000001 | mission map | measured | occator ahuna-mons |  |
+| `vesta` | 2000004 | mission map | measured | marcia rheasilvia |  |
+| `eros` | 2000433 | uniform color | shape model | near-landing |  |
+| `churyumov-gerasimenko` | 1000012 | uniform color | shape model | agilkia |  |
+| `ryugu` | 2162173 | uniform color | shape model | first-touchdown |  |
+| `didymos` | 920065803 | uniform color | shape model |  |  |
+| `bennu` | 2101955 | mission map | shape model | nightingale |  |
+| `itokawa` | 2025143 | uniform color | shape model | muses-sea |  |
+| `apophis` | 2099942 | uniform color | shape model |  |  |
+| `dimorphos` | 120065803 | uniform color | shape model | dart-impact |  |
+
 Synthetic terrain means that no global elevation product was found in the public archives. The relief is then plausible, not real, and the evidence file says so. Elevation of Pluto and Charon covers only the side New Horizons saw.
 
 Subfolders hold special physics for one place or age, such as lava at Pillan or Earth before life. `scenes/` holds ready scene files. To add a body, a map or a place, see [CONTRIBUTING.md](../CONTRIBUTING.md).

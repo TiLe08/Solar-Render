@@ -1,15 +1,17 @@
 # Solar Render
 
-Stand anywhere in the solar system, at any minute from 1900 to 2099, and take a physically correct picture. Real terrain from mission elevation data, real maps on the planets overhead, real sky geometry. It runs on an ordinary CPU, without a GPU, an API key or an image model.
+Stand anywhere in the solar system, on planets, moons, asteroids and a comet, at any minute from 1900 to 2099, and take a physically correct picture. Real terrain from mission elevation data, real maps on the planets overhead, real sky geometry. It runs on an ordinary CPU, without a GPU, an API key or an image model.
 
 Give a coding agent [this repository](https://github.com/TiLe08/Solar-Render) and describe the view:
 
 > Use Solar Render and follow AGENTS.md. Land a probe on Phobos and photograph Mars low over the horizon.
 
-The agent gets there with one command:
+The agent gets there with one command, and may leave out everything you did not ask for:
 
 ```sh
 python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online
+python solar.py bennu --online                                          # place, time and camera are chosen
+python solar.py find curiosity rover                                    # what is there, with ready commands
 ```
 
 **Agents start with [AGENTS.md](AGENTS.md).** People who want to add something start with [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -18,8 +20,8 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online
 
 | Folder | Contents |
 |---|---|
-| [`bodies/`](bodies/README.md) | One folder per world: the Sun, eight planets, Pluto and 21 moons, with maps, terrain sources, ground and named places. Special physics such as Io's lava or ancient Earth sits with its body |
-| [`library/`](library/README.md) | 3D models such as the Apollo Lunar Module, planets around other stars such as TRAPPIST-1, and nebulas |
+| [`bodies/`](bodies/README.md) | One folder per world: the Sun, eight planets, Pluto, 22 moons, eight asteroids and dwarf planets and comet 67P, with maps, terrain sources, ground and named places. Special physics such as Io's lava or ancient Earth sits with its body |
+| [`library/`](library/README.md) | 3D models such as the Apollo Lunar Module and five Mars missions, planets around other stars such as TRAPPIST-1, nebulas, and [tested shots](library/shots.json) to start from |
 | [`observations/`](observations/README.md) | Sky geometry, elevation, mosaics and shape models from public archives, and how to adopt more |
 | `engine/` | The renderers and camera |
 | `black_holes/`, `galaxies/` | Light bending near black holes, gravitational lensing by clusters |
@@ -29,16 +31,14 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online
 ## Quick start
 
 ```sh
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python solar.py doctor
+python3 solar.py setup          # creates .venv with NumPy, Pillow and SciPy, then checks everything
+python solar.py shots           # tested pictures, each run by its name
 python solar.py hili --target neptune                                   # offline
 python solar.py moon --at shackleton-rim --look earth --online          # the scout picks a date
 python solar.py moon --at 5 60 --utc 2025-03-14T06:58Z --look earth --online   # a lunar eclipse, seen from the Moon
 ```
 
-The machine needs Linux, Python 3.12, g++ and OpenMP. `--online` fetches only the pieces of public products that a scene needs and keeps them in `.build`. To leave out the large gallery in a Git checkout:
+The machine needs Linux, Python 3.12 or newer, g++ and OpenMP. `solar.py` finds its own `.venv`, so you do not have to activate it. `--online` fetches only the pieces of public products that a scene needs and keeps them in `.build`. To leave out the large gallery in a Git checkout:
 
 ```sh
 git clone --filter=blob:none --depth 1 --sparse https://github.com/TiLe08/Solar-Render.git
@@ -60,7 +60,7 @@ git sparse-checkout set --no-cone '/*' '!/gallery/*' '/gallery/footprint-results
 | `--fstop 2.8 --iso 1600` | Aperture and sensitivity. Without `--iso`, the picture is exposed well for the chosen time |
 | `--look milky-way` | Also `andromeda`, `orion`, `carina` and the other nebulas, or `home` for our Sun |
 | `--also BODY ...` | More sky objects |
-| `--model NAME,EAST,NORTH,HEADING` | Stand a library model on the ground |
+| `--model NAME` | Stand a library model in front of the camera. Add `,EAST,NORTH,HEADING` to place it yourself |
 | `--save job.json` | Write the complete scene for editing |
 | `--plan` | Numbers only, no picture |
 | `--quality preview, standard, final` | 640, 1200 or 1920 pixels wide |
@@ -92,7 +92,7 @@ For SciPy use `python -m pip install scipy==1.17.0`. Install optional system lib
 
 ## Results
 
-The default location is `results/NAME-KEY`. Each directory contains PNGs, a plan, a report, engine notes and any native metadata. Use `python solar.py verify DIRECTORY` to check a saved job. Status 2 with REVIEW means the files exist but merit inspection. A diagnostic on stderr indicates an input or execution error. Use a fresh destination with `--out` for a separate copy. Keep private prompts out of shared metadata.
+The default location is `results/NAME-KEY`. Each directory contains PNGs, a caption with sources (`notes.md`), a plan, a report, engine notes and any native metadata. Use `python solar.py verify DIRECTORY` to check a saved job. Status 2 with REVIEW means the files exist but merit inspection. A diagnostic on stderr indicates an input or execution error. Use a fresh destination with `--out` for a separate copy. Keep private prompts out of shared metadata.
 
 ## Build and test
 
