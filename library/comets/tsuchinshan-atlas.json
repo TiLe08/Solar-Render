@@ -1,0 +1,43 @@
+{
+ "title": "Comet Tsuchinshan-ATLAS, C/2023 A3",
+ "words": "comet 2024 a3 anti-tail",
+ "orbit": {
+  "q_au": 0.3914223761015847,
+  "e": 1.000027399946694,
+  "inclination_deg": 139.1105395295111,
+  "node_deg": 21.55946694601422,
+  "argument_deg": 308.4900707195848,
+  "perihelion_jd": 2460581.2418727647,
+  "valid_days": 400,
+  "credit": "JPL Horizons, osculating elements of C/2023 A3 on 2024-10-01"
+ },
+ "brightness": {
+  "H": 5.2,
+  "n": 4,
+  "credit": "Total magnitude about 0 in mid October 2024. H and n are chosen by hand to give about that"
+ },
+ "dust": {
+  "share": 0.95,
+  "beta": [
+   0.002,
+   1.5
+  ],
+  "days": 60,
+  "speed_km_s": 0.3,
+  "bands": 0.15
+ },
+ "ion": {
+  "share": 0.02,
+  "length_au": 0.2,
+  "rays": 10
+ },
+ "source": {
+  "credit": "NASA/JPL Horizons",
+  "url": "https://ssd.jpl.nasa.gov/horizons/"
+ },
+ "assumptions": [
+  "Sizes, speeds and release times of the dust are typical values, not a fit to this comet",
+  "Rays of the gas tail, dust bands and striae have random places",
+  "A steady solar wind of 400 km/s"
+ ]
+}

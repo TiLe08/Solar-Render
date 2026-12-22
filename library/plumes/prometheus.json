@@ -1,0 +1,31 @@
+{
+ "title": "Prometheus, a plume of Io that has stood for decades, 80 km high",
+ "words": "volcano umbrella eruption voyager galileo jupiter moon",
+ "body": 501,
+ "vents": [
+  [
+   -1.5,
+   206.0
+  ]
+ ],
+ "speed_km_s": 0.52,
+ "spread": 0.18,
+ "angle_deg": 48,
+ "optical_depth": 0.12,
+ "forward": 0.6,
+ "fine": 0.3,
+ "color": [
+  0.97,
+  0.98,
+  1.0
+ ],
+ "streams": 0.4,
+ "source": {
+  "credit": "Geissler and Goldstein 2007, Plumes and their deposits, in Io After Galileo; Spencer et al. 2007, Io volcanism seen by New Horizons",
+  "url": "https://doi.org/10.1126/science.1147621"
+ },
+ "assumptions": [
+  "Grain size, speed range and streams inside the plume are typical values",
+  "The plume is shown active at any date. Real ones come and go"
+ ]
+}

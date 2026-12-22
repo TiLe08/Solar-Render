@@ -1,0 +1,28 @@
+{
+ "title": "Gaia BH1, the nearest known black hole, bending the stars behind it",
+ "words": "dark quiet dormant lens einstein ring stars milky way nearest closest naked",
+ "kind": "bare",
+ "mass_suns": 9.62,
+ "distance_pc": 477,
+ "galactic": [
+  22.63,
+  18.05
+ ],
+ "spin": 0.2,
+ "tilt": 90,
+ "width": 70,
+ "distance": 60,
+ "source": [
+  "Mass, distance and place: El-Badry et al. 2023, doi 10.1093/mnras/stac3140"
+ ],
+ "assumptions": [
+  "Spin is unknown, a small value is used",
+  "The companion star, 1.4 au away, is left out",
+  "Stars brighter than the catalog limit are real, moved to this place by their distances",
+  "Camera and axis are placed so that the middle of the Milky Way lies behind the hole"
+ ],
+ "behind": [
+  8,
+  -6
+ ]
+}

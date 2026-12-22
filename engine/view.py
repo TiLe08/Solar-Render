@@ -3,8 +3,8 @@ from observations.sky import *
 from observations import terrain
 from engine import framing,rubble
 from engine import imaging
-from engine import lighting,skies,surface,models as meshes
-from observations import atlas,clouds,stars
+from engine import lighting,lights,plume,skies,surface,models as meshes
+from observations import atlas,clouds,comets,stars
 import subprocess,os,tempfile,shutil
 from PIL import Image,ImageFilter,PngImagePlugin
 
@@ -71,7 +71,7 @@ def camera(g,frame):
 
 def build(work):
     src=ROOT/'engine/render.cpp'
-    parts=[src,*(ROOT/'engine'/n for n in ('fragments.hpp','mesh.hpp','globe.hpp','ground.hpp','weather/layer.hpp')),*sorted((ROOT/'engine/rock').glob('*.hpp'))]
+    parts=[src,*(ROOT/'engine'/n for n in ('fragments.hpp','mesh.hpp','globe.hpp','ground.hpp','lights.hpp','weather/layer.hpp')),*sorted((ROOT/'engine/rock').glob('*.hpp'))]
     digest=hashlib.sha256(b''.join(p.read_bytes() for p in parts)).hexdigest()[:16]
     exe=work/('renderer-'+digest)
     if not exe.exists():
@@ -195,6 +195,10 @@ def draw(g,params,exe,out,online=False):
         # A camera that looks toward the Sun closes its shutter sooner, so that the glow keeps its color.
         glow=skies.picture(folder.name)[...,:3]@np.array([.2126,.7152,.0722])
         exposure=min(exposure,1.7/max(1e-12,float(np.percentile(glow,96))))
+    smoke=plume.paint(params['plumes'],g,cam,w,h,seed) if params.get('plumes') else None
+    if smoke and automatic:
+        # A sunlit plume over dark ground is the subject, so it must not burn out.
+        exposure=min(exposure,1.1/max(1e-12,float(np.percentile(smoke[0].max(2),98))))
     if 'surface' in params and automatic:exposure*=.66  # This ground is lit from all sides, so it needs less.
     exposure*=2**params.get('stops',0)
     exposure,photo=lighting.photograph(params.get('photo',{}),g,exposure) if 'photo' in params else (exposure,None)
@@ -278,6 +282,10 @@ def draw(g,params,exe,out,online=False):
         if heaven:
             heaven['rows'].tofile(path.parent/'stars');heaven['glow'].tofile(path.parent/'glow')
             values+=[*heaven['glow'].shape[1::-1]]+[x for axis in heaven['axes'] for x in out3(axis)]+out3(drift)
+        seen=[]
+        if heaven and (params.get('comets') or g['sun']['el']<0):seen=lights.sky(g,cam,w,h,path.parent,params.get('comets',()),seed,online)
+        if params.get('plumes'):
+            lights.write(path.parent/'close',cam,*smoke)
         values+=surface.numbers(params.get('surface'),g,base,material,air or haze>.6,w,spp,ground,air)
         subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats'),str(path.parent)],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
@@ -291,7 +299,7 @@ def draw(g,params,exe,out,online=False):
     im=Image.fromarray(rgb)
     info=PngImagePlugin.PngInfo();info.add(b'sRGB',b'\x00');info.add_text('Description','Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
     im.save(out,pnginfo=info)
-    return dict(light=light,photo=photo,**(dict(air=heavens) if breathing else {}),stars=heaven and heaven['report'],terrain=ground,placed_models=placed,geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
+    return dict(light=light,photo=photo,**(dict(air=heavens) if breathing else {}),stars=heaven and heaven['report'],terrain=ground,comets=seen,plumes={k:plume.plumes()[k] for k in params.get('plumes',[])},placed_models=placed,geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
                 lighting='Uniform solar disk samples' if spp>1 else 'Central solar ray',
                 settings=params,features=feats,source_files=sources,measured_dem=dem,
                 framing=framing.report(g,cam,w,h),sky_models=models,pack=name,grid_center_height_m=float(tile[len(tile)//2,len(tile)//2,0]),

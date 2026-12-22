@@ -1,0 +1,44 @@
+{
+ "title": "Red and green aurora of a great magnetic storm, seen far from the poles",
+ "words": "northern lights polar lights may 2024 carrington red low latitude",
+ "kp": 9,
+ "sheets": [
+  {
+   "mlat": 3,
+   "flux": 30,
+   "energy_kev": 5,
+   "width_km": 2.5,
+   "folds": 0.8,
+   "rays": 0.9,
+   "soft": 2.6
+  },
+  {
+   "mlat": 4.2,
+   "flux": 24,
+   "energy_kev": 5,
+   "width_km": 2,
+   "folds": 0.9,
+   "rays": 1,
+   "soft": 3.0
+  },
+  {
+   "mlat": 1.4,
+   "flux": 12,
+   "energy_kev": 0.6,
+   "width_km": 14,
+   "folds": 0.6,
+   "rays": 0.8,
+   "soft": 3,
+   "glow": 0.6
+  }
+ ],
+ "veil": 0.3,
+ "source": {
+  "credit": "Oval by Kp: NOAA SWPC. Heights and lines: Rees 1989, Physics and Chemistry of the Upper Atmosphere; Vallance Jones 1974, Aurora",
+  "url": "https://www.swpc.noaa.gov/content/tips-viewing-aurora"
+ },
+ "assumptions": [
+  "The place, folds and rays of each curtain are random",
+  "Brightness and electron energy are typical for this kind of aurora, not a record"
+ ]
+}

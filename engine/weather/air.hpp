@@ -165,10 +165,12 @@ struct Air{
    double end=z<0&&disc>0?std::min(space,(-r*z-std::sqrt(disc))*1.05+3000):space;
    S L{},T;T.fill(1);double t=0;
    vector<double> phase;vector<S> dust;
+   // In twilight the edge of the shadow of the ground crosses the view far away. Long steps would show it as bands.
+   bool dusk=false;for(auto &q:src)dusk|=q.dir.z<-.02f&&q.dir.z>-.4f;
    for(auto &q:src){double c=double(d.x)*q.dir.x+double(d.y)*q.dir.y+double(d.z)*q.dir.z;phase.push_back(rayleigh(c));dust.emplace_back();scatter(c,dust.back());}
    for(size_t i=0;i<stops.size();i++){
      double to=std::min(end,stops[i]);
-     int n=std::clamp(int((to-t)/(400+.12*t))+1,1,60);
+     int n=std::clamp(int((to-t)/(400+(dusk?.015:.12)*t))+1,1,dusk?500:60);
      double dt=(to-t)/n;
      for(int q=0;q<n&&dt>0;q++){
        double m=t+dt*(q+.5),rr=std::sqrt(r*r+m*m+2*r*z*m),a,b,c;density(rr-s.radius,a,b,c);

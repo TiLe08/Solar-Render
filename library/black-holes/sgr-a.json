@@ -1,0 +1,31 @@
+{
+ "title": "Sagittarius A*, the black hole in the middle of the Milky Way",
+ "words": "sgr a* galactic center milky way event horizon telescope radio ring shadow",
+ "kind": "radio gas",
+ "mass_suns": 4297000.0,
+ "distance_pc": 8277,
+ "galactic": [
+  359.944,
+  -0.046
+ ],
+ "spin": 0.9,
+ "tilt": 30,
+ "axis_on_sky": 60,
+ "far": true,
+ "width": 46,
+ "gas": {
+  "thickness": 0.4,
+  "rough": 0.75,
+  "slope": 2.6
+ },
+ "source": [
+  "Mass and distance: GRAVITY Collaboration 2022, doi 10.1051/0004-6361/202142465",
+  "Favored spin and tilt: Event Horizon Telescope Collaboration 2022, doi 10.3847/2041-8213/ac6672"
+ ],
+ "assumptions": [
+  "Spin, tilt and direction of the axis are favored by models, not measured",
+  "The swirls of the gas are invented and change within minutes in reality",
+  "Radio light at 1.3 millimeters is invisible. It is painted orange here, as in the published pictures",
+  "Far sharper than any telescope can see"
+ ]
+}

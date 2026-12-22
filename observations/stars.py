@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from observations import ephemeris, galaxy
+from observations import ephemeris, galaxy, zodiacal
 from observations.remote import Offline
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,12 +55,9 @@ def measured():
     return m+gas[..., None]*HYDROGEN
 
 
-def rgb(bv):
-    """Linear sRGB of a star with luminance 1, in a camera balanced for sunlight."""
-    bv = np.asarray(bv, float)
-    # Ballesteros 2012, doi 10.1209/0295-5075/97/34008, then a black body through CIE 1931
-    # with the analytic fit of Wyman, Sloan and Shirley 2013.
-    kelvin = 4600*(1/(.92*bv+1.7)+1/(.92*bv+.62))
+def black_body(kelvin):
+    """Light of a glowing surface in linear sRGB, in a camera balanced for sunlight. Any number for the unit."""
+    # CIE 1931 with the analytic fit of Wyman, Sloan and Shirley 2013.
     nm = np.arange(380., 781., 5)
 
     def lobe(center, left, right):
@@ -71,9 +68,16 @@ def rgb(bv):
     to_rgb = np.array([[3.2406, -1.5372, -.4986], [-.9689, 1.8758, .0415], [.0557, -.2040, 1.0570]])
 
     def color(t):
-        c = nm**-5/np.expm1(1.4387769e7/(nm*np.asarray(t, float)[..., None]))@xyz.T@to_rgb.T
-        return c/(c@[.2126, .7152, .0722])[..., None]
-    c = np.maximum(color(kelvin)/color(5772.), 0)
+        return nm**-5/np.expm1(1.4387769e7/(nm*np.asarray(t, float)[..., None]))@xyz.T@to_rgb.T
+    sun = color(5772.)
+    return np.maximum(color(kelvin)/(sun/(sun@[.2126, .7152, .0722])), 0)
+
+
+def rgb(bv):
+    """Linear sRGB of a star with luminance 1, in a camera balanced for sunlight."""
+    bv = np.asarray(bv, float)
+    # Ballesteros 2012, doi 10.1209/0295-5075/97/34008.
+    c = black_body(4600*(1/(.92*bv+1.7)+1/(.92*bv+.62)))
     return c/(c@[.2126, .7152, .0722])[..., None]
 
 
@@ -175,9 +179,15 @@ def sky(g, online=False, cam=None, width=1000):
         u = u/np.linalg.norm(u, axis=1, keepdims=True)
         rows = np.hstack([u@local.T, color*light[:, None]])
         axes = GALACTIC@local.T
-        glow = low = measured()
+        glow, dust = measured(), 'modeled dust cloud, brightness of Leinert et al. 1998'
+        try:
+            eye = (e.state(g['body'], et)[0]+m.T@pos-e.state(10, et)[0])/ephemeris.AU
+            glow = glow+zodiacal.chart(eye, GALACTIC, glow.shape[:2])
+        except Offline:
+            dust = None
+        low = glow
         scale = pi*g['sun']['au']**2
-        note = dict(kind='measured from the Sun', planets=planet_note)
+        note = dict(kind='measured from the Sun', planets=planet_note, zodiacal_light=dust)
     rows[:, 3:] *= scale
     # Tenth-magnitude stars per square degree, to radiance.
     unit = 10**(-.4*(10-SUN))*scale/radians(1)**2

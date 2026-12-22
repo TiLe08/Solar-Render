@@ -4,8 +4,8 @@ from observations import worlds
 import argparse,sys,traceback
 from PIL import ImageDraw
 
-SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','globe.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py','rubble.py','skies.py','aerosol.py','weather/layer.hpp','weather/sky.cpp','weather/heaven.hpp','weather/low.hpp','weather/clouds.hpp','weather/air.hpp','weather/core.hpp','surface.py','ground.hpp','rock/basics.hpp','rock/erosion.hpp','rock/craters.hpp','rock/relief.hpp','rock/pyramid.hpp','rock/stones.hpp','rock/landforms.hpp'))+tuple(
-    'observations/'+n for n in ('atlas.py','clouds.py','orbits.py','worlds.py','stars.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
+SOURCES=tuple('engine/'+n for n in ('run.py','rock/landforms.hpp','view.py','render.cpp','fragments.hpp','mesh.hpp','globe.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py','rubble.py','skies.py','aerosol.py','weather/layer.hpp','lights.hpp','lights.py','comet.py','plume.py','plume.cpp','aurora.py','weather/sky.cpp','weather/heaven.hpp','weather/low.hpp','weather/clouds.hpp','weather/air.hpp','weather/core.hpp','surface.py','ground.hpp','rock/basics.hpp','rock/erosion.hpp','rock/craters.hpp','rock/relief.hpp','rock/pyramid.hpp','rock/stones.hpp'))+tuple(
+    'observations/'+n for n in ('atlas.py','clouds.py','orbits.py','worlds.py','stars.py','zodiacal.py','comets.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
 
 def parse(text):
     s=text.strip()
@@ -40,8 +40,11 @@ def rgb(v):
     for x in v:number(x,0,1)
 
 def validate(p):
-    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters boulders models world stars stops photo weather air surface')
+    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters boulders models world stars stops photo weather air surface plumes comets')
     if 'surface' in p:surface.check(p['surface'])
+    if not isinstance(p.get('plumes',[]),list) or not isinstance(p.get('comets',[]),list):raise ValueError('plumes and comets are lists of names')
+    for k in p.get('plumes',[]):plume.check(k,p.get('body'))
+    if set(p.get('comets',[]))-set(comets.comets()):raise ValueError('comets lists names from library/comets')
     if p.get('profile','classic') not in ('classic','photo'):
         raise ValueError('Choose classic or photo profile')
     if 'compose' in p:

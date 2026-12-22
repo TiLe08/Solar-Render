@@ -5,6 +5,7 @@
 #include "../weather/heaven.hpp"
 #include "flora.hpp"
 #include "stones.hpp"
+#include "../lights.hpp"
 #include "soil.hpp"
 #include "limb.hpp"
 #include <iostream>
@@ -37,6 +38,8 @@ struct Glow{int w=0,h=0;vector<V> a;V x,y,z;
 struct Moon{bool on=false;V dir,light,pole,prime,ninety;float size=0,squash=1;int w=0,h=0;vector<float> map;} moon;
 float sunSize=.00465f,sunSquash=1;V sunDir;bool sunUp=false;
 V airglow{},scattered{}; // Night glow of the high air, and the part of it that the lower air sends down again.
+lights::Layer distant,before; // Comets behind the Moon, aurora in front of everything beyond the clouds.
+V bare(V d,bool disks);
 // Planets and moons as globes: gas giants with clouds and haze, or bare rock. Nearest first.
 struct Globe{V dir,pole,color;float size,squash=0;bool gas=false;};vector<Globe> globes;V globeLight;float starPower=1;bool shine=false;int chartW=0,chartH=0;vector<float> chart;
 limb::Edge edge; // Set while the star is behind the planet or close to its edge.
@@ -78,9 +81,13 @@ double above(V d,V &up){
 }
 // What lies beyond the air and the clouds.
 V space(V d,bool disks){
+ V c=bare(d,disks);if(!before.on)return c;auto l=before.at(d.x,d.y,d.z);return c*float(l.through)+V{float(l.r),float(l.g),float(l.b)};
+}
+V bare(V d,bool disks){
  V c=glow.at(d)+airglow*(1/(max(0.f,d.z)+.25f));
  if(!globes.empty()&&d.z>-.05f&&!(shine&&!disks)){V g;if(globe(d,g))return g*atmosphere.tint*starPower;} // A planet that is a lamp of its own must not count twice.
  auto offset=[&](V to,float squash){V up=(V{0,0,1}-to*to.z).unit(),side=to.cross(up);return array<float,2>{d.dot(side),d.dot(up)/squash};};
+ if(distant.on){auto l=distant.at(d.x,d.y,d.z);c+=V{float(l.r),float(l.g),float(l.b)};}
  if(!disks)return c;
  V rim{},pass{1,1,1};
  if(edge.on()){V up;double h=above(d,up);if(h>=0&&h<edge.top){rim=edge.light(h,asin(clamp(globeLight.dot(up),-1.f,1.f)),d.dot(globeLight))*atmosphere.tint*starPower;pass=edge.through(h);c=c*pass;}}
@@ -521,6 +528,7 @@ int main(int argc,char**argv){
    glow.w=num("glow_w",0);glow.h=num("glow_h",0);glow.x=vec("glow_x");glow.y=vec("glow_y");glow.z=vec("glow_z");
    if(glow.w){auto raw=load<float>("glow",size_t(glow.w)*glow.h*3);for(size_t i=0;i<raw.size();i+=3)glow.a.push_back({raw[i],raw[i+1],raw[i+2]});}
  }
+  distant.load("distant");before.load("close");
  alien.on=num("flora",0)>0;alien.color=vec("flora_color");alien.glow=vec("flora_glow");alien.litter=vec("flora_litter");alien.gloss=num("flora_gloss",0);
  {auto &q=conf["globes"];for(size_t i=0;i+11<q.size();i+=12)globes.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),V{float(q[i+3]),float(q[i+4]),float(q[i+5])}.unit(),{float(q[i+6]),float(q[i+7]),float(q[i+8])},float(q[i+9]),float(q[i+10]),q[i+11]>0});}
  if(!globes.empty()){globeLight=vec("globe_light").unit();ownMoon=num("own_moon",0);chartW=num("chart_w",0);chartH=num("chart_h",0);if(chartW)chart=load<float>("chart",size_t(chartW)*chartH*3);}

@@ -9,8 +9,8 @@ import json
 
 import numpy as np
 
-from observations import atlas, ephemeris, galaxy, scout, stars, worlds
-from engine import surface
+from observations import atlas, comets, ephemeris, galaxy, scout, stars, worlds
+from engine import lights, plume, surface
 from engine.models import LIBRARY
 from observations.sky import custom, table
 
@@ -146,8 +146,8 @@ def begin(d):
     return d.get('visit', datetime.now(timezone.utc).strftime('%Y-%m-%d'))+'T00:00Z'
 
 
-def daylight(d, at, online):
-    """A minute from now on when the Sun stands about 25 degrees high at a site, clear of the terrain."""
+def daylight(d, at, online, high=25., toward=None):
+    """A minute from now on when the Sun stands about 25 degrees high at a site, clear of the terrain. toward: a wanted azimuth."""
     e = ephemeris.shared(online)
     ridge = skyline(d, at, online)
     start = datetime.strptime(begin(d), '%Y-%m-%dT%H:%MZ')
@@ -163,7 +163,9 @@ def daylight(d, at, online):
             v = enu@(e.frame(d['id'], et)@e.apparent(*e.state(d['id'], et), 10, et)[1])
             el = float(np.degrees(np.arcsin(np.clip(v[2], -1, 1))))
             clear = el-max(0., ridge[0][int(np.degrees(np.arctan2(v[0], v[1]))/5+.5) % 72] if ridge else 0.)
-            score = abs(el-25)+(0 if clear > 4 else 100-clear)
+            score = abs(el-high)+(0 if clear > min(4, high*.7) else 100-clear)
+            if toward is not None:
+                score += abs((float(np.degrees(np.arctan2(v[0], v[1])))-toward+180) % 360-180)/6
             if best is None or score < best[0]:
                 best = score, when, el
         if best[0] < 17:
@@ -231,17 +233,27 @@ def regions(d, at, online=False):
     return out
 
 
-def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=None, models=(), online=False):
+def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=None, models=(), online=False, erupting=()):
     if worlds.find(name):
+        if erupting:
+            raise ValueError('Plumes stand on Io, Enceladus and Triton only')
         return world(name, at, utc, look, view, lens, models)
     d = atlas.body(name)
     if 'ground' not in d:
         raise ValueError(f"{d['name']} has no supported solid surface. Look at it from a moon, or use flyby")
     air = d.get('atmosphere')
     chosen = look is None
+    for k in erupting:
+        plume.check(k, d['id'])
+    if erupting and not look and not lens:
+        at = at or plume.spot(erupting[0])
+        lens, away, high = plume.view(erupting[0], site(d, at))
+        if high < 1:
+            raise ValueError(f"{erupting[0]} is below the horizon, {away:.0f} km away. Leave out --at to have a site chosen")
+        lens = lens['az'], lens['el'], lens['hfov']
     if chosen and d['parent'] != 10 and not lens and not air:
         look = atlas.bodies()[d['parent']]['key']
-    far = look if look in galaxy.landmarks() else None
+    far = look if look in galaxy.landmarks() or look in comets.comets() else None
     if far and (not at or not utc):
         raise ValueError(f'Give --at and --utc to look at {far}')
     target = atlas.body(look) if look and look != 'sun' and not far else None
@@ -265,7 +277,8 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
     if where is None:
         raise ValueError('Give --at, or a --look target so that the scout can choose')
     if utc is None:
-        utc = daylight(d, where, online)
+        # Grains of a plume shine most with the Sun low behind them.
+        utc = daylight(d, where, online, 7., lens[0]) if erupting else daylight(d, where, online)
         print(f'No time given. Chose {utc}, when the Sun stands low over this site.')
     ground, own = local(d, where, online)
     p = dict(name=d['key'], body=d['id'], lat=where[0], east=where[1], utc=utc)
@@ -284,7 +297,13 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
     else:
         p['camera'] = overlook(d, where, table(d['id'], 10, where[0], where[1], 1.6, utc, online) if not air else dict(az=0.), online)
     p.update(ground, exposure='auto', surface={**surface.defaults(ground, bool(air)), **own})
-    if far:
+    if erupting:
+        p['plumes'] = list(erupting)
+    if look in comets.comets():
+        p['comets'] = [look]
+        if not lens:
+            p['camera'] = lights.aim(custom(p, online), look, view, online)
+    elif far:
         g = custom(p, online)
         aim(p, far, g, stars.orientation(g, online)[4]@galaxy.GALACTIC.T, g['sun']['el'] > 0)
     if not air:

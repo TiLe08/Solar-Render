@@ -1,0 +1,31 @@
+{
+ "title": "Tvashtar, a 350 km plume of Io seen by New Horizons in 2007",
+ "words": "volcano umbrella eruption jupiter moon",
+ "body": 501,
+ "vents": [
+  [
+   62.8,
+   235.5
+  ]
+ ],
+ "speed_km_s": 1.04,
+ "spread": 0.3,
+ "angle_deg": 44,
+ "optical_depth": 0.06,
+ "forward": 0.45,
+ "fine": 0.6,
+ "color": [
+  0.82,
+  0.93,
+  1.0
+ ],
+ "streams": 0.95,
+ "source": {
+  "credit": "Geissler and Goldstein 2007, Plumes and their deposits, in Io After Galileo; Spencer et al. 2007, Io volcanism seen by New Horizons",
+  "url": "https://doi.org/10.1126/science.1147621"
+ },
+ "assumptions": [
+  "Grain size, speed range and streams inside the plume are typical values",
+  "The plume is shown active at any date. Real ones come and go"
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "title": "Comet McNaught, C/2006 P1",
+ "words": "great comet 2007 striae fan tail",
+ "orbit": {
+  "q_au": 0.1707325618219553,
+  "e": 1.000018141674299,
+  "inclination_deg": 77.83726425248476,
+  "node_deg": 267.4149081716041,
+  "argument_deg": 155.9756101284391,
+  "perihelion_jd": 2454113.2987534315,
+  "valid_days": 400,
+  "credit": "JPL Horizons, osculating elements of C/2006 P1 on 2007-01-13"
+ },
+ "brightness": {
+  "H": 3.9,
+  "n": 4,
+  "credit": "Total magnitude -5.5 on 14 January 2007. H and n are chosen by hand to give about that"
+ },
+ "dust": {
+  "share": 0.97,
+  "beta": [
+   0.002,
+   2.2
+  ],
+  "days": 30,
+  "speed_km_s": 0.45,
+  "bands": 0.5,
+  "striae": 700
+ },
+ "ion": {
+  "share": 0.004,
+  "length_au": 0.12,
+  "rays": 10
+ },
+ "source": {
+  "credit": "NASA/JPL Horizons",
+  "url": "https://ssd.jpl.nasa.gov/horizons/"
+ },
+ "assumptions": [
+  "Sizes, speeds and release times of the dust are typical values, not a fit to this comet",
+  "Rays of the gas tail, dust bands and striae have random places",
+  "A steady solar wind of 400 km/s"
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "title": "Comet NEOWISE, C/2020 F3",
+ "words": "comet 2020",
+ "orbit": {
+  "q_au": 0.2946512493809076,
+  "e": 0.9991780262529009,
+  "inclination_deg": 128.9375027594809,
+  "node_deg": 61.01042818536988,
+  "argument_deg": 37.27865844812246,
+  "perihelion_jd": 2459034.178898044,
+  "valid_days": 400,
+  "credit": "JPL Horizons, osculating elements of C/2020 F3 on 2020-07-06"
+ },
+ "brightness": {
+  "H": 6.0,
+  "n": 4,
+  "forward": false,
+  "credit": "Total magnitude 1 to 2 in the first half of July 2020. H and n are chosen by hand to give about that"
+ },
+ "dust": {
+  "share": 0.88,
+  "beta": [
+   0.002,
+   1.6
+  ],
+  "days": 30,
+  "speed_km_s": 0.35,
+  "bands": 0.4
+ },
+ "ion": {
+  "share": 0.05,
+  "length_au": 0.22,
+  "rays": 18
+ },
+ "source": {
+  "credit": "NASA/JPL Horizons",
+  "url": "https://ssd.jpl.nasa.gov/horizons/"
+ },
+ "assumptions": [
+  "Sizes, speeds and release times of the dust are typical values, not a fit to this comet",
+  "Rays of the gas tail, dust bands and striae have random places",
+  "A steady solar wind of 400 km/s"
+ ]
+}
