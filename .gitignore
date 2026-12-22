@@ -19,3 +19,5 @@ data/horizons/*.json
 data/patch_*.npz
 data/user_*.npz
 !data/disks/*.jpg
+!galaxies/*/light.jpg
+!galaxies/*/dust.jpg

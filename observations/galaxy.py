@@ -71,6 +71,7 @@ def galaxies():
         else:
             g['at'][2] = -.0208  # The Sun lies 20.8 pc above the plane (Bennett and Bovy 2019).
             g['axes'] = np.array([[-1., 0, 0], [0, -1., 0], [0, 0, 1.]])
+        g['radius'] = g['maps']['radius_kpc'] if 'maps' in g else 4.5*g['disk']['length_kpc']
         out[path.parent.name] = g
     return out
 
@@ -204,22 +205,57 @@ def program():
     return exe
 
 
-def diffuse(eye, width=2048, far=None, with_nebulas=True, axis=(0., 0., 1.), cone=-2.):
+@lru_cache(None)
+def chart(name):
+    """Unpacked light and dust of a galaxy built from telescope images, as a file for the renderer."""
+    from PIL import Image
+    folder = ROOT/'galaxies'/name
+    data = [(folder/k).read_bytes() for k in ('light.jpg', 'dust.jpg')]
+    path = CACHE/('chart-'+name+'-'+hashlib.sha256(b''.join(data)).hexdigest()[:16])
+    light = Image.open(folder/'light.jpg')
+    if not path.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=CACHE) as d:
+            np.dstack([np.asarray(light.convert('RGB')), np.asarray(Image.open(folder/'dust.jpg').convert('L'))]).tofile(d+'/chart')
+            Path(d+'/chart').replace(path)
+    return light.size[0], path
+
+
+def diffuse(eye, width=2048, far=None, with_nebulas=True, axis=(0., 0., 1.), cone=-2., camera=None, only=None):
     """Model of all light too faint or too far to be drawn as single stars, height x width x RGB."""
     from observations.stars import tint
-    values = [width, width//2, *eye, *axis, cone, *(far or statistics()['faint']), len(galaxies())]
-    for g in galaxies().values():
+    # camera: right, up, tangent of the half width, height in pixels and samples per pixel, for a flat picture.
+    height = camera['height'] if camera else width//2
+    lens = [camera['lens'], camera['spp'], *camera['right'], *camera['up']] if camera else [0, 1, *[0]*6]
+    # A galaxy smaller than two pixels of a sky map is left out.
+    wide = lambda g: 2*g['radius']/max(1e-9, np.linalg.norm(g['at']-eye)) > (2*lens[0] if lens[0] else 2*np.pi)/width*2
+    shown = {k: g for k, g in galaxies().items() if (k in only if only is not None else wide(g))}
+    values = [width, height, *eye, *axis, cone, *lens, *(far or statistics()['faint']), len(shown)]
+    for name, g in shown.items():
+        # Between its own stars, a galaxy needs clouds finer than any map. From outside, the map of the real one is better.
+        along = g['axes']@(np.asarray(eye)-g['at'])
+        inside = 'arms' in g and np.hypot(*along[:2]) < 1.3*g['radius'] and abs(along[2]) < 1.5
+        if 'maps' in g and not inside:
+            q = g['maps']
+            size, path = chart(name)
+            values += [*g['at'], *g['axes'].ravel(), 1, *[0]*9, *[0]*15, size, q['radius_kpc'], q['top_Lsun_pc2'], q['soft_Lsun_pc2'],
+                       q['dust_top'], len(q['balls'])]
+            for b in q['balls']:
+                values += [*b['at_kpc'], b['radius_kpc']]
+            values.append(path)
+            continue
         d, a, c = g['disk'], g['arms'], g['color_BV']
         values += [*g['at'], *g['axes'].ravel(), d['length_kpc'], d['old_Lsun_pc2'], d['young_Lsun_pc2'], d['thick_Lsun_pc2'],
                    g['bulge_Lsun'], g['halo_Lsun'], g['dust_mag_kpc'], a['ring_kpc'], radians(a['pitch_deg']), radians(a['phase_deg'])]
         for k in ('old', 'young', 'thick', 'bulge', 'halo'):
             values += tint(c[k]).tolist()
+        values.append(0)
     clouds = list(nebulas().values()) if with_nebulas else []
     values.append(len(clouds))
     for n in clouds:
         values += [*place(n['place']), n['radius_pc']/1000, n['luminosity_Lsun'], n.get('shell', 0), n.get('filaments', 0),
                    n.get('oxygen', 0), n.get('dust', 0), *n['rgb'], n.get('seed', 1)]
-    text = ' '.join(repr(float(v)) if not isinstance(v, int) else str(v) for v in values)
+    text = ' '.join(str(v) if isinstance(v, (int, Path)) else repr(float(v)) for v in values)
     key = hashlib.sha256((text+hashlib.sha256(CODE.read_bytes()).hexdigest()).encode()).hexdigest()[:20]
     path = CACHE/(key+'.f32')
     if not path.exists():
@@ -227,4 +263,4 @@ def diffuse(eye, width=2048, far=None, with_nebulas=True, axis=(0., 0., 1.), con
         with tempfile.TemporaryDirectory(dir=CACHE) as d:
             subprocess.run([str(program()), d+'/map'], input=text, text=True, check=True)
             Path(d+'/map').replace(path)
-    return np.fromfile(path, 'f').reshape(width//2, width, 3)
+    return np.fromfile(path, 'f').reshape(height, width, 3)

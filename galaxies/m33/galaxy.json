@@ -1,0 +1,60 @@
+{
+ "title": "Triangulum Galaxy (M33)",
+ "magnitude": 5.61,
+ "center": {
+  "ra": 23.4621,
+  "dec": 30.6599,
+  "distance_kpc": 840
+ },
+ "tilt": {
+  "inclination_deg": 56,
+  "position_angle_deg": 23,
+  "near_side_deg": 293
+ },
+ "images": {
+  "radius_kpc": 8.0,
+  "pixel_arcsec": 1.0,
+  "faintest": 24.9,
+  "bulge_kpc": 0.3,
+  "survey": "photographs",
+  "profile": {
+   "disk_Lsun": 3000000000.0,
+   "length_kpc": 1.9,
+   "disk_BV": 0.5
+  },
+  "clean_kpc": 7.8
+ },
+ "disk": {
+  "length_kpc": 1.9,
+  "old_Lsun_pc2": 84.7,
+  "young_Lsun_pc2": 45.6,
+  "thick_Lsun_pc2": 0
+ },
+ "bulge_Lsun": 0,
+ "halo_Lsun": 0,
+ "dust_mag_kpc": 5,
+ "maps": {
+  "radius_kpc": 8.0,
+  "top_Lsun_pc2": 208.495,
+  "soft_Lsun_pc2": 0.069498,
+  "dust_top": 3.5,
+  "balls": [
+   {
+    "at_kpc": [
+     0,
+     0
+    ],
+    "radius_kpc": 0.2
+   }
+  ]
+ },
+ "source": "https://arxiv.org/abs/astro-ph/0012376",
+ "credit": "Images: Digitized Sky Survey (STScI, Palomar and UK Schmidt plates). Distance: Freedman et al. 2001. Total light and tilt: RC3",
+ "assumptions": [
+  "Depth is modeled: old stars 280 pc thick, young stars, gas and dust in thin layers with random relief, and a round bulge.",
+  "The dust comes from reddening, on top of a smooth layer that is typical for spirals.",
+  "Which side is nearer follows from the rotation and from arms that trail.",
+  "Places hidden behind foreground stars are filled from the same distance to the center.",
+  "Brightness on the photographic plates is scaled to the published profile."
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "title": "Spiral M66 in the Leo Triplet",
+ "magnitude": 8.83,
+ "center": {
+  "ra": 170.0625,
+  "dec": 12.9915,
+  "distance_kpc": 11320
+ },
+ "tilt": {
+  "inclination_deg": 57.3,
+  "position_angle_deg": 173,
+  "near_side_deg": 83
+ },
+ "images": {
+  "radius_kpc": 14.0,
+  "pixel_arcsec": 0.2,
+  "faintest": 24.3,
+  "bulge_kpc": 0.9,
+  "hubble": {
+   "uvis-f438w": "https://archive.stsci.edu/hlsps/phangs-hst/ngc3627mosaic/hlsp_phangs-hst_hst_wfc3-uvis_ngc3627mosaic_f438w_v1_exp-drc-sci.fits",
+   "uvis-f555w": "https://archive.stsci.edu/hlsps/phangs-hst/ngc3627mosaic/hlsp_phangs-hst_hst_wfc3-uvis_ngc3627mosaic_f555w_v1_exp-drc-sci.fits",
+   "uvis-f814w": "https://archive.stsci.edu/hlsps/phangs-hst/ngc3627mosaic/hlsp_phangs-hst_hst_wfc3-uvis_ngc3627mosaic_f814w_v1_exp-drc-sci.fits"
+  },
+  "survey": "photographs"
+ },
+ "disk": {
+  "length_kpc": 3.2,
+  "old_Lsun_pc2": 279.4,
+  "young_Lsun_pc2": 150.4,
+  "thick_Lsun_pc2": 0
+ },
+ "bulge_Lsun": 0,
+ "halo_Lsun": 0,
+ "dust_mag_kpc": 5,
+ "maps": {
+  "radius_kpc": 14.0,
+  "top_Lsun_pc2": 7463.43,
+  "soft_Lsun_pc2": 2.48781,
+  "dust_top": 3.5,
+  "balls": [
+   {
+    "at_kpc": [
+     0,
+     0
+    ],
+    "radius_kpc": 0.9
+   }
+  ]
+ },
+ "source": "https://arxiv.org/abs/2101.02855",
+ "credit": "Images: NASA, ESA, STScI. Hubble mosaic: PHANGS-HST, Lee et al. 2022. Surroundings: Digitized Sky Survey (STScI, Palomar and UK Schmidt plates). Distance: Anand et al. 2021. Tilt: Lang et al. 2020",
+ "assumptions": [
+  "Depth is modeled: old stars 280 pc thick, young stars, gas and dust in thin layers with random relief, and a round bulge.",
+  "The dust comes from reddening, on top of a smooth layer that is typical for spirals.",
+  "Which side is nearer follows from the rotation and from arms that trail.",
+  "Places hidden behind foreground stars are filled from the same distance to the center.",
+  "The Hubble mosaic is sharp, the outer disk only as sharp as a photograph from the ground."
+ ]
+}

@@ -22,7 +22,8 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online
 | [`library/`](library/README.md) | 3D models such as the Apollo Lunar Module, planets around other stars such as TRAPPIST-1, and nebulas |
 | [`observations/`](observations/README.md) | Sky geometry, elevation, mosaics and shape models from public archives, and how to adopt more |
 | `engine/` | The renderers and camera |
-| `black_holes/`, `galaxies/` | Light bending near black holes, gravitational lensing by clusters |
+| [`galaxies/`](galaxies/README.md) | Real galaxies in 3D from telescope images, for pictures from any side. Gravitational lensing by clusters |
+| `black_holes/` | Light bending near black holes |
 | `guides/` | [Scene settings](guides/ground-scenes.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
 | `gallery/` | Archived finished pictures |
 

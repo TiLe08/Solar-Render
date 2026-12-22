@@ -1,0 +1,62 @@
+{
+ "title": "Pinwheel Galaxy (M101)",
+ "magnitude": 7.83,
+ "center": {
+  "ra": 210.8023,
+  "dec": 54.349,
+  "distance_kpc": 6900
+ },
+ "tilt": {
+  "inclination_deg": 18,
+  "position_angle_deg": 39,
+  "near_side_deg": 309
+ },
+ "images": {
+  "radius_kpc": 26.0,
+  "pixel_arcsec": 0.5,
+  "faintest": 24.9,
+  "survey": "photographs",
+  "profile": {
+   "disk_Lsun": 26000000000.0,
+   "length_kpc": 4.6,
+   "disk_BV": 0.45,
+   "bulge_Lsun": 800000000.0,
+   "bulge_half_light_kpc": 0.5,
+   "bulge_BV": 0.8
+  },
+  "clean_kpc": 25
+ },
+ "disk": {
+  "length_kpc": 3.44,
+  "old_Lsun_pc2": 256.5,
+  "young_Lsun_pc2": 138.1,
+  "thick_Lsun_pc2": 0
+ },
+ "bulge_Lsun": 0,
+ "halo_Lsun": 0,
+ "dust_mag_kpc": 5,
+ "maps": {
+  "radius_kpc": 26.0,
+  "top_Lsun_pc2": 1066.712,
+  "soft_Lsun_pc2": 0.355571,
+  "dust_top": 3.5,
+  "balls": [
+   {
+    "at_kpc": [
+     0,
+     0
+    ],
+    "radius_kpc": 0.25
+   }
+  ]
+ },
+ "source": "https://arxiv.org/abs/0810.2125",
+ "credit": "Images: Digitized Sky Survey (STScI, Palomar and UK Schmidt plates). Tilt and distance class: THINGS, Walter et al. 2008. Total light: RC3",
+ "assumptions": [
+  "Depth is modeled: old stars 280 pc thick, young stars, gas and dust in thin layers with random relief, and a round bulge.",
+  "The dust comes from reddening, on top of a smooth layer that is typical for spirals.",
+  "Which side is nearer follows from the rotation and from arms that trail.",
+  "Places hidden behind foreground stars are filled from the same distance to the center.",
+  "Brightness on the photographic plates is scaled to the published profile."
+ ]
+}

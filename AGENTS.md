@@ -28,6 +28,7 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --final  
 | Stars and the Milky Way | Choose a time when Sun and planet are down, then `--lens`, or `--look milky-way`. In sunlight the sky stays black, as in real photos |
 | A long exposure, star trails | `--shutter SECONDS`, with `--track` for sharp stars. `--fstop` and `--iso` fix the brightness, otherwise it is automatic |
 | A sky far from the Sun | `python solar.py trappist-1-e --look milky-way`. Also `above-the-disk-b`, `galactic-halo-b`, `andromeda-disk-b`, `orion-neighbor-b`, which are invented planets. Say so |
+| A whole galaxy from any side | `python solar.py galaxy m51 --tilt 60 --turn 30`, about 20 seconds. `python solar.py galaxy` lists the names, see [galaxies/README.md](galaxies/README.md) |
 | A landscape without a sky target | `--lens AZIMUTH ELEVATION FIELD` instead of `--look` |
 | A lander or rover in the scene | `--model NAME,EAST,NORTH,HEADING` from `library/models` |
 | A planet around another star | `python solar.py trappist-1-e --at 10 60 --utc TIME` |
@@ -37,7 +38,7 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --final  
 
 ## Where things are
 
-`bodies/` holds one folder per world ([index](bodies/README.md)). `library/` holds models and exoplanets. `observations/` gets real data and documents how to adopt more. `engine/` renders. `black_holes/` and `galaxies/` hold relativistic optics. `guides/` explains scenes, science and review. `gallery/` is an archive, not an input.
+`bodies/` holds one folder per world ([index](bodies/README.md)). `library/` holds models and exoplanets. `observations/` gets real data and documents how to adopt more. `engine/` renders. `galaxies/` holds whole galaxies built from telescope images, and lensing by clusters. `black_holes/` holds relativistic optics. `guides/` explains scenes, science and review. `gallery/` is an archive, not an input.
 
 ## Save effort
 
