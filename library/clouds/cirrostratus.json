@@ -1,11 +1,12 @@
 {
  "title": "Cirrostratus, a thin even veil of ice",
  "form": "ice",
+ "halo": 0.7,
  "cover": 1.0,
  "base_m": 9000,
  "thickness_m": 800,
  "cell_m": 30000,
  "optical_depth": 0.5,
- "assumptions": ["Halos are not drawn"],
+ "assumptions": ["How many of its ice crystals are regular and lie flat, which decides the halo"],
  "source": "WMO International Cloud Atlas, https://cloudatlas.wmo.int"
 }

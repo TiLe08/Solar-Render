@@ -21,8 +21,9 @@ int main(int argc,char**argv){
  air.init(a);
  vector<air::Source> sources;{auto &q=conf["sources"];for(size_t i=0;i+3<q.size();i+=4)sources.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),float(q[i+3])});}
  float wind=num("wind",4),from=num("wind_from",270)*PI/180;V blow{-sin(from),-cos(from),0};
- deck.R=a.radius;deck.src=sources;deck.a=&air;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;deck.read(conf["clouds"]);
+ deck.R=a.radius;deck.src=sources;deck.a=&air;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;deck.read(conf["clouds"]);deck.open(string(argv[1])+"/grown");
  {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
+ if(auto &q=conf["lightning"];q.size()==4)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{sin(az),cos(az),0},scramble(seed,71),[](float,float){return 0.f;});};
  heaven.make(air,deck,damp,noise,scramble(seed,9),eye,sources,a.soil,[](V){return V{};},{});
  V F{sin(az)*cos(el),cos(az)*cos(el),sin(el)},right{cos(az),-sin(az),0},up=right.cross(F);
  auto aim=[&](float x,float y){return (F+right*((x-.5f*W)*px)+up*((.5f*H-y)*px)).unit();};

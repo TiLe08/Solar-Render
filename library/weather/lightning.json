@@ -1,0 +1,9 @@
+{
+ "title": "A storm 22 km to the west that flashes, for dusk and night",
+ "clouds": [{"type": "cumulonimbus", "at": [270, 22], "cover": 0.02, "rain_mm_h": 40}, {"type": "cumulus", "cover": 0.04}],
+ "lightning": {"flashes": 3, "shutter_s": 6},
+ "wind_m_s": 6,
+ "wind_from": 160,
+ "temperature_c": 26,
+ "humidity": 0.55
+}

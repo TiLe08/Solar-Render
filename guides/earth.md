@@ -74,7 +74,7 @@ Slopes that lay in mountain shadow during a satellite pass have no usable color.
 
 ## Not there yet
 
-Star trails and fixed camera settings. Houses, roads, bridges and city light. Lightning and halos. Total solar eclipses (refused). Surf. Palms, cacti and crops as own shapes. Arches, because height data hold one height per spot. The scene notes name whatever applies to yours. Contributions: [WANTED.md](../library/WANTED.md).
+Star trails and fixed camera settings. Houses, roads, bridges and city light. Total solar eclipses (refused). Surf. Palms, cacti and crops as own shapes. Arches, because height data hold one height per spot. The scene notes name whatever applies to yours. Contributions: [WANTED.md](../library/WANTED.md).
 
 ## Review
 

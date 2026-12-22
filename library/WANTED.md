@@ -12,4 +12,4 @@ Pick one, or [request something else](https://github.com/TiLe08/Solar-Render/iss
 
 **Eras**: Cretaceous coast with period plants and coastline, Snowball Earth, Archean shore under a closer Moon, early wet Mars, a red giant Sun.
 
-**Physics**: Lightning. Clouds that move during a long exposure. Total solar eclipses with light from outside the shadow. Surf and swell. Halos of ice crystals. Zodiacal light. Globular clusters and the Magellanic Clouds in skies far from the Sun. Moving Sun and shadows in long daylight exposures. Haze layers of Pluto. Dust devils. Saturn's shadow on its own rings. Thermal glow of lava as a light source. Molten ground on lava planets. Dust and gas jets of comet 67P.
+**Physics**: Clouds that move during a long exposure. Tornadoes and shelf clouds. Total solar eclipses with light from outside the shadow. Surf and swell. Zodiacal light. Globular clusters and the Magellanic Clouds in skies far from the Sun. Moving Sun and shadows in long daylight exposures. Haze layers of Pluto. Dust devils. Saturn's shadow on its own rings. Thermal glow of lava as a light source. Molten ground on lava planets. Dust and gas jets of comet 67P.

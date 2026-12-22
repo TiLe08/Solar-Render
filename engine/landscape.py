@@ -15,7 +15,7 @@ import tempfile
 import numpy as np
 from PIL import Image, PngImagePlugin
 
-from engine import framing, lighting, models, skies
+from engine import grown, framing, lighting, models, skies
 from observations import atlas, earth, satellite, sky, stars, weather
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,13 +74,15 @@ def check_weather(w):
     if isinstance(w, str) and w not in ('real', 'clear'):
         w = skies.preset(w)
     if w not in ('real', 'clear'):
-        if not isinstance(w, dict) or set(w)-{*WEATHER, 'clouds', 'fog'}:
-            raise ValueError(f"weather is real, clear, {', '.join(skies.names(skies.WEATHER))}, or an object with some of clouds, fog, {', '.join(sorted(WEATHER))}")
+        if not isinstance(w, dict) or set(w)-{*WEATHER, 'clouds', 'fog', 'lightning'}:
+            raise ValueError(f"weather is real, clear, {', '.join(skies.names(skies.WEATHER))}, or an object with some of clouds, fog, lightning, {', '.join(sorted(WEATHER))}")
         for k, v in w.items():
             if k == 'clouds':
                 skies.check_clouds(v)
             elif k == 'fog':
                 skies.check_fog(v)
+            elif k == 'lightning':
+                skies.check_lightning(v)
             else:
                 number(v, *WEATHER[k], k)
 
@@ -271,7 +273,7 @@ def atmosphere(w, elevation, lat, notes):
         notes.append('rain is recorded without cloud and not drawn')
     elif rate and not chosen:
         notes.append(f"{'snow' if w['temperature_c'] < 1 else 'rain'} is drawn at the recorded mean of {w['rain_mm_h']} mm per hour. Where the showers stand is invented")
-    return dict(clouds=rows, layers=[{k: v for k, v in c.items() if k != 'rains'} for c in full], fog=skies.fog(mist, elevation), drops=[rate, float(w['temperature_c'] < 1)])
+    return dict(clouds=rows, layers=[{k: v for k, v in c.items() if k != 'rains'} for c in full], fog=skies.fog(mist, elevation), lightning=skies.lightning(w.get('lightning')), drops=[rate, float(w['temperature_c'] < 1)])
 
 
 def ground(p, online, notes):
@@ -425,7 +427,7 @@ def draw(q, out, online=False):
                  cell=.008 if fine else .014, grid=2305 if fine else 1281, singles=len(singles), mapped=1000 if len(singles) else 0,
                  ozone=q['weather']['ozone_du'], pressure=q['pressure_hpa']/1013.25*exp(max(0, q['elevation_m'])/8400),
                  wind=q['weather']['wind_m_s'], wind_from=q['weather']['wind_from'],
-                 sources=[x for s in q['sources'] for x in (*s['direction'], s['power'])], clouds=[x for c in q['air']['clouds'] for x in c], fog=q['air']['fog'], drops=q['air']['drops'],
+                 sources=[x for s in q['sources'] for x in (*s['direction'], s['power'])], clouds=[x for c in q['air']['clouds'] for x in c], fog=q['air']['fog'], drops=q['air']['drops'], lightning=q['air']['lightning'],
                  sun_dir=sky.direction(sun['az'], sun['el']), sun_up=int(sun['el'] > -1.5), sun_size=radians(sun['diameter']/2), sun_squash=sun['squash'],
                  soil=levels[2]['rgb'].astype('f').mean((0, 1)), airglow=np.array([1., 1.1, .85])*1.6e-9,
                  moon=int(moon['el'] > -1), moon_dir=sky.direction(moon['az'], moon['el']), moon_light=moon['solar_enu'], moon_size=radians(moon['diameter']/2),
@@ -439,6 +441,7 @@ def draw(q, out, online=False):
             lv['cover'].astype('u1').tofile(folder/f'cover{i}')
             lv['trees'].astype('u1').tofile(folder/f'trees{i}')
         singles.astype('f').tofile(folder/'singles')
+        grown.write(folder, {c['form'] for c in q['air']['layers']})
         rows, placed = models.place(p.get('models', []))
         rows.tofile(folder/'mesh')
         lines['triangles'] = len(rows)
@@ -495,7 +498,8 @@ def adapt(stats):
     """White balance. A camera, like the eye, takes away part of a strong tint of the light, never all of it."""
     light = np.maximum(np.array(stats['sky_light'])+np.array(stats['sun_light']), 1e-15)
     light = light/(light@np.array([.2126, .7152, .0722]))
-    gain = light**(-.62 if light[2] > light[0] else -.25)
+    # Lightning is photographed with daylight balance, which leaves the dusk blue.
+    gain = light**(-.62 if light[2] > light[0] and not stats.get('flashes_to_ground') else -.25)
     return (gain/(gain@np.array([.2126, .7152, .0722]))).astype('f')
 
 

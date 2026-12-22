@@ -22,7 +22,8 @@ struct Bed{
        // Clusters, more of them on bare or steep ground.
        double soil=sat(m.forest+m.grass+m.crop+.6f*m.shrub),patch=terra::waves(x/9,y/9,4,seed+61,.7);
        if(pick>clip(.40+.55*patch+.5*(slope-.2))*(1-.55*soil))continue;
-       double h=g.height(x,y);field.set(x,y,h-.25*D*std::min(1.f,slope),in(n),D,mix(.10f,.60f,std::pow(d(),1.1)),d,D/r<26*px);
+       float h;if(!g.rest(x,y,h))continue;
+       field.set(x,y,h-.25*D*std::min(1.f,slope),in(n),D,mix(.10f,.60f,std::pow(d(),1.1)),d,D/r<26*px);
      }
    }
    field.index();if(field.stones.empty())on=false;

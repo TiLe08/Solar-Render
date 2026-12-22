@@ -1,6 +1,7 @@
 {
  "title": "Cirrus, streaks of falling ice",
  "form": "ice",
+ "halo": 0.25,
  "cover": 0.35,
  "base_m": 9000,
  "thickness_m": 500,

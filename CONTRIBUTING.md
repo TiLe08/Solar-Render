@@ -10,6 +10,7 @@ Not building it yourself? [Open a request](https://github.com/TiLe08/Solar-Rende
 |---|---|---|---|
 | A 3D model, such as a lander or rover | `library/models/NAME/` | `python solar.py adopt FILE.glb NAME --length METERS`, or `new model NAME` for one you write | It stands on the ground in a render |
 | A planetary system from a paper | `library/worlds/NAME.json` | `python solar.py new world NAME` | Its star and siblings appear in a render |
+| Shapes of heaped clouds and storms | `library/clouds/grown/NAME.cloud` | `python -m engine.grown grow ...`, then `pack` | They look right near and far, at most 2 MB each, see [guides/weather.md](guides/weather.md) |
 | A type of cloud | `library/clouds/NAME.json` | `python solar.py new cloud NAME` | `--weather` with it looks right near and far, see [guides/weather.md](guides/weather.md) |
 | Ready weather | `library/weather/NAME.json` | `python solar.py new weather NAME` | `--weather NAME` renders |
 | The air of a world | `air` in its `body.json` | [guides/weather.md](guides/weather.md) | Its sky has the color seen by a lander |

@@ -13,14 +13,14 @@ from pathlib import Path
 
 import numpy as np
 
-from engine import aerosol
+from engine import aerosol, grown
 from engine.bundle import ROOT
 
 CLOUDS, WEATHER = ROOT/'library/clouds', ROOT/'library/weather'
 FORMS = ('heaps', 'sheet', 'ice', 'storm', 'lens')
 # What a scene may change about a cloud type.
 LIMITS = dict(cover=(.01, 1), base_m=(0, 90000), thickness_m=(50, 40000), cell_m=(200, 100000), optical_depth=(.01, 200), extinction_per_m=(1e-5, .5),
-              bumps=(0, 2), rain_mm_h=(0, 200), virga=(0, 1))
+              bumps=(0, 2), halo=(0, 1), rain_mm_h=(0, 200), virga=(0, 1))
 FOG = dict(visibility_m=(10, 20000), depth_m=(5, 3000), patchy=(0, 1))
 TITLES = dict(title=str, source=str, assumptions=list, form=str, height_to_width=list, rains=bool)
 
@@ -73,6 +73,28 @@ def check_fog(fog):
         number(v, *FOG[k], k)
 
 
+def check_lightning(q):
+    if not isinstance(q, dict) or set(q)-{*LIGHTNING, 'at'} or 'flashes' not in q:
+        raise ValueError('lightning has flashes, shutter_s and at')
+    for k in set(q) & set(LIGHTNING):
+        number(q[k], *LIGHTNING[k], k)
+    if type(q['flashes']) is not int:
+        raise ValueError('flashes is a whole number')
+    if 'at' in q:
+        if not isinstance(q['at'], list) or len(q['at']) != 2:
+            raise ValueError('at is [azimuth in degrees, distance in km]')
+        number(q['at'][0], -360, 360, 'azimuth')
+        number(q['at'][1], .3, 200, 'distance')
+
+
+def lightning(q):
+    """Flashes for the renderer: number, seconds the shutter is open, and where the first one starts."""
+    if not q:
+        return []
+    a, r = q.get('at', (0, 0))
+    return [q['flashes'], q.get('shutter_s', 4.), 1000*r*sin(radians(a)), 1000*r*cos(radians(a))]
+
+
 def falling(rate, snow):
     """Extinction per m by rain or dry snow at a rate in mm/h. ITU-R P.1814."""
     return (5.42*rate**1.38 if snow else 1.076*rate**.67)/4.343/1000 if rate > 0 else 0.
@@ -91,7 +113,7 @@ def layers(clouds, ground_m, celsius=15., rate=0.):
         ext = c['optical_depth']/thick if 'optical_depth' in c else c['extinction_per_m']
         x, y = (1000*c['at'][1]*f(radians(c['at'][0])) for f in (sin, cos)) if 'at' in c else (0., 0.)
         out.append([float(v) for v in (c.get('base_asl_m', ground_m+c['base_m']), thick, c['cover'], ext, c['cell_m'], FORMS.index(c['form']),
-                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y)])
+                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y, c.get('halo', 0.))])
     order = sorted(range(len(out)), key=lambda i: out[i][0])
     return [out[i] for i in order], [full[i] for i in order]
 
@@ -127,6 +149,7 @@ def check_type(name):
 # The air of a world, as "atmosphere" in its body.json or in a scene.
 AIR = dict(gas_optical_depth=(0, 5), gas_height_m=(1000, 200000), dust_optical_depth=(0, 8), dust_height_m=(100, 100000), ozone_du=(0, 2000))
 WIND = dict(wind_m_s=(0, 80), wind_from=(-360, 360), temperature_c=(-250, 500), rain_mm_h=(0, 200))
+LIGHTNING = dict(flashes=(1, 12), shutter_s=(.01, 120))
 DUST = dict(radius_um=(.02, 20), variance=(.01, .4), index=(1.01, 3))
 
 
@@ -151,11 +174,13 @@ def check_weather(w):
     """Weather of a scene away from Earth: a preset name, clear, or settings."""
     if isinstance(w, str):
         return w == 'clear' or bool(preset(w))
-    if not isinstance(w, dict) or set(w)-{'clouds', 'fog', 'dust_optical_depth', *WIND}:
-        raise ValueError(f"weather is clear, a preset, or has clouds, fog, dust_optical_depth, {', '.join(WIND)}")
+    if not isinstance(w, dict) or set(w)-{'clouds', 'fog', 'lightning', 'dust_optical_depth', *WIND}:
+        raise ValueError(f"weather is clear, a preset, or has clouds, fog, lightning, dust_optical_depth, {', '.join(WIND)}")
     check_clouds(w.get('clouds', []))
     if 'fog' in w:
         check_fog(w['fog'])
+    if 'lightning' in w:
+        check_lightning(w['lightning'])
     for k in set(w) & set(WIND):
         number(w[k], *WIND[k], k)
     if 'dust_optical_depth' in w:
@@ -182,19 +207,20 @@ def compute(folder, air, radius_m, sources, camera, width, height, soil, weather
     """
     check_air(air)
     weather = {} if weather in (None, 'clear') else preset(weather) if isinstance(weather, str) else weather
-    weather = {k: v for k, v in weather.items() if k in ('clouds', 'fog', 'dust_optical_depth', *WIND)}
+    weather = {k: v for k, v in weather.items() if k in ('clouds', 'fog', 'lightning', 'dust_optical_depth', *WIND)}
     check_weather(weather)
     air = dict(air, dust_optical_depth=weather.get('dust_optical_depth', air.get('dust_optical_depth', 0)))
     layer, full = layers(weather.get('clouds', []), 0., weather.get('temperature_c', 15.), weather.get('rain_mm_h', 0.))
     lines = dict(width=width, height=height, spp=spp, seed=seed, **camera, eye=eye, radius=radius_m, gas=air['gas_optical_depth']/air['gas_height_m'], gas_height=air['gas_height_m'],
                  dust=air.get('dust_optical_depth', 0), dust_height=air.get('dust_height_m', 1500), ozone=air.get('ozone_du', 0), star=star_k, soil=soil,
-                 sources=[x for d, p in sources for x in (*d, p)], clouds=[x for c in layer for x in c], fog=fog(weather.get('fog'), 0.),
+                 sources=[x for d, p in sources for x in (*d, p)], clouds=[x for c in layer for x in c], fog=fog(weather.get('fog'), 0.), lightning=lightning(weather.get('lightning')),
                  wind=weather.get('wind_m_s', 4.), wind_from=weather.get('wind_from', 270.))
     if air.get('dust_optical_depth'):
         d = air['dust']
         ext, albedo, phase = aerosol.table(d['radius_um'], d['variance'], d['index'], tuple(map(tuple, d['absorption'])))
         lines.update(extinction=ext, albedo=albedo, phase=phase, angles=aerosol.ANGLES)
     text = '\n'.join(k+' '+' '.join(f'{float(x):.9g}' for x in np.ravel(v)) for k, v in lines.items())
+    grown.write(folder, {c['form'] for c in full})
     said = subprocess.run([str(build()), str(folder)], input=text, text=True, check=True, stdout=subprocess.PIPE).stdout
     stats = {k: v[0] if len(v) == 1 else v for k, *v in ([k, *map(float, v)] for k, *v in map(str.split, said.splitlines()))}
     return dict(air={k: v for k, v in air.items()}, weather=weather, layers=full, star_k=star_k or 5772, **stats)
