@@ -23,6 +23,12 @@ def develop(linear, seed, profile='photo'):
     return np.uint8(np.clip(255*a+.5, 0, 255))
 
 
+def burn(a):
+    """Pixels far beyond full scale lose their color, as on film and sensors. A bright glow turns white in its middle."""
+    peak = a.max(axis=2, keepdims=True)
+    return a+(peak-a)*np.clip(1-1.3/np.maximum(peak, 1.3), 0, 1)
+
+
 def shoulder(a):
     return np.where(a < .45, a, .45+.55*(1-np.exp(-np.maximum(0, a-.45)/.55)))
 

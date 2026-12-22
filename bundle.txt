@@ -246,6 +246,7 @@ data/stars/build.py
 data/stars/catalog.npz
 data/stars/gaia.py
 data/stars/glow.npz
+engine/aerosol.py
 engine/bundle.py
 engine/closeup/.gitignore
 engine/closeup/README.md
@@ -288,7 +289,10 @@ engine/view.py
 engine/weather/air.hpp
 engine/weather/clouds.hpp
 engine/weather/core.hpp
+engine/weather/heaven.hpp
+engine/weather/layer.hpp
 engine/weather/low.hpp
+engine/weather/sky.cpp
 galaxies/andromeda/galaxy.json
 galaxies/cluster_lens/.gitignore
 galaxies/cluster_lens/README.md

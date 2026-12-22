@@ -3,7 +3,7 @@ import json
 from math import log10
 import re
 
-from engine import models
+from engine import models, skies
 from engine.bundle import ROOT, inventory
 from observations import atlas, galaxy, worlds
 
@@ -58,9 +58,12 @@ def check_body(name):
         color(d['atmosphere']['beam'], 'atmosphere beam')
         color(d['atmosphere']['sky_rgb'], 'atmosphere sky_rgb')
         need(d['atmosphere']['sight_m'] > 0, 'sight_m is a distance in meters')
+    if 'air' in d:
+        skies.check_air(d['air'])
+        text(d['air'], 'source')
     for k, (lat, _) in d.get('places', {}).items():
         need(SLUG.fullmatch(k) and -90 <= lat <= 90, f'place {k} needs a lower-case name and LAT EAST')
-    parts = [k for k in ('map' if 'map' in disk else '', 'elevation', 'shape', 'atmosphere') if k and (k == 'map' or k in d)]
+    parts = [k for k in ('map' if 'map' in disk else '', 'elevation', 'shape', 'atmosphere', 'air') if k and (k == 'map' or k in d)]
     return ', '.join(parts) or 'uniform color'
 
 

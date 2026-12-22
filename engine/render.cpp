@@ -54,6 +54,7 @@ int W,H,spp,N,material;bool relief;double R,spacing,eye,rough,haze,expos,px,offx
 V sun,base,hue;
 #include "fragments.hpp"
 #include "mesh.hpp"
+#include "weather/layer.hpp"
 fragments::Field clasts;
 mesh::Scene models;
 // Light that reaches the ground: color relative to unobstructed sunlight, zero in a total eclipse.
@@ -194,6 +195,9 @@ double trace(V d){
  // A grazing ray can run out of steps just above the ground. That is ground, not sky.
  return t<limit && d.z<0 && dz<40*t*px ? t : -1;
 }
+// The computed sky of a world with air, where a scene has weather. See engine/skies.py.
+weather::Layer aether;
+V aetherUp{}; // Its light on level ground.
 V surface(V d,double t,V sun){
  double x=d.x*t,y=d.y*t,z=eye+t*d.z,fp=max(.001,px*t*.42);
  double e=max(relief && rough==0 ? spacing*.83 : .001,fp*.77);
@@ -238,6 +242,10 @@ V surface(V d,double t,V sun){
  if(overcast)occ=min(.75,occ*1.7);
  double response=material==1?(.53*light+.47*light/(max(.0,-n.dot(d))+light+.001)):light;
  double sparkle=pow(sat(n.dot((sun-d).unit())),50)*.065;
+  if(aether.on){
+   weather::Color a=aether.around(n.x,n.y,max(n.z,.05));V up=mix(aetherUp,V{a.r,a.g,a.b},.25*(1-n.z)); // Sky light, a little of it from the side the ground leans to.
+   return (beam*col*(response*aether.sunny(x,y))+col*up+beam*white*(sparkle*min(light*4,1.)*.5))*(1-occ);
+ }
  return beam*(col*(response+fill)+white*(overcast?0:sparkle*min(light*4,1.)))*(1-occ);
 }
 // Intersect an oblate spheroid with a ray. Pole and Sun are in the same frame.
@@ -256,10 +264,11 @@ struct Glow {
  }
 } glow;
 // Share of light from outside that a thin dusty atmosphere lets through.
-double clear(V d){return haze>0?exp(-.25*haze/(max(0.,d.z)+.03)):1;}
+double clear(V d){if(aether.on)return 1;return haze>0?exp(-.25*haze/(max(0.,d.z)+.03)):1;}
 struct Star {V dir,light;};
 vector<Star> stars;
-V sky(V d,DiskCount *counts,bool foreground,V behind={}){
+V veiled(V d,double t,V col){weather::Color L,T;aether.haze(d.x,d.y,d.z,t,L,T);return col*V{T.r,T.g,T.b}+V{L.r,L.g,L.b};}
+V bodies(V d,DiskCount *counts,bool foreground,V behind={}){
  int owner=-1;
  bool illuminated=false;
  if(overcast&&!ambient)return veil*(.86+.14*exp(-3*max(0.,d.z)));
@@ -269,8 +278,9 @@ V sky(V d,DiskCount *counts,bool foreground,V behind={}){
    double optical=1-exp(-haze*.7);
    col=col+hue*(smooth(8*sun.z)*optical*(.135+.11*exp(-abs(d.z)*4)+.29*pow(max(0.,ca),12)));
  }
+ if(aether.on)col={};
  col=col+behind;
- if(ca>cos(max(solarRad,px*.62)))col=beam*(1/max({beam.x,beam.y,beam.z}))*(80*min(1.,sq(solarRad/(px*.62))));
+ if(ca>cos(max(solarRad,px*.62)))col=(aether.on?white:beam*(1/max({beam.x,beam.y,beam.z})))*(80*min(1.,sq(solarRad/(px*.62))));
  for(size_t index=0;index<planets.size();index++){
    const auto &p=planets[index];
    double cone=d.dot(p.dir);
@@ -364,6 +374,10 @@ V sky(V d,DiskCount *counts,bool foreground,V behind={}){
    if(illuminated)counts[owner].lit++;
  }
  return col;
+}
+V sky(V d,DiskCount *counts,bool foreground,V behind={}){
+ V col=bodies(d,counts,foreground,behind);if(!aether.on)return col;
+ weather::Color L,T;aether.open(d.x,d.y,d.z,L,T);return col*V{T.r,T.g,T.b}+V{L.r,L.g,L.b};
 }
 V plume(V col,V d,double limit,const Feature& f){
  V wind{sin(f.angle),cos(f.angle),0},side{wind.y,-wind.x,0};
@@ -472,7 +486,8 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
      });
  }else if(t>=0)col=surface(d,t,sun);
  if(overcast && !ambient && t>0)col=mix(veil*.86,col,exp(-t/sight));
- if(haze>0 && !overcast){
+ if(aether.on){if(t>0)col=veiled(d,t,col);}
+ else if(haze>0 && !overcast){
    double path=t>0?min(1.,t/32000):1.;
    double m=max(.0,d.z);
    double k=fb(d.x*8+d.y*6,m*47,6);
@@ -559,6 +574,9 @@ bool load(const string &path,void *to,size_t bytes){
 }
 // Settings that follow the original parameter list. Large arrays come from files in a folder.
 int extend(string folder,V &key,double &keyRad){
+ if(aether.load(folder+"/air")){ // Mean light of the sky on level ground.
+   for(int j=0;j<16;j++)for(int i=0;i<32;i++){double z=sqrt((j+.5)/16),a=2*PI*(i+.5)/32,r=sqrt(1-z*z);auto c=aether.around(r*sin(a),r*cos(a),z);aetherUp=aetherUp+V{c.r,c.g,c.b}*(1/512.);}
+ }
  beam=readv();key=readv();keyRad=readnum()*PI/360;craters=readnum();
  overcast=readnum()>0;veil=readv();sight=readnum();
  for(auto &p:planets){

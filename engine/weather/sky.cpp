@@ -1,0 +1,62 @@
+// The sky of any world with air: gas, dust, clouds, fog, rain and any star. For renderers that draw the rest.
+// Reads settings as "name numbers" lines on standard input and arrays from the folder in argument 1.
+// Writes the file "air" into that folder, for engine/weather/layer.hpp. See engine/skies.py.
+#include "heaven.hpp"
+#include <iostream>
+#include <map>
+#include <sstream>
+using namespace std;
+map<string,vector<double>> conf;
+double num(const string &k,double other){auto i=conf.find(k);return i==conf.end()||i->second.empty()?other:i->second[0];}
+V vec(const string &k){auto &q=conf[k];return q.size()<3?V{}:V{float(q[0]),float(q[1]),float(q[2])};}
+int main(int argc,char**argv){
+ if(argc!=2)return 1;
+ string line;while(getline(cin,line)){istringstream s(line);string k;double v;if(!(s>>k))continue;auto &q=conf[k];while(s>>v)q.push_back(v);}
+ auto floats=[&](const string &k){auto &q=conf[k];return vector<float>(q.begin(),q.end());};
+ int W=num("width",640),H=num("height",512),spp=num("spp",4);uint32_t seed=num("seed",84);
+ float az=num("az",0)*PI/180,el=num("el",0)*PI/180,px=2*tan(num("hfov",60)*PI/360)/W;
+ Noise noise;noise.make(scramble(seed,1));air::Air air;clouds::Sky deck;low::Air damp;weather::Heaven heaven;V eye{0,0,float(num("eye",2))};
+ air::Setup a;a.radius=num("radius",6371000);a.aod=num("dust",0);a.haze=num("dust_height",1500);a.scale=num("gas_height",8400);a.rayleigh=max(1e-12,num("gas",0));
+ a.ozone=num("ozone",0);a.star=num("star",0);a.soil=vec("soil");a.extinction=floats("extinction");a.albedo=floats("albedo");a.phase=floats("phase");a.angles=floats("angles");
+ air.init(a);
+ vector<air::Source> sources;{auto &q=conf["sources"];for(size_t i=0;i+3<q.size();i+=4)sources.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),float(q[i+3])});}
+ float wind=num("wind",4),from=num("wind_from",270)*PI/180;V blow{-sin(from),-cos(from),0};
+ deck.R=a.radius;deck.src=sources;deck.a=&air;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;deck.read(conf["clouds"]);
+ {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
+ heaven.make(air,deck,damp,noise,scramble(seed,9),eye,sources,a.soil,[](V){return V{};},{});
+ V F{sin(az)*cos(el),cos(az)*cos(el),sin(el)},right{cos(az),-sin(az),0},up=right.cross(F);
+ auto aim=[&](float x,float y){return (F+right*((x-.5f*W)*px)+up*((.5f*H-y)*px)).unit();};
+ heaven.frame(air,eye,sources,W,H,aim);
+ // The picture: light added by air and clouds in front of the open sky, and the share of light from beyond that gets through.
+ vector<float> sky(size_t(W)*H*6);double cloudy=0;
+ #pragma omp parallel for schedule(dynamic,2) reduction(+:cloudy)
+ for(int j=0;j<H;j++)for(int i=0;i<W;i++){
+   V sum{},gate{};Rng r{scramble(j*W+i,seed)};int n=heaven.weather?max(1,min(8,spp)):1;
+   for(int q=0;q<n;q++){
+     float u=n>1?r():.5f,v=n>1?r():.5f;V d=aim(i+u,j+v),L,T;heaven.veil.find(i+u,j+v,1e7f,L,T);
+     auto in=[&](const clouds::Result &c){ // Something at c.far that lets part of the light through.
+       if(c.through>=.9999f)return;V l,k;heaven.veil.find(i+u,j+v,c.far,l,k);float g=mix(heaven.gloom,1.f,c.through);
+       V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*c.through;T=T*c.through;cloudy+=(1-c.through)/n;};
+     if(!deck.layers.empty())in(deck.march(eye,d,1e9,r(),2));
+     if(heaven.falling)in(damp.march(eye,d,1e9,r()));
+     sum+=L;gate+=T;
+   }
+   float *o=&sky[(size_t(j)*W+i)*6];o[0]=sum.x/n;o[1]=sum.y/n;o[2]=sum.z/n;o[3]=gate.x/n;o[4]=gate.y/n;o[5]=gate.z/n;
+ }
+ // Shade of the clouds on the ground, for the first source.
+ constexpr int S=192;const float side=num("shade_m",12000);vector<float> shade(S*S,1);
+ if(heaven.weather&&!sources.empty()){
+   #pragma omp parallel for
+   for(int k=0;k<S*S;k++){V p{((k%S+.5f)/S-.5f)*side,((k/S+.5f)/S-.5f)*side,0};shade[k]=exp(-deck.shade(p,0)-(heaven.falling?damp.toward(p,sources[0].dir):0));}
+ }
+ V beam=sources.empty()?V{}:air.beam(eye.z,sources[0].dir,sources[0].power),over=heaven.dome.on({0,0,1});
+ FILE *f=fopen((string(argv[1])+"/air").c_str(),"wb");if(!f)return 2;
+ auto put=[&](const void *p,size_t n){if(fwrite(p,1,n,f)!=n)exit(3);};
+ auto all=[&](const vector<V> &v){for(V q:v){float x[3]={q.x,q.y,q.z};put(x,12);}};
+ int head[8]={W,H,weather::Dome::w,weather::Dome::h,heaven.veil.gw,heaven.veil.gh,heaven.veil.n,S};put(head,sizeof head);
+ float rest[16]={F.x,F.y,F.z,right.x,right.y,right.z,up.x,up.y,up.z,px,beam.x,beam.y,beam.z,side,heaven.gloom,0};put(rest,sizeof rest);
+ put(sky.data(),sky.size()*4);all(heaven.dome.a);all({heaven.dome.under});put(heaven.veil.stops.data(),heaven.veil.stops.size()*8);all(heaven.veil.light);all(heaven.veil.pass);put(shade.data(),shade.size()*4);
+ if(fclose(f))return 3;
+ for(size_t i=0;i<deck.layers.size();i++)printf("cover_%zu %.4f\n",i,deck.layers[i].found);
+ printf("beam %.6g %.6g %.6g\nsky_light %.6g %.6g %.6g\ncloud_in_view %.4f\n",beam.x,beam.y,beam.z,over.x,over.y,over.z,cloudy/(double(W)*H));
+}

@@ -16,7 +16,11 @@ inline const double SOLAR[]={1.11776,1.14259,1.01249,1.14716,1.72765,1.73054,1.6
 inline const double OZONE[]={.0118,.002182,.002818,.006636,.01527,.02763,.0552,.08451,.1582,.2316,.3669,.4924,.7752,.9016,1.48,1.602,2.139,2.755,
  3.091,3.5,4.266,4.672,4.398,4.701,5.019,4.305,3.74,3.215,2.662,2.238,1.852,1.473,1.209,.9423,.7455,.6566,.5105};
 struct Source{V dir;float power;}; // Sun and Moon. Power is relative to full sunlight.
-struct Setup{double aod=.1,angstrom=1.3,ozone=300,pressure=1,absorb=.06,blue=0,g=.76,ground=0,haze=1500;double radius=6371000;V soil{.2f,.2f,.2f};};
+struct Setup{double aod=.1,angstrom=1.3,ozone=300,pressure=1,absorb=.06,blue=0,g=.76,ground=0,haze=1500;double radius=6371000;V soil{.2f,.2f,.2f};
+ double scale=8400,rayleigh=0;       // Height in which the gas thins to 1/e, and its scattering per m at 550 nm. 0 is Earth's air.
+ double star=0;                      // Temperature in K of the star. 0 is the Sun.
+ vector<float> extinction,albedo,phase,angles; // Aerosol from engine/aerosol.py by wavelength, instead of the Earth's haze.
+};
 struct Air{
  Setup s;S ray{},mie{},mieAbs{},oz{},soil{};
  double W[3][NL];           // Spectrum to linear sRGB.
@@ -28,13 +32,14 @@ struct Air{
    s=q;
    for(int i=0;i<NL;i++){
      double l=wave(i),k=std::pow(550/l,4.08);
-     ray[i]=1.149e-5*k*s.pressure;
+     ray[i]=s.rayleigh>0?s.rayleigh*k:1.149e-5*k*s.pressure;
      double ext=s.aod/s.haze*std::exp(std::min(2500.,s.ground)/s.haze)*std::pow(550/l,s.angstrom);
      double lost=std::min(.4,s.absorb+s.blue*std::max(0.,(560-l)/170));
+     if(!s.albedo.empty()){ext=s.aod/s.haze*s.extinction[i];lost=1-s.albedo[i];}
      mie[i]=ext*(1-lost);mieAbs[i]=ext*lost;
      int a=int((l-360)/10);
      oz[i]=OZONE[a]*1e-25*s.ozone*2.687e20/15000;
-     ref[i]=std::exp(-(.55*ray[i]*8400/s.pressure+oz[i]*15000)*1.2);
+     ref[i]=std::exp(-(.55*1.149e-5*k*8400+OZONE[a]*1e-25*300*2.687e20)*1.2);
    }
    color();
    // Give the soil a spectrum by its place between the three primaries.
@@ -61,6 +66,11 @@ struct Air{
    }
    (void)Y;
    for(int c=0;c<3;c++)for(int i=0;i<NL;i++)W[c][i]/=white[c];
+   if(s.star>0){ // Another star has another color. The camera stays set to daylight on Earth, and the brightness stays that of 1 for a white card.
+     auto planck=[](double l,double t){return 1/(std::exp(1.4387769e7/(l*t))-1);};
+     double all=0,sum=0;for(int i=0;i<NL;i++){double k=planck(wave(i),s.star)/planck(wave(i),5772);for(int c=0;c<3;c++){double y=(c==0?.2126:c==1?.7152:.0722)*W[c][i];all+=y;sum+=y*k;}}
+     for(int i=0;i<NL;i++){double k=planck(wave(i),s.star)/planck(wave(i),5772)*all/sum;for(int c=0;c<3;c++)W[c][i]*=k;}
+   }
  }
  V rgb(const S &a)const{
    double o[3]={};for(int c=0;c<3;c++)for(int i=0;i<NL;i++)o[c]+=W[c][i]*a[i];
@@ -69,7 +79,7 @@ struct Air{
  // Filter effect of a transmittance spectrum on daylight.
  V filter(const S &a)const{S b;for(int i=0;i<NL;i++)b[i]=a[i]*ref[i];return rgb(b);}
  void density(double h,double &r,double &m,double &o)const{
-   h=std::max(0.,h);r=std::exp(-h/8400);m=std::exp(-h/s.haze);o=std::max(0.,1-std::abs(h-25000)/15000);
+   h=std::max(0.,h);r=std::exp(-h/s.scale);m=std::exp(-h/s.haze);o=std::max(0.,1-std::abs(h-25000)/15000);
  }
  void fromT(double u,double v,double &r,double &mu)const{
    double rho=H*v;r=std::sqrt(rho*rho+s.radius*s.radius);
@@ -107,6 +117,12 @@ struct Air{
    double g=s.g,a=3/(8*PI)*(1-g*g)*(1+c*c)/((2+g*g)*std::pow(1+g*g-2*g*c,1.5));
    double b=-.35,e=(1-b*b)/(4*PI*std::pow(1+b*b-2*b*c,1.5));
    return .93*a+.07*e;
+ }
+ // Phase function of the aerosol by wavelength.
+ void scatter(double c,S &o)const{
+   if(s.phase.empty()){o.fill(float(haze(c)));return;}
+   float a=float(std::acos(std::clamp(c,-1.,1.))*57.29577951);int n=int(s.angles.size()),k=std::clamp(int(std::upper_bound(s.angles.begin(),s.angles.end(),a)-s.angles.begin())-1,0,n-2);
+   float f=sat((a-s.angles[k])/(s.angles[k+1]-s.angles[k]));for(int i=0;i<NL;i++)o[i]=mix(s.phase[i*n+k],s.phase[i*n+k+1],f);
  }
  S bounce(double r,double mus)const{
    V sun{float(std::sqrt(std::max(0.,1-mus*mus))),0,float(mus)};
@@ -147,8 +163,8 @@ struct Air{
    double space=-r*z+std::sqrt(std::max(0.,r*r*(z*z-1)+rTop*rTop));
    double end=z<0&&disc>0?std::min(space,(-r*z-std::sqrt(disc))*1.05+3000):space;
    S L{},T;T.fill(1);double t=0;
-   vector<std::array<double,2>> phase;
-   for(auto &q:src){double c=d.dot(q.dir);phase.push_back({rayleigh(c),haze(c)});}
+   vector<double> phase;vector<S> dust;
+   for(auto &q:src){double c=double(d.x)*q.dir.x+double(d.y)*q.dir.y+double(d.z)*q.dir.z;phase.push_back(rayleigh(c));dust.emplace_back();scatter(c,dust.back());}
    for(size_t i=0;i<stops.size();i++){
      double to=std::min(end,stops[i]);
      int n=std::clamp(int((to-t)/(400+.12*t))+1,1,60);
@@ -158,7 +174,7 @@ struct Air{
        S J{};
        for(size_t p=0;p<src.size();p++){
          double ms=(r*src[p].dir.z+m*d.dot(src[p].dir))/rr;S v,w;toSpace(rr,ms,v);many(rr-s.radius,ms,w);
-         for(int k=0;k<NL;k++)J[k]+=src[p].power*((ray[k]*a*phase[p][0]+mie[k]*b*phase[p][1])*v[k]+(ray[k]*a+mie[k]*b)*w[k]);
+         for(int k=0;k<NL;k++)J[k]+=src[p].power*((ray[k]*a*phase[p]+mie[k]*b*dust[p][k])*v[k]+(ray[k]*a+mie[k]*b)*w[k]);
        }
        for(int k=0;k<NL;k++){
          double ex=ray[k]*a+(mie[k]+mieAbs[k])*b+oz[k]*c,e=std::exp(-ex*dt),w=ex>1e-12?(1-e)/ex:dt;

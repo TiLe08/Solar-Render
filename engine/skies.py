@@ -3,11 +3,17 @@
 library/clouds holds one file per type of cloud, library/weather ready mixtures of them. layers()
 turns a list such as [{"type": "cumulus", "cover": 0.3}] into numbers for engine/weather.
 """
+import hashlib
 import json
+import os
+import subprocess
+import tempfile
 from math import cos, radians, sin
+from pathlib import Path
 
 import numpy as np
 
+from engine import aerosol
 from engine.bundle import ROOT
 
 CLOUDS, WEATHER = ROOT/'library/clouds', ROOT/'library/weather'
@@ -116,3 +122,86 @@ def check_type(name):
         raise ValueError('fill in title, source and assumptions')
     tau = c.get('optical_depth') or c['extinction_per_m']*c['thickness_m']
     return f"{c['form']}, base {c['base_m']} m, {c['thickness_m']} m thick, optical depth about {tau:.3g}"
+
+
+# The air of a world, as "atmosphere" in its body.json or in a scene.
+AIR = dict(gas_optical_depth=(0, 5), gas_height_m=(1000, 200000), dust_optical_depth=(0, 8), dust_height_m=(100, 100000), ozone_du=(0, 2000))
+WIND = dict(wind_m_s=(0, 80), wind_from=(-360, 360), temperature_c=(-250, 500), rain_mm_h=(0, 200))
+DUST = dict(radius_um=(.02, 20), variance=(.01, .4), index=(1.01, 3))
+
+
+def check_air(a):
+    if not isinstance(a, dict) or set(a)-{*AIR, 'dust', 'source', 'assumptions'} or 'gas_optical_depth' not in a or 'gas_height_m' not in a:
+        raise ValueError(f"atmosphere needs gas_optical_depth and gas_height_m, and may set {', '.join([*AIR, 'dust'])}")
+    for k in set(a) & set(AIR):
+        number(a[k], *AIR[k], k)
+    if a.get('dust_optical_depth') and 'dust' not in a:
+        raise ValueError('atmosphere with dust_optical_depth needs dust')
+    if 'dust' in a:
+        d = a['dust']
+        if not isinstance(d, dict) or set(d) != {*DUST, 'absorption'}:
+            raise ValueError('dust has radius_um, variance, index and absorption')
+        for k in DUST:
+            number(d[k], *DUST[k], k)
+        if not isinstance(d['absorption'], list) or not d['absorption'] or any(not isinstance(p, list) or len(p) != 2 or not 100 < p[0] < 3000 or not 0 <= p[1] < 3 for p in d['absorption']):
+            raise ValueError('absorption lists [wavelength in nm, imaginary refractive index]')
+
+
+def check_weather(w):
+    """Weather of a scene away from Earth: a preset name, clear, or settings."""
+    if isinstance(w, str):
+        return w == 'clear' or bool(preset(w))
+    if not isinstance(w, dict) or set(w)-{'clouds', 'fog', 'dust_optical_depth', *WIND}:
+        raise ValueError(f"weather is clear, a preset, or has clouds, fog, dust_optical_depth, {', '.join(WIND)}")
+    check_clouds(w.get('clouds', []))
+    if w.get('fog'):
+        check_fog(w['fog'])
+    for k in set(w) & set(WIND):
+        number(w[k], *WIND[k], k)
+    if 'dust_optical_depth' in w:
+        number(w['dust_optical_depth'], *AIR['dust_optical_depth'], 'dust_optical_depth')
+
+
+def build():
+    folder = ROOT/'engine/weather'
+    digest = hashlib.sha256(b''.join(f.read_bytes() for f in sorted(folder.glob('*.[ch]pp')))).hexdigest()[:16]
+    exe = ROOT/'.build'/('sky-'+digest)
+    if not exe.exists():
+        exe.parent.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=exe.parent) as d:
+            subprocess.run(['g++', '-std=c++20', '-O3', '-march=native', '-fopenmp', str(folder/'sky.cpp'), '-o', d+'/sky'], check=True)
+            os.replace(d+'/sky', exe)
+    return exe
+
+
+def compute(folder, air, radius_m, sources, camera, width, height, soil, weather=None, star_k=0, eye=2., spp=4, seed=84):
+    """Write the sky of a world into folder/air for engine/weather/layer.hpp and return what it holds.
+
+    sources: directions to the star or stars with their power, 1 for a star as bright as white. weather: clouds, fog,
+    wind_m_s, wind_from, temperature_c and rain_mm_h as in the scenes of Earth. Heights count from the ground here.
+    """
+    check_air(air)
+    weather = {} if weather in (None, 'clear') else preset(weather) if isinstance(weather, str) else weather
+    weather = {k: v for k, v in weather.items() if k in ('clouds', 'fog', 'dust_optical_depth', *WIND)}
+    check_weather(weather)
+    air = dict(air, dust_optical_depth=weather.get('dust_optical_depth', air.get('dust_optical_depth', 0)))
+    layer, full = layers(weather.get('clouds', []), 0., weather.get('temperature_c', 15.), weather.get('rain_mm_h', 0.))
+    lines = dict(width=width, height=height, spp=spp, seed=seed, **camera, eye=eye, radius=radius_m, gas=air['gas_optical_depth']/air['gas_height_m'], gas_height=air['gas_height_m'],
+                 dust=air.get('dust_optical_depth', 0), dust_height=air.get('dust_height_m', 1500), ozone=air.get('ozone_du', 0), star=star_k, soil=soil,
+                 sources=[x for d, p in sources for x in (*d, p)], clouds=[x for c in layer for x in c], fog=fog(weather.get('fog'), 0.),
+                 wind=weather.get('wind_m_s', 4.), wind_from=weather.get('wind_from', 270.))
+    if air.get('dust_optical_depth'):
+        d = air['dust']
+        ext, albedo, phase = aerosol.table(d['radius_um'], d['variance'], d['index'], tuple(map(tuple, d['absorption'])))
+        lines.update(extinction=ext, albedo=albedo, phase=phase, angles=aerosol.ANGLES)
+    text = '\n'.join(k+' '+' '.join(f'{float(x):.9g}' for x in np.ravel(v)) for k, v in lines.items())
+    said = subprocess.run([str(build()), str(folder)], input=text, text=True, check=True, stdout=subprocess.PIPE).stdout
+    stats = {k: v[0] if len(v) == 1 else v for k, *v in ([k, *map(float, v)] for k, *v in map(str.split, said.splitlines()))}
+    return dict(air={k: v for k, v in air.items()}, weather=weather, layers=full, star_k=star_k or 5772, **stats)
+
+
+def picture(folder):
+    """The sky of folder/air as an array, height x width x 6: light added, then the share let through."""
+    f = Path(folder)/'air'
+    w, h = np.fromfile(f, 'i4', 2)
+    return np.fromfile(f, 'f', w*h*6, offset=96).reshape(h, w, 6)

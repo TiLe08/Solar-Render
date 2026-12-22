@@ -2,8 +2,7 @@
 // Reads settings as "name numbers" lines on standard input, arrays from the folder in argument 1,
 // writes linear RGB to argument 2 and a short record to argument 3. See engine/landscape.py.
 #include "land.hpp"
-#include "../weather/air.hpp"
-#include "../weather/low.hpp"
+#include "../weather/heaven.hpp"
 #include "plants.hpp"
 #include <iostream>
 #include <unistd.h>
@@ -23,40 +22,7 @@ vector<air::Source> sources;
 int W,H,spp;float px,far_=0;uint32_t seed;V eye;float wind=4;V blow{0,1,0};float glassy=1;
 constexpr int ROCKS=4,TUFTS=4,CONIFERS=3,BROAD=3,SHRUBS=3;
 struct Wave{float kx,ky,phase,slope,length;};vector<Wave> waves;float slopes=0;
-// Light from the whole sky, clouds included, by direction. Rows follow the square root of the sine.
-struct Dome{
- static constexpr int w=180,h=56;vector<V> a=vector<V>(w*h);vector<V> irr=vector<V>(48*24);V under{};
- static V dir(int i,int j){float z=sq((j+.5f)/h),p=2*PI*(i+.5f)/w,r=sqrt(1-z*z);return {r*sin(p),r*cos(p),z};}
- V at(V d)const{
-   if(d.z<0)return mix(at({d.x,d.y,0}),under,smooth(-d.z*6));
-   float u=(atan2(d.x,d.y)/(2*PI)+1)*w-.5f,v=clamp(sqrt(d.z)*h-.5f,0.f,h-1.001f);int i=u,j=v;u-=i;v-=j;
-   return mix(mix(a[j*w+i%w],a[j*w+(i+1)%w],u),mix(a[(j+1)*w+i%w],a[(j+1)*w+(i+1)%w],u),v);
- }
- void gather(){
-   for(int q=0;q<24;q++)for(int p=0;p<48;p++){
-     float z=-1+2*(q+.5f)/24,r=sqrt(1-z*z),b=2*PI*(p+.5f)/48;V n{r*sin(b),r*cos(b),z},s{};
-     for(int j=0;j<h;j++){float dz=(2.f*j+1)/(h*h);for(int i=0;i<w;i++)s+=a[j*w+i]*(max(0.f,n.dot(dir(i,j)))*dz*2/w);}
-     irr[q*48+p]=s+under*(.5f*(1-z));
-   }
- }
- // Mean radiance weighted by the cosine: what a white card with this normal reflects.
- V on(V n)const{
-   float u=(atan2(n.x,n.y)/(2*PI)+1)*48-.5f,v=clamp((n.z+1)*12-.5f,0.f,22.999f);int i=u,j=v;u-=i;v-=j;
-   return mix(mix(irr[j*48+i%48],irr[j*48+(i+1)%48],u),mix(irr[(j+1)*48+i%48],irr[(j+1)*48+(i+1)%48],u),v);
- }
-} dome;
-// Air light in front of everything, on a coarse grid of the frame and at fixed distances.
-struct Veil{
- int gw,gh,n;float cell=8;vector<double> stops;vector<V> light,pass;
- void find(float x,float y,float t,V &L,V &T)const{
-   float u=clamp(x/cell,0.f,gw-1.001f),v=clamp(y/cell,0.f,gh-1.001f);int i=u,j=v;u-=i;v-=j;
-   int k=lower_bound(stops.begin(),stops.end(),double(t))-stops.begin();k=min(k,n-1);
-   float lo=k?stops[k-1]:0,f=sat((t-lo)/(stops[k]-lo));
-   auto get=[&](const vector<V> &a,int k){auto g=[&](int p,int q){return a[(size_t(q)*gw+p)*n+k];};
-     return mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);};
-   L=mix(k?get(light,k-1):V{},get(light,k),f);T=mix(k?get(pass,k-1):V{1,1,1},get(pass,k),f);
- }
-} veil;
+weather::Heaven heaven;auto &dome=heaven.dome;auto &veil=heaven.veil;
 struct Star{V dir,light;};vector<Star> stars;
 struct Glow{int w=0,h=0;vector<V> a;V x,y,z;
  V at(V d)const{if(!w)return {};
@@ -398,42 +364,15 @@ int main(int argc,char**argv){
  deck.R=ground.R;deck.src=sources;deck.a=&atmosphere;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;
  deck.read(conf["clouds"]);
  {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
- bool weather=!deck.layers.empty()||damp.fog.ext>0,falling=false;
- if(weather)deck.init(noise,scramble(seed,9));
- for(int k=0;k<Dome::w*Dome::h;k++)scattered+=space(Dome::dir(k%Dome::w,k/Dome::w),false)*(.5f*(2*(k/Dome::w)+1)/float(sq(Dome::h))/Dome::w);
- // The sky dome twice: first clear, to light the clouds, then with them.
- vector<double> end{1e7};
- vector<V> clear(Dome::w*Dome::h);
- #pragma omp parallel for schedule(dynamic)
- for(int k=0;k<Dome::w*Dome::h;k++)atmosphere.march(eye.z,Dome::dir(k%Dome::w,k/Dome::w),sources,end,[&](int,V l,V t){clear[k]=l+space(Dome::dir(k%Dome::w,k/Dome::w),false)*t+scattered*(V{1,1,1}-t);});
- dome.a=clear;V soil=a.soil,level{};
- auto below=[&](float dim){V l=dome.on({0,0,1});for(auto &s:sources)l+=atmosphere.beam(eye.z,s.dir,s.power)*(max(0.f,s.dir.z)*dim);return l*soil;};
- dome.gather();dome.under=below(1);dome.gather();
- if(weather){
-   falling=damp.any();deck.ambient=dome.on({0,0,1});deck.floor=dome.under;
-   vector<double> stops{3000,8000,15000,30000,60000,120000,1e7};
-   #pragma omp parallel for schedule(dynamic)
-   for(int k=0;k<Dome::w*Dome::h;k++){
-     V d=Dome::dir(k%Dome::w,k/Dome::w);auto c=deck.march(eye,d,1e9,.5f,0);
-     if(falling){auto f=damp.march(eye,d,1e9,.5f);c.light=f.light+c.light*f.through;c.far=mix(f.far,min(c.far,9e5f),f.through);c.through*=f.through;}
-     if(c.through>.999f)continue;
-     V l,t;stops[0]=max(1.f,min(c.far,9e5f));vector<double> two{stops[0],1e7};atmosphere.march(eye.z,d,sources,two,[&](int i,V a,V b){if(!i){l=a;t=b;}});
-     dome.a[k]=l*(1-.7f*(1-c.through))+t*c.light+(clear[k]-l)*c.through;
-   }
-   float open=0;for(auto &s:sources){open=exp(-.5f*deck.shade(eye,&s-&sources[0])-(falling?.5f*damp.toward(eye,s.dir):0));break;}
-   dome.gather();dome.under=below(open);dome.gather();
- }
- // Air in the shade of clouds scatters less light toward the camera.
- float gloom=1;if(weather&&!sources.empty()){float sum=0;for(int k=0;k<144;k++){V p{(k%12-5.5f)*1500,(k/12-5.5f)*1500,eye.z};float t=deck.shade(p,0)+(falling?damp.toward(p,sources[0].dir):0),g=exp(-t);sum+=g+(1-g)*.6f/(1+.11f*t);}gloom=sum/144;}
+ for(int k=0;k<weather::Dome::w*weather::Dome::h;k++)scattered+=space(weather::Dome::dir(k%weather::Dome::w,k/weather::Dome::w),false)*(.5f*(2*(k/weather::Dome::w)+1)/float(sq(weather::Dome::h))/weather::Dome::w);
+ V level;
+ heaven.make(atmosphere,deck,damp,noise,scramble(seed,9),eye,sources,a.soil,[](V d){return space(d,false);},scattered);
+ const bool weather=heaven.weather,falling=heaven.falling;const float gloom=heaven.gloom;
  level=dome.on({0,0,1});float cap=5*level.top();for(auto &s:sources)cap+=5*atmosphere.beam(eye.z,s.dir,s.power).top();
  // Frame.
  V F{sin(az)*cos(el),cos(az)*cos(el),sin(el)},right{cos(az),-sin(az),0},up=right.cross(F);
  auto aim=[&](float x,float y){return (F+right*((x-.5f*W)*px)+up*((.5f*H-y)*px)).unit();};
- veil.gw=W/8+2;veil.gh=H/8+2;for(double t=40;t<6e5;t*=1.30)veil.stops.push_back(t);veil.stops.push_back(1e7);veil.n=veil.stops.size();
- veil.light.resize(size_t(veil.gw)*veil.gh*veil.n);veil.pass.resize(veil.light.size());
- #pragma omp parallel for schedule(dynamic,2)
- for(int j=0;j<veil.gh;j++)for(int i=0;i<veil.gw;i++)
-   atmosphere.march(eye.z,aim(i*8,j*8),sources,veil.stops,[&](int k,V l,V t){size_t q=(size_t(j)*veil.gw+i)*veil.n+k;veil.light[q]=l;veil.pass[q]=t;});
+ heaven.frame(atmosphere,eye,sources,W,H,aim);
  vector<float> out(size_t(W)*H*3);
  long long solid=0,wet=0,leafy=0,moonSeen=0,moonAll=0,sunSeen=0;double cloudy=0;float nearest=1e9;
  #pragma omp parallel for schedule(dynamic,2) reduction(+:solid,wet,leafy,moonSeen,moonAll,sunSeen,cloudy) reduction(min:nearest)

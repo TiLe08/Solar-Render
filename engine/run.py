@@ -4,7 +4,7 @@ from observations import worlds
 import argparse,sys,traceback
 from PIL import ImageDraw
 
-SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py'))+tuple(
+SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py','skies.py','aerosol.py','weather/layer.hpp','weather/sky.cpp','weather/heaven.hpp','weather/low.hpp','weather/clouds.hpp','weather/air.hpp','weather/core.hpp'))+tuple(
     'observations/'+n for n in ('atlas.py','worlds.py','stars.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
 
 def parse(text):
@@ -40,7 +40,7 @@ def rgb(v):
     for x in v:number(x,0,1)
 
 def validate(p):
-    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters models world stars stops photo')
+    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters models world stars stops photo weather air')
     if p.get('profile','classic') not in ('classic','photo'):
         raise ValueError('Choose classic or photo profile')
     if 'compose' in p:
@@ -91,6 +91,8 @@ def validate(p):
         for key,lo,hi in [('shutter_s',1e-6,86400*30),('fstop',.5,128),('iso',.001,1e8)]:
             if key in p['photo']:number(p['photo'][key],lo,hi)
         if type(p['photo'].get('track',False))!=bool:raise ValueError('Expected boolean track')
+    if 'air' in p:skies.check_air(p['air'])
+    if 'weather' in p:skies.check_weather(p['weather'])
     if p.get('exposure')!='auto' and 'exposure' in p:number(p['exposure'],.0001,1e6)
     if p.get('terrain','real') not in ('real','auto'):raise ValueError('terrain accepts real or auto. Leave it out for synthetic relief')
     if 'terrain' in p and ('pack' in p or 'survey_m' in p):raise ValueError('Use terrain or a local pack, never both')

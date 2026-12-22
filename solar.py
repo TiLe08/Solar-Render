@@ -79,6 +79,11 @@ def visit(args):
     """A scene on any body in bodies/, from the place options on the command line."""
     from engine import place
     p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,placements(args.model),args.online)
+    from observations import atlas,worlds
+    if args.weather=='real':
+        raise ValueError('Recorded weather exists for Earth only. Use clear, a file from library/weather, or settings in a scene file')
+    if args.weather or not worlds.find(args.name) and 'air' in atlas.body(args.name):
+        p['weather']=args.weather or 'clear'
     if args.stops is not None:p['stops']=args.stops
     photo=camera_settings(args)
     if photo:p['photo']=photo

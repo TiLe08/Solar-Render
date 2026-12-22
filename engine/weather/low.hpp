@@ -20,6 +20,7 @@ struct Air{
    for(auto &l:sky->layers){
      if(l.rain<=0||z>l.base+120)continue;
      float depth=std::max(0.f,l.base-z),lean=std::min(2500.f,depth*sky->speed/(l.snow>.5f?1.2f:7.f)); // Wind carries it along while it falls.
+     if(clouds::Sky::absent(l,p-blow*lean))continue;
      V q=sky->place(p-blow*lean);float x=q.x/l.dx,y=q.y/l.dx,X=std::floor(x),Y=std::floor(y);auto f=[&](float a){int i=int(a)%l.n;return i<0?i+l.n:i;};
      int i=f(X),j=f(Y),I=f(X+1),J=f(Y+1);float w=mix(mix(l.wet[size_t(j)*l.n+i],l.wet[size_t(j)*l.n+I],x-X),mix(l.wet[size_t(J)*l.n+i],l.wet[size_t(J)*l.n+I],x-X),y-Y);
      if(w<=0)continue;
