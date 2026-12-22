@@ -31,6 +31,7 @@
  "roughness": 2.1,
  "aod": 0.13,
  "stops": 0.25,
+ "shade": 0.47,
  "plants": [
   {"type": "parasol", "at": [276, 26], "height_m": 8},
   {"type": "parasol", "at": [270, 44], "height_m": 9.5},

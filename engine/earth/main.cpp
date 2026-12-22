@@ -5,6 +5,7 @@
 #include "../weather/heaven.hpp"
 #include "flora.hpp"
 #include "stones.hpp"
+#include "soil.hpp"
 #include <iostream>
 #include <unistd.h>
 #include <map>
@@ -36,7 +37,14 @@ struct Moon{bool on=false;V dir,light,pole,prime,ninety;float size=0,squash=1;in
 float sunSize=.00465f,sunSquash=1;V sunDir;bool sunUp=false;
 V airglow{},scattered{}; // Night glow of the high air, and the part of it that the lower air sends down again.
 // Planets and moons as globes: gas giants with clouds and haze, or bare rock. Nearest first.
-struct Globe{V dir,pole,color;float size,squash=0;bool gas=false;};vector<Globe> globes;V globeLight;int chartW=0,chartH=0;vector<float> chart;
+struct Globe{V dir,pole,color;float size,squash=0;bool gas=false;};vector<Globe> globes;V globeLight;float starPower=1;bool shine=false;int chartW=0,chartH=0;vector<float> chart;
+float ownMoon=0; // Radius of the moon under our feet, in units of the distance to its planet.
+// Share of a disk of radius a that a disk of radius b hides, their centers s apart.
+float hidden(float a,float b,float s){
+ if(s>=a+b)return 0;if(s<=abs(a-b))return b>=a?1:sq(b/a);
+ float p=(s*s+a*a-b*b)/(2*s*a),q=(s*s+b*b-a*a)/(2*s*b);p=clamp(p,-1.f,1.f);q=clamp(q,-1.f,1.f);
+ return sat((a*a*(acos(p)-p*sqrt(1-p*p))+b*b*(acos(q)-q*sqrt(1-q*q)))/(PI*a*a));
+}
 bool globe(V d,V &col){
  for(auto &g:globes){
    if(d.dot(g.dir)<cos(g.size*1.02f))continue;
@@ -44,6 +52,7 @@ bool globe(V d,V &col){
    float k=1/(1-g.squash)-1;auto fit=[&](V v){return v+g.pole*(v.dot(g.pole)*k);};V m=fit(g.dir),q=fit(d);
    float a=q.dot(q),b=q.dot(m),c=m.dot(m)-sq(sin(g.size)),e=b*b-a*c;if(e<=0)continue;
    V n=q*((b-sqrt(e))/a)-m,flat=n.unit();n=fit(flat).unit();
+   float day=1;if(g.gas&&ownMoon>0){V to=V{0,0,-ownMoon}-d*((b-sqrt(e))/a);float along=to.dot(globeLight);if(along>0)day=1-hidden(sunSize,ownMoon/along,(to-globeLight*along).dot(to-globeLight*along)>0?sqrt((to-globeLight*along).dot(to-globeLight*along))/along:0);} // The shadow of our own moon on its planet.
    float mu=max(.01f,-n.dot(d)),mu0=n.dot(globeLight);V paint=g.color;
    if(!g.gas){col=mu0>0?paint*(.4f*mu0+1.2f*mu0/(mu0+mu)):V{};return true;}
    if(chartW){
@@ -55,19 +64,19 @@ bool globe(V d,V &col){
    col=paint*(1.55f*soft*deep+.25f*soft);
    float w=d.dot(globeLight),gg=.68f,hg=(1-gg*gg)/pow(1+gg*gg-2*gg*w,1.5f),tau=.05f; // Thin haze above the clouds scatters forward.
    col+=V{.97f,.98f,1.f}*(.25f*hg*deep*(1-exp(-tau*(1/mu+1/max(.02f,soft)))));
-   return true;
+   col=col*day;return true;
  }
  return false;
 }
 // What lies beyond the air and the clouds.
 V space(V d,bool disks){
  V c=glow.at(d)+airglow*(1/(max(0.f,d.z)+.25f));
- if(!globes.empty()&&d.z>-.05f){V g;if(globe(d,g))return g*atmosphere.tint;}
+ if(!globes.empty()&&d.z>-.05f&&!(shine&&!disks)){V g;if(globe(d,g))return g*atmosphere.tint*starPower;} // A planet that is a lamp of its own must not count twice.
  auto offset=[&](V to,float squash){V up=(V{0,0,1}-to*to.z).unit(),side=to.cross(up);return array<float,2>{d.dot(side),d.dot(up)/squash};};
  if(!disks)return c;
  if(sunUp&&d.dot(sunDir)>.9998f){
    auto q=offset(sunDir,sunSquash);float r=hypot(q[0],q[1])/sunSize;
-   if(r<1)c+=atmosphere.tint*(1/sq(sunSize)*(1-.6f*(1-sqrt(1-r*r)))/.8f);
+   if(r<1)c+=atmosphere.tint*(starPower/sq(sunSize)*(1-.6f*(1-sqrt(1-r*r)))/.8f);
  }
  if(moon.on&&d.dot(moon.dir)>.9998f){
    auto q=offset(moon.dir,moon.squash);float r=hypot(q[0],q[1])/moon.size;
@@ -191,7 +200,9 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  // Between plants the soil shows: darker and browner than the mean of the pixel.
  float bareSoil=sat(green)*step(150,30,g)*(1-s.snow);
  if(alien.on&&slope<1.3f&&g>40){ // Low heath covers slopes in patches, thinner where they are steep.
-   float heath=noise.fractal(p.x*.024f+9,p.y*.024f,4,.6f)+.55f*noise.fractal(p.x*.21f,p.y*.21f+6,3)*sat(1.5f/foot-.2f)+.35f*noise.fractal(p.x*1.3f,p.y*1.3f,2)*sat(.25f/foot);
+   V fall=ground.normal(p.x,p.y,14);float cut=ground.cut?ground.cut(p.x,p.y,-fall.x/fall.z,-fall.y/fall.z,1.5f)*step(35,140,g):0;
+   float heath=-.20f*cut+noise.fractal(p.x*.024f+9,p.y*.024f,4,.6f)+.55f*noise.fractal(p.x*.21f,p.y*.21f+6,3)*sat(1.5f/foot-.2f)+.35f*noise.fractal(p.x*1.3f,p.y*1.3f,2)*sat(.25f/foot);
+   s.albedo=s.albedo*clamp(1+.16f*cut,.45f,1.3f); // Sky light reaches the floor of a gully less.
    s.albedo=mix(s.albedo,alien.color*2.f*max(.4f,stain),.80f*step(-.22f,.18f,heath)*step(1.3f,.55f,slope)*step(40,160,g)*(1-m.water));
  }
  if(alien.on){ // Shed leaves lie in drifts, with soil and dark films of life between them.
@@ -199,8 +210,12 @@ bool look(V o,V d,float far,Seen &s,bool detail){
    floor=mix(floor,alien.color*1.6f,.75f*step(.02f,.30f,film));s.albedo=mix(s.albedo,floor*max(.3f,stain),.85f*sat(green)*step(400,60,g)*(1-s.snow));
  }else s.albedo=mix(s.albedo,V{luma(c)*1.05f,luma(c)*.82f,luma(c)*.58f}*max(.3f,stain)*.8f,.7f*bareSoil);
  if(fresh>0){s.albedo=mix(s.albedo,V{.84f,.86f,.88f}*(1+.05f*mid),fresh);s.snow=max(s.snow,fresh);}
+ V grit{};
+ if(ground.crumble>0&&g<45){auto q=soil::gravel(p.x,p.y,foot,scramble(seed,43));float k=1-s.snow;grit=q.bump*(.75f*k);
+   // Stones of the soil have the color of the rock here, not of the shed leaves.
+   s.albedo=mix(s.albedo,(q.tone>1?mix(s.albedo,c,.35f):s.albedo)*q.tone,k);}
  float bump=mix(.13f,.05f,s.snow)*sq(sat(.02f/foot));
- s.normal=(n+V{noise(p.x*53,p.y*53),noise(p.x*53+9,p.y*53+4),0}*bump+V{noise(p.x*11,p.y*11),noise(p.x*11+9,p.y*11+4),0}*(.10f*sq(sat(.08f/foot)))).unit();
+ s.normal=(n+grit+V{noise(p.x*53,p.y*53),noise(p.x*53+9,p.y*53+4),0}*bump+V{noise(p.x*11,p.y*11),noise(p.x*11+9,p.y*11+4),0}*(.10f*sq(sat(.08f/foot)))).unit();
  return true;
 }
 float shadowBias(float t){return .0015f+t*2.0f*px*.5f+t*2e-6f;}
@@ -212,10 +227,10 @@ bool blocked(V p,V d,float foot=.05f){
  return bed.hit(p,d,min(far,60.f),true).stone>=0;
 }
 V ball3(Rng &r){return plants::ball(r);}
-V sunSample(const air::Source &s,Rng &r){V a,b;basis(s.dir,a,b);float q=sqrt(r())*sunSize,p=6.2832f*r();return (s.dir+a*(q*cos(p))+b*(q*sin(p))).unit();}
+V sunSample(const air::Source &s,Rng &r){V a,b;basis(s.dir,a,b);float q=sqrt(r())*(s.size>0?s.size:sunSize),p=6.2832f*r();return (s.dir+a*(q*cos(p))+b*(q*sin(p))).unit();}
 vector<V> fallback(1);
 // Direct beam at a point: attenuation by clear air and by clouds.
-V beamAt(V p,const air::Source &s,float cloudTau){return atmosphere.beam(p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*ground.R),s.dir,s.power,p.x,p.y)*exp(-cloudTau);}
+V beamAt(V p,const air::Source &s,float cloudTau){return atmosphere.beam(p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*ground.R),s.dir,s.power,p.x,p.y)*s.paint*exp(-cloudTau);}
 V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
  V p=o+d*s.t,col{};float bias=shadowBias(s.t);
  if(s.water){
@@ -451,8 +466,8 @@ void plantAlien(){
  float lush=num("grass",1);
  ring(1.7f,300,1.9f,[&](float x,float y,float q){float p=lush*alive(x,y)*(.55f+1.1f*noise.fractal(x*.09f,y*.09f,3));if(r()>p*(q<45?.95f:.55f))return;float s=.55f+.75f*r();if(q<1.2f+s)return;add(x,y,2,s,s*(.8f+.4f*r()),false,.02f);});
  ring(1.5f,110,1.15f,[&](float x,float y,float q){float p=lush*(q<40?2.6f:1.f)*(.05f+.30f*alive(x,y))*sat(.15f+1.6f*noise.fractal(x*.16f+7,y*.16f,3));if(r()>p)return;float s=.45f+.95f*sq(r());if(q<1+.6f*s)return;add(x,y,3,s,s*(.85f+.3f*r()),true,.02f);});
- ring(170,1500,6.5f,[&](float x,float y,float q){V nn=ground.normal(x,y,6);Mix m=ground.cover(x,y);if(nn.z<.60f||m.water>.4f)return;float p=lush*sat(.30f+1.5f*noise.fractal(x*.024f+9,y*.024f,4))*step(.60f,.80f,nn.z);if(r()>p)return;
-   float h=1.1f+2.6f*sq(r());if(r()<.55f)add(x,y,0,h/9*1.5f,h/9,false,.1f*h);else if(q<800)add(x,y,2,h*1.1f,h*.9f,false,.1f);}); // Scrub on far slopes.
+ ring(170,3400,6.5f,[&](float x,float y,float q){V nn=ground.normal(x,y,6);Mix m=ground.cover(x,y);if(nn.z<.60f||m.water>.4f)return;float cut=ground.cut?ground.cut(x,y,-nn.x/nn.z,-nn.y/nn.z,1.5f):0,p=lush*sat(.34f-.22f*cut+1.5f*noise.fractal(x*.024f+9,y*.024f,4)+.4f*noise.fractal(x*.004f,y*.004f+2,2))*step(.60f,.80f,nn.z);if(r()>p)return;
+   float h=1.1f+2.6f*sq(r());if(r()<.55f)add(x,y,0,h/9*1.5f,h/9,false,.1f*h);else if(q<800)add(x,y,2,h*1.1f,h*.9f,false,.1f);else add(x,y,1,h/7*1.4f,h/7,false,.1f);}); // Scrub on far slopes.
  int shrubs=forest.copies.size()-trees;
  float edges[]={.9f,8,18,40,90,190},cells[]={.13f,.24f,.48f,.95f,1.9f};
  for(int k=0;k<5;k++)ring(edges[k],edges[k+1],cells[k],[&](float x,float y,float){
@@ -475,6 +490,8 @@ int main(int argc,char**argv){
    land::Data d;d.n=num("n",1025);d.step=conf["steps"][k];size_t c=size_t(d.n)*d.n;string id=to_string(k);
    d.z=load<float>("z"+id,c);d.rgb=load<float>("rgb"+id,c*3);d.cover=load<uint8_t>("cover"+id,c);d.trees=load<uint8_t>("trees"+id,c);ground.data.push_back(move(d));
  }
+ ground.crumble=num("crumble",0);
+ if(float rills=num("rills",0);rills>0)ground.cut=[rills](float x,float y,float sx,float sy,float cell){return rills*soil::gullies(x,y,sx,sy,cell,scramble(seed,41));};
  ground.bake(num("cell",.012),num("grid",1025));
  far_=ground.reach;
  float base=ground.height(0,0);eye={0,0,base+float(num("eye",1.6))};
@@ -496,7 +513,14 @@ int main(int argc,char**argv){
  }
  alien.on=num("flora",0)>0;alien.color=vec("flora_color");alien.glow=vec("flora_glow");alien.litter=vec("flora_litter");alien.gloss=num("flora_gloss",0);
  {auto &q=conf["globes"];for(size_t i=0;i+11<q.size();i+=12)globes.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),V{float(q[i+3]),float(q[i+4]),float(q[i+5])}.unit(),{float(q[i+6]),float(q[i+7]),float(q[i+8])},float(q[i+9]),float(q[i+10]),q[i+11]>0});}
- if(!globes.empty()){globeLight=vec("globe_light").unit();chartW=num("chart_w",0);chartH=num("chart_h",0);if(chartW)chart=load<float>("chart",size_t(chartW)*chartH*3);}
+ if(!globes.empty()){globeLight=vec("globe_light").unit();ownMoon=num("own_moon",0);chartW=num("chart_w",0);chartH=num("chart_h",0);if(chartW)chart=load<float>("chart",size_t(chartW)*chartH*3);}
+ starPower=num("star_power",1);
+ if(num("shine",0)>0&&!globes.empty()){ // By night the lit planet is the lamp. Its light is the sum over its disk.
+   const Globe &g=*max_element(globes.begin(),globes.end(),[](auto &a,auto &b){return a.size<b.size;});V a,b,all{},mid{};basis(g.dir,a,b);const int n=160;
+   for(int j=0;j<n;j++)for(int i=0;i<n;i++){float u=((i+.5f)/n*2-1)*g.size*1.02f,v=((j+.5f)/n*2-1)*g.size*1.02f;V d=(g.dir+a*u+b*v).unit(),c;if(!globe(d,c))continue;all+=c;mid+=d*luma(c);}
+   all=all*(sq(2*1.02f*g.size/n)/PI*starPower);float power=luma(all);
+   if(power>1e-7f){sources.push_back({mid.unit(),power,g.size*.8f,all*(1/power)});shine=true;printf("planet_light %.6g\n",power);}
+ }
  if(alien.on)plantAlien();else plant();
  bed.lay(ground,scramble(seed,31),px,num("stone_share",0),az,atan(.5*W*px));printf("stones %d\n",int(bed.field.stones.size()));
  // Clouds: base and thickness in m above sea level.

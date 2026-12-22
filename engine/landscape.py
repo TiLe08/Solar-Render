@@ -23,7 +23,7 @@ SOURCE = ROOT/'engine/earth'
 BEND = 1/.87  # Average refraction makes the ground look this much less curved.
 EVERGREEN, NEEDLES, DECIDUOUS = {3, 6}, {3: 1., 4: 1., 5: 0., 6: 0., 18: .5, 19: .5}, {4, 5, 18, 19}
 SETTINGS = dict(aod=(0, 3), eye=(.05, 500), grass_height=(0, 3), grass=(0, 2), stones=(0, 4), roughness=(0, 3), snowfall=(0, 1),
-                needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20), stone_share=(0, .5), cloud_seed=(0, 2**32-1), massive=(0, 1), scrub=(0, 2))
+                needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20), stone_share=(0, .5), rills=(0, 2), crumble=(0, 4), shade=(0, .8), cloud_seed=(0, 2**32-1), massive=(0, 1), scrub=(0, 2))
 WEATHER = dict(cloud_low=(0, 1), cloud_mid=(0, 1), cloud_high=(0, 1), cloud_base_m=(50, 12000), wind_m_s=(0, 60), wind_from=(0, 360),
                temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20), rain_mm_h=(0, 200),
                dust_optical_depth=(0, 8))
@@ -79,7 +79,7 @@ def validate(p):
 
 
 PLANTS = dict(parasol=0, plume=1, fern=2, rosette=3, cushion=5, lantern=7)  # Numbers as in engine/earth/main.cpp.
-WORLD = dict(lat=(-89, 89), east=(-180, 180), star_el=(-2, 90), turn=(-360, 360))
+WORLD = dict(lat=(-89, 89), east=(-180, 180), star_el=(-60, 90), turn=(-360, 360))
 
 
 def check_world(p):
@@ -414,7 +414,7 @@ def plan(p, online=False):
     set_ = dict(aod=round(aod, 4), angstrom=.35 if dusty else .7 if sea else 1.3, blue_absorb=.02 if dusty else 0., eye=p.get('eye', 1.6),
                 grass_height=p.get('grass_height', .10 if elevation > 2200 or abs(p['lat']) > 62 else .24), grass=p.get('grass', 1.), stones=p.get('stones', 1.),
                 roughness=p.get('roughness', 1.), snowfall=p.get('snowfall', round(fresh, 3)), needle=p.get('needle', needle),
-                leafless=p.get('leafless', float(bare)), clearing=p.get('clearing', 4.), bare_earth=int(land['bare_earth_product']), massive=p.get('massive', 1. if arid else .35),
+                leafless=p.get('leafless', float(bare)), clearing=p.get('clearing', 4.), bare_earth=int(land['bare_earth_product']), massive=p.get('massive', 1. if arid else .35), rills=p.get('rills', 0.), crumble=p.get('crumble', 0.),
                 # Desert plants too small for the cover map show up in the leaf area of the climate record.
                 scrub=p.get('scrub', float(np.clip(2*(w.get('low_leaf_area') or 0), 0, 1))*min(1, p.get('grass', 1)) if arid else 0.), stone_share=p.get('stone_share', .05*min(1, p.get('stones', 1)) if arid else 0.), fetch=1. if sea else .4)
     here = near['trees'][near['trees'] > 3]
@@ -445,7 +445,7 @@ def plan_world(p, online):
     star = dict(seen['star'], squash=raised(seen['star'], (pressure, w['temperature_c']))['squash'])
     trees = levels[1]['trees'][levels[1]['trees'] > 3]
     set_ = dict(aod=p.get('aod', w.get('dust_optical_depth', .09)), angstrom=1.4, blue_absorb=0., eye=p.get('eye', 1.6), grass=p.get('grass', 1.),
-                roughness=p.get('roughness', 1.), snowfall=p.get('snowfall', 0.), clearing=p.get('clearing', 4.), stone_share=p.get('stone_share', .10), massive=p.get('massive', .35), fetch=1.,
+                roughness=p.get('roughness', 1.), snowfall=p.get('snowfall', 0.), clearing=p.get('clearing', 4.), stone_share=p.get('stone_share', .10), massive=p.get('massive', .35), fetch=1., rills=p.get('rills', 1.), crumble=p.get('crumble', 1.5),
                 tree_height=p.get('tree_height', float(np.clip(np.median(trees), 5, 14)) if len(trees) > 400 else 9.))
     if 'cloud_seed' in p:
         set_['cloud_seed'] = p['cloud_seed']
@@ -454,7 +454,7 @@ def plan_world(p, online):
     width = p.get('width', 640)
     return dict(landscape=dict(p, width=width, height=p.get('height', round(width*.8))), camera={k: float(v) for k, v in p['camera'].items()},
                 geometry=dict(utc='no date', sun=star, targets=[], planet=seen['planet'], others=seen['others']), world=dict(world, facts=facts), weather=w,
-                air=atmosphere(w, elevation, p['lat'], notes), sources=[dict(direction=sky.direction(star['az'], star['el']).tolist(), power=facts['light_received_earth'])],
+                air=atmosphere(w, elevation, p['lat'], notes), sources=[dict(direction=sky.direction(star['az'], star['el']).tolist(), power=facts['light_received_earth'])] if star['el'] > -19 else [],
                 settings=set_, elevation_m=round(elevation, 1), pressure_hpa=round(pressure, 1), land=land, color=None, notes=notes)
 
 
@@ -547,7 +547,7 @@ def draw(q, out, online=False):
             giant, flora = q['world']['planet'], q['world']['flora']
             rows = sorted([(g['planet'], giant['color'], giant['flattening'], 1), *((o, o['color'], 0, 0) for o in g['others'])], key=lambda v: v[0]['distance_km'])
             lines.update(star=q['world']['star']['teff_k'], globes=[x for v, c, f, gas in rows for x in (*v['direction'], *v['pole'], *c, v['radius'], f, gas)],
-                         globe_light=sun['direction'], chosen=[x for v in p.get('plants', []) for x in (PLANTS[v['type']], v['at'][1]*sin(radians(v['at'][0])), v['at'][1]*cos(radians(v['at'][0])), v['height_m'])],
+                         globe_light=sun['direction'], star_power=q['world']['facts']['light_received_earth'], shine=int(sun['el'] < 0), own_moon=q['world']['moon']['radius_earth']*exomoon.EARTH_KM/g['planet']['distance_km'], chosen=[x for v in p.get('plants', []) for x in (PLANTS[v['type']], v['at'][1]*sin(radians(v['at'][0])), v['at'][1]*cos(radians(v['at'][0])), v['height_m'])],
                          chart_w=chart.shape[1], chart_h=chart.shape[0], flora=1, flora_gloss=flora['gloss'],
                          **{'flora_'+k: flora[k] for k in ('color', 'glow', 'litter')})
         heaven = night(q, online)
@@ -571,7 +571,7 @@ def draw(q, out, online=False):
     info = PngImagePlugin.PngInfo()
     info.add(b'sRGB', b'\x00')
     info.add_text('Description', 'Scientific visualization, not a photograph. See the paired JSON for evidence and assumptions.')
-    Image.fromarray(develop(a*exposure, p.get('seed', 84), **(dict(keep=.75, strange=True) if 'world' in q else {}))).save(out, pnginfo=info)
+    Image.fromarray(develop(a*exposure, p.get('seed', 84), shade=p.get('shade'), **(dict(keep=.75, strange=True) if 'world' in q else {}))).save(out, pnginfo=info)
     if 'world' in q:
         return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], placed_models=placed, world=q['world'], weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'],
                     settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'],
@@ -636,11 +636,12 @@ def balance(a, strength=.14):
     return a*np.exp(strength*(np.log(.18)-base))[..., None].astype('f')
 
 
-def develop(a, seed, keep=.65, strange=False):
+def develop(a, seed, keep=.65, strange=False, shade=None):
     """Lens glare, film-like tone curve and a trace of sensor noise.
 
     keep is the share of the curve that works on brightness alone. More of it keeps deep orange from turning yellow.
     strange marks the light of another star. Its narrow reds would leave the range of any screen.
+    shade opens the shadows and holds back the sky, from 0 (not at all) to about .6.
     """
     a = np.minimum(np.maximum(a, 0), 4000.)
     if strange:  # The color filters of a sensor overlap, so no channel stays empty.
@@ -657,7 +658,7 @@ def develop(a, seed, keep=.65, strange=False):
         wide += share*np.stack([np.asarray(Image.fromarray(small[..., k]).resize(a.shape[1::-1], Image.Resampling.BICUBIC)) for k in range(3)], -1)
     # Cameras render blue sky less violet than exact colorimetry does. Neutral tones stay neutral.
     a = np.maximum(0, a@np.array([[1.05, 0, 0], [0, .87, 0], [-.05, .13, 1]], 'f'))
-    a = balance(np.maximum(0, a*.985+wide*(.024 if strange else .015)), .38 if strange else .14)
+    a = balance(np.maximum(0, a*.985+wide*(.024 if strange else .015)), shade if shade is not None else .38 if strange else .14)
     y = a@np.array([.2126, .7152, .0722], 'f')
     if np.median(y) > .03:
         # A dull day still has something near white. Night stays dark.

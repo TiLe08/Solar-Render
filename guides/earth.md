@@ -36,6 +36,7 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 | `snowfall`, `leafless`, `needle`, `tree_height` | fresh snow, bare branches and share of conifers from 0 to 1, height in m |
 | `grass`, `grass_height`, `stones`, `roughness`, `clearing` | amount and size of the modeled detail, and the free radius around the camera |
 | `massive` | 1 for thick sandstone or granite that breaks along tall upright joints, 0 for thin-bedded rock. If absent, 1 in bare dry land and 0.35 elsewhere |
+| `rills`, `crumble`, `shade` | gullies that water cut into slopes (0 to 2, off if absent), extra roughness of loose soil (0 to 4, off if absent), and how far the camera opens the shadows (0 to 0.8) |
 | `scrub`, `stone_share` | low shrubs on dry ground (0 to 2, from the leaf area in the weather record if absent) and share of the ground under stones (0 to 0.5) |
 | `stops`, `seed`, `width`, `height`, `spp`, `linear` | exposure, variation, size, samples, float output |
 

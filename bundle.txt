@@ -301,6 +301,7 @@ engine/earth/flora.hpp
 engine/earth/land.hpp
 engine/earth/main.cpp
 engine/earth/plants.hpp
+engine/earth/soil.hpp
 engine/earth/stones.hpp
 engine/exomoon.py
 engine/flyby.py
@@ -410,6 +411,8 @@ library/clouds/stratocumulus.json
 library/clouds/stratus.json
 library/clouds/towering-cumulus.json
 library/exomoons/ember.json
+library/exomoons/scenes/ember-night.json
+library/exomoons/scenes/ember-sunrise.json
 library/exomoons/scenes/ember-sunset.json
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj

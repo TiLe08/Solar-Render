@@ -15,7 +15,7 @@ inline const double SOLAR[]={1.11776,1.14259,1.01249,1.14716,1.72765,1.73054,1.6
 // Ozone cross section in 1e-25 m2.
 inline const double OZONE[]={.0118,.002182,.002818,.006636,.01527,.02763,.0552,.08451,.1582,.2316,.3669,.4924,.7752,.9016,1.48,1.602,2.139,2.755,
  3.091,3.5,4.266,4.672,4.398,4.701,5.019,4.305,3.74,3.215,2.662,2.238,1.852,1.473,1.209,.9423,.7455,.6566,.5105};
-struct Source{V dir;float power;}; // Sun and Moon. Power is relative to full sunlight.
+struct Source{V dir;float power;float size=0;V paint{1,1,1};}; // Sun and Moon. Power is relative to full sunlight. size is its radius in the sky if it is not that of the star.
 struct Setup{double aod=.1,angstrom=1.3,ozone=300,pressure=1,absorb=.06,blue=0,g=.76,ground=0,haze=1500;double radius=6371000;V soil{.2f,.2f,.2f};
  double scale=8400,rayleigh=0;       // Height in which the gas thins to 1/e, and its scattering per m at 550 nm. 0 is Earth's air.
  double star=0;                      // Temperature in K of the star. 0 is the Sun.

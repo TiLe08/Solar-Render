@@ -98,6 +98,34 @@ class Scenes(unittest.TestCase):
         tint = record['audit']['star_tint']
         self.assertTrue(tint[0] > tint[1] > tint[2] > .3)
 
+    def test_night(self):
+        """The full planet lights the ground, and the moon's own shadow falls where the star, the moon and the planet put it."""
+        land = levels(rgb=(.05, .08, .03), cover=earth.FOREST)
+        meta = dict(radius_m=6371000., spacing_m=30, bare_earth_product=False, trees_found=0, sources=[])
+        q = dict(copy.deepcopy(SCENE), weather='clear', width=200, height=200, spp=4, linear=True, grass=0, stone_share=0, roughness=0, rills=0, tree_height=2, plants=[], eye=40)
+        q['world'].update(star_el=-19.5, evening=False)
+        q['camera'] = dict(az=229.4, el=19.9, hfov=26)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(earth, 'land', lambda *a, **k: (copy.deepcopy(land), np.zeros((0, 4), 'f'), meta)), \
+                mock.patch.object(atlas, 'disk', lambda *a: (np.full((32, 64, 3), .5, 'f'), dict(credit='test'))):
+            plan = landscape.plan(q)
+            record = landscape.draw(plan, Path(d)/'a.png')
+            a = np.load(Path(d)/'a.npy')@np.array([.2126, .7152, .0722])
+        self.assertEqual(plan['sources'], [])
+        size = plan['geometry']['planet']['radius']
+        # A bright ball sends back between a third and all of the light that its disk could.
+        self.assertTrue(.33 < record['audit']['planet_light']/(np.sin(size)**2*.85) < 1, record['audit']['planet_light'])
+        planet, star = np.array(plan['geometry']['planet']['direction']), np.array(plan['geometry']['sun']['direction'])
+        moon = np.array([0, 0, -EMBER['moon']['radius_earth']*exomoon.EARTH_KM/plan['geometry']['planet']['distance_km']])
+        away = moon-planet
+        along = away@star
+        point = moon-star*(along-np.sqrt(along**2-away@away+np.sin(size)**2))
+        az, el = np.radians(229.4), np.radians(19.9)
+        f, r = np.array([np.sin(az)*np.cos(el), np.cos(az)*np.cos(el), np.sin(el)]), np.array([np.cos(az), -np.sin(az), 0])
+        k = 2*np.tan(np.radians(13))/200
+        x, y = 100+point@r/(point@f)/k, 100-point@np.cross(r, f)/(point@f)/k
+        around = [a[int(y+16*np.sin(t)), int(x+16*np.cos(t))] for t in np.arange(0, 6.2, .8)]
+        self.assertLess(a[int(y), int(x)], .4*np.median(around))
+
 
 if __name__ == '__main__':
     unittest.main()
