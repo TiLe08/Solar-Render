@@ -1,0 +1,20 @@
+{
+ "title": "55 Cancri",
+ "place": {"ra": 133.1492, "dec": 28.3308, "distance_pc": 12.3},
+ "star": {"radius_sun": 0.943, "teff_k": 5172},
+ "planets": {
+  "e": {"radius_earth": 1.875, "period_d": 0.73654737, "a_au": 0.0154, "t0_bjd": 2455733.0060},
+  "b": {"radius_earth": 12.0, "period_d": 14.6516, "a_au": 0.1134, "t0_bjd": 2455495.587, "color": [0.42, 0.40, 0.38]},
+  "c": {"radius_earth": 8.0, "period_d": 44.3989, "a_au": 0.2373, "t0_bjd": 2455492.02, "color": [0.45, 0.44, 0.42]}
+ },
+ "ground": {"material": "rock", "albedo": [0.07, 0.065, 0.06], "roughness": 0.9, "fragment_density": 0.6, "craters": 0},
+ "source": "https://arxiv.org/abs/1807.04301",
+ "credit": "Bourrier et al. 2018, Astronomy and Astrophysics 619, A1",
+ "license": "Facts from the cited paper",
+ "assumptions": [
+  "Tidally locked rotation: the star stands still above longitude 0.",
+  "Circular, coplanar orbits.",
+  "Planets b and c do not transit. Their radii are guesses from their masses.",
+  "Dark solid lava as ground. The day side is hot enough to melt rock, but its glow and any atmosphere are not drawn. Stay near the edge of the day side."
+ ]
+}

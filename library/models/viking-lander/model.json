@@ -1,0 +1,20 @@
+{
+ "title": "Viking lander",
+ "mesh": "mesh.npz",
+ "size_m": [3.41, 2.56, 1.83],
+ "materials": {
+  "0": {"color": [0.4, 0.4, 0.4], "gloss": 0.05},
+  "1": {"color": [0.0471, 0.0471, 0.0471], "gloss": 0.05},
+  "2": {"color": [0.3765, 0.298, 0.1686], "gloss": 0.05},
+  "3": {"color": [0.298, 0.298, 0.298], "gloss": 0.05},
+  "4": {"color": [0.4, 0.4, 0.4], "gloss": 0.05},
+  "5": {"color": [0.498, 0.498, 0.498], "gloss": 0.05},
+  "6": {"color": [0.2, 0.2, 0.2], "gloss": 0.05},
+  "7": {"color": [0.498, 0.4, 0.2], "gloss": 0.05},
+  "8": {"color": [0.549, 0.1882, 0.098], "gloss": 0.05}
+ },
+ "source": "https://science.nasa.gov/3d-resources/viking-lander/",
+ "credit": "NASA/Michael D. Carbajal",
+ "license": "NASA media guidelines, not copyrighted in the United States. Name NASA as the source and do not imply endorsement: https://www.nasa.gov/nasa-brand-center/images-and-media/",
+ "accuracy": "Shape from the NASA model. Scaled so that the footpads stand 2.21 m apart. Plain colors without textures, the white ones dimmed to the gray of the lander."
+}

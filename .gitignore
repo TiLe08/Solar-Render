@@ -19,3 +19,5 @@ data/horizons/*.json
 data/patch_*.npz
 data/user_*.npz
 !data/disks/*.jpg
+!data/clouds/*.jpg
+!library/models/*/*.jpg

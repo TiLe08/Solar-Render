@@ -16,6 +16,8 @@ static V upper(V u,V v){return {max(u.x,v.x),max(u.y,v.y),max(u.z,v.z)};}
 struct Field {
  vector<Clast> stones;
  vector<Node> nodes;
+ function<bool(double,double,double)> taken; // Spots that must stay free of a stone of this size.
+ double range=350; // How far away stones still matter, m.
  Cut cuts[128][15];
  int partition(int a,int b){
    Node p{{1e20,1e20,1e20},{-1e20,-1e20,-1e20},a,b-a,0};
@@ -36,8 +38,8 @@ struct Field {
    }
    return k;
  }
- template<class Ground> void make(Ground ground,double abundance,double bearing=0.){
-   stones.clear();nodes.clear();if(abundance<=0)return;
+ template<class Ground> void make(Ground ground,double abundance,double bearing=0.,double boulders=0.){
+   stones.clear();nodes.clear();if(abundance<=0&&boulders<=0)return;
    uint32_t key=16278;
    auto rand01=[&](){return rnd(key++);};
    for(auto &family:cuts)for(int j=0;j<15;j++){
@@ -56,7 +58,7 @@ struct Field {
       double a=bearing+rand01()*2*PI,r=reach[k]*sqrt(rand01());
       double x=r*cos(a),y=r*sin(a),s=radius[k]*(.57+.74*rand01());
       double beds=fb(.137*x,.24*y,3)+.53*noise(x*1.1,y*1.4);
-      if(r<max(.65,5.3*s)||rand01()>sat(.57+.69*beds)*(1-smooth((r/reach[k]-.8)*5)))continue;
+      if(r<max(.65,5.3*s)||rand01()>sat(.57+.69*beds)*(1-smooth((r/reach[k]-.8)*5))||(taken&&taken(x,y,s)))continue;
       double rot=rand01()*2*PI,tilt=(rand01()-.5)*1.03;
       double u=cos(rot),v=sin(rot),c=cos(tilt),h=sin(tilt);
       double w=s*(.43+.58*rand01()),z=s*(.28+.67*rand01());
@@ -66,6 +68,26 @@ struct Field {
       double burial=(.44*rand01()-.32)*size.z;
       stones.push_back({{x,y,level+burial},size,{X*(1/s),Y*(1/w),Z*(1/z)},s,rand01(),rand01(),int(rand01()*128)});
     }
+   }
+   if(boulders>0){
+     // Rubble piles: blocks of 3 to 30 m. At 1 the numbers follow the census of Bennu, about
+     // 0.00026 blocks above 10 m per square meter, falling as diameter to the power -2.9
+     // (DellaGiustina et al. 2019, doi 10.1038/s41550-019-0731-1). Places and shapes are invented.
+     range=900;
+     const double size[]={1.7,3.4,7.6},spread[]={210,380,620},number[]={1150,560,190};
+     for(int k=0;k<3;k++){
+       key=150000000u+9000000u*k;
+       for(int i=0;i<int(number[k]*boulders);i++){
+         double a=rand01()*2*PI,r=spread[k]*sqrt(rand01()),x=r*cos(a),y=r*sin(a),s=size[k]*pow(.45+.55*rand01(),-.7)*.8;
+         double rot=rand01()*2*PI,tilt=(rand01()-.5)*1.1,u=cos(rot),v=sin(rot),c=cos(tilt),h=sin(tilt);
+         double w=s*(.55+.42*rand01()),z=s*(.42+.45*rand01()),level=ground(x,y),sink=(.5*rand01()-.45);
+         double steep=hypot(ground(x+s,y)-ground(x-s,y),ground(x,y+s)-ground(x,y-s))/(2*s);
+         if(r<3.2*s+3||steep>1.1||(taken&&taken(x,y,s)))continue;
+         V X{u*c,v*c,h},Y{-v,u,0},Z{-u*h,-v*h,c};
+         V box{sqrt(sq(s*X.x)+sq(w*Y.x)+sq(z*Z.x)),sqrt(sq(s*X.y)+sq(w*Y.y)+sq(z*Z.y)),hypot(s*h,z*c)};
+         stones.push_back({{x,y,level+sink*box.z},box,{X*(1/s),Y*(1/w),Z*(1/z)},s,rand01(),rand01(),int(rand01()*128)});
+       }
+     }
    }
    // Smaller spalls share lithology and cluster at the base of a parent.
    auto initial=stones.size();
@@ -171,7 +193,7 @@ struct Field {
    }
    return hit;
  }
- bool blocks(V o,V d)const{return trace(o,d,350,true).index>=0;}
+ bool blocks(V o,V d)const{return trace(o,d,range,true).index>=0;}
  template<class Shadow> V shade(Hit hit,V o,V d,V light,V rock,V deposit,V fill,Shadow blocked)const{
    const auto &s=stones[hit.index];
    V p=o+d*hit.t,n=hit.normal;

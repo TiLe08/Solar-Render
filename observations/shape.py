@@ -1,4 +1,5 @@
 """Plate models of irregular bodies, read straight from SPICE DSK type 2 files."""
+from functools import lru_cache
 from math import floor
 import struct
 
@@ -63,7 +64,7 @@ def surface_radius(v, t, direction):
         q = np.cross(-a, e)
         u, w = (-a*h).sum(1)*inv, (q@d)*inv
         r = (f*q).sum(1)*inv
-    hit = (abs(det) > 1e-14) & (u >= -1e-9) & (w >= -1e-9) & (u+w <= 1+1e-9) & (r > 0)
+        hit = (abs(det) > 1e-14) & (u >= -1e-9) & (w >= -1e-9) & (u+w <= 1+1e-9) & (r > 0)
     if not hit.any():
         raise ValueError('Direction misses the shape model')
     return float(r[hit].max())
@@ -95,3 +96,95 @@ def patch(v, t, origin, enu, n, spacing_km):
         part = out[y0:y1+1, x0:x1+1]
         part[inside] = np.maximum(part, z)[inside]
     return out
+
+
+def _corners(d, online):
+    v, t, _ = _cached(d['shape']['url'], online)
+    return v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+
+
+@lru_cache(2)
+def _cached(url, online):
+    return plates(url, online)
+
+
+def _spin(d):
+    rate = d['spin']['meridian']
+    return np.radians(rate[1])/86400 if isinstance(rate, list) else 0.
+
+
+def pull(v, t, at, gm):
+    """Attraction of a uniform polyhedron at a point outside it, Werner and Scheeres 1997, summed plate by plate."""
+    a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+    volume = np.einsum('ij,ij->i', a, np.cross(b, c)).sum()/6
+    ra, rb, rc = a-at, b-at, c-at
+    normal = np.cross(rb-ra, rc-ra)
+    size = np.linalg.norm(normal, axis=1)
+    keep = size > 0
+    ra, rb, rc, normal = ra[keep], rb[keep], rc[keep], normal[keep]/size[keep, None]
+    la, lb, lc = (np.linalg.norm(x, axis=1) for x in (ra, rb, rc))
+    dot = lambda x, y: np.einsum('ij,ij->i', x, y)
+    solid = 2*np.arctan2(dot(ra, np.cross(rb, rc)), la*lb*lc+la*dot(rb, rc)+lb*dot(rc, ra)+lc*dot(ra, rb))
+    weight = -dot(normal, ra)*solid
+    for x, y, lx, ly in ((ra, rb, la, lb), (rb, rc, lb, lc), (rc, ra, lc, la)):
+        edge = y-x
+        long = np.linalg.norm(edge, axis=1)
+        out = np.cross(edge/long[:, None], normal)
+        weight += dot(out, x)*np.log((lx+ly+long)/np.maximum(lx+ly-long, 1e-15))
+    return -gm/volume*(weight[:, None]*normal).sum(0)
+
+
+@lru_cache(8)
+def _stand(key, url, gm, spin, lat, east, online):
+    v, t, _ = _cached(url, online)
+    p, q = np.radians(lat), np.radians(east)
+    ray = np.array([np.cos(p)*np.cos(q), np.cos(p)*np.sin(q), np.sin(p)])
+    pos = ray*surface_radius(v, t, ray)
+    # The point sits a little above its plate, where the formula has no singular edge.
+    g = pull(v, t, pos+ray*1e-3*np.linalg.norm(pos), gm)
+    if g@ray > 0:
+        raise ValueError('The shape model gives no attraction here. Check its units and orientation')
+    up = -(g+spin**2*pos*[1, 1, 0])
+    up /= np.linalg.norm(up)
+    side = np.cross([0., 0., 1.], up)
+    side /= max(np.linalg.norm(side), 1e-12)
+    return pos, np.array([side, np.cross(up, side), up])
+
+
+def stand(d, lat, east, online=False):
+    """Point on the surface of a small body, in km, and its east, north, up against local gravity.
+
+    Up is where a plumb line points. On a long body such as Eros it leans far from the line through
+    the center. Gravity assumes uniform density and includes the centrifugal force.
+    """
+    return _stand(d['key'], d['shape']['url'], d['shape']['gm_km3s2'], _spin(d), float(lat), float(east), online)
+
+
+def sites(d, lats, easts, online=False):
+    """Positions and verticals for a whole grid, quickly, from 6000 equal masses inside the body."""
+    if lats.size == 1:
+        pos, enu = stand(d, lats.flat[0], easts.flat[0], online)
+        return np.broadcast_to(pos, (*lats.shape, 3)), np.broadcast_to(enu[2], (*lats.shape, 3))
+    a, b, c = _corners(d, online)
+    part = np.einsum('ij,ij->i', a, np.cross(b, c))
+    r = np.random.default_rng(1)
+    pick = r.choice(len(a), 6000, p=abs(part)/abs(part).sum())
+    w = -np.log(r.random((6000, 4)))
+    w /= w.sum(1, keepdims=True)
+    mass = (w[:, :1]*a[pick]+w[:, 1:2]*b[pick]+w[:, 2:3]*c[pick])
+    sign = np.sign(part[pick])/np.sign(part[pick]).sum()
+    p, q = np.radians(lats), np.radians(easts)
+    ray = np.stack([np.cos(p)*np.cos(q), np.cos(p)*np.sin(q), np.sin(p)], -1)
+    # The outermost corner near each ray is close enough for choosing a site.
+    corner = a[::max(1, len(a)//20000)]
+    far = np.linalg.norm(corner, axis=1)
+    unit = corner/far[:, None]
+    radius = np.array([[far[np.argmax(unit@x)] for x in row] for row in ray])
+    pos = ray*radius[..., None]
+    soft = (.1*far.mean())**2
+    up = np.empty_like(pos)
+    for i, row in enumerate(pos):
+        gap = row[:, None]-mass
+        pull = (gap*(sign/((gap**2).sum(-1)+soft)**1.5)[..., None]).sum(1)*d['shape']['gm_km3s2']
+        up[i] = pull-_spin(d)**2*row*[1, 1, 0]
+    return pos, up/np.linalg.norm(up, axis=-1, keepdims=True)

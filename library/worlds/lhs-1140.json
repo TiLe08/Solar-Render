@@ -1,0 +1,18 @@
+{
+ "title": "LHS 1140",
+ "place": {"ra": 11.2472, "dec": -15.2715, "distance_pc": 14.9636},
+ "star": {"radius_sun": 0.2159, "teff_k": 3096},
+ "planets": {
+  "b": {"radius_earth": 1.730, "period_d": 24.73723, "a_au": 0.0946, "t0_bjd": 2458399.9300},
+  "c": {"radius_earth": 1.272, "period_d": 3.777940, "a_au": 0.0270, "t0_bjd": 2458389.2939}
+ },
+ "ground": {"material": "ice", "albedo": [0.55, 0.57, 0.60], "roughness": 0.7, "fragment_density": 0.3, "craters": 0.1},
+ "source": "https://arxiv.org/abs/2310.15490",
+ "credit": "Cadieux et al. 2024, Astrophysical Journal Letters 960, L3",
+ "license": "Facts from the cited paper",
+ "assumptions": [
+  "Tidally locked rotation: the star stands still above longitude 0.",
+  "Circular, coplanar orbits.",
+  "An icy ground without an atmosphere. The low density of planet b allows much water, but nobody has seen its surface."
+ ]
+}

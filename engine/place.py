@@ -5,11 +5,13 @@ edited and rendered again. Nothing in the sky is moved: if the target is below t
 horizon the planner says so and suggests where or when to go instead.
 """
 from datetime import datetime, timedelta, timezone
+import json
 
 import numpy as np
 
-from observations import atlas, galaxy, scout, stars, worlds
-from observations.sky import custom
+from observations import atlas, ephemeris, galaxy, scout, stars, worlds
+from engine.models import LIBRARY
+from observations.sky import custom, table
 
 
 def site(d, at):
@@ -58,6 +60,33 @@ def dark_spot(p, look):
     return best
 
 
+def meeting(name, at, utc, look):
+    """A spot and a minute where the star stands low and a sister planet is well placed."""
+    system, own = worlds.find(name)
+    start = datetime.strptime(utc, '%Y-%m-%dT%H:%MZ') if utc else datetime.now(timezone.utc).replace(second=0, microsecond=0, tzinfo=None)
+    span = min(400., 4*max(q['period_d'] for q in system['planets'].values()))
+    best = None
+    for days in [0.] if utc else np.linspace(0, span, 160):
+        when = (start+timedelta(days=float(days))).strftime('%Y-%m-%dT%H:%MZ')
+        for lat, east in [at] if at else ((8., 72.), (8., 288.), (35., 65.), (-35., 295.)):
+            g = worlds.geometry(dict(world=name, lat=float(lat), east=float(east), utc=when))
+            sun = g['sun']
+            good = 0.
+            for t in g['targets']:
+                if look and t['name'] != look:
+                    continue
+                apart = abs((t['az']-sun['az']+180) % 360-180)
+                if t['el'] > 4 and t['lit'] > .12 and (look or 5 < apart < 24 and t['el'] < 32):
+                    good = max(good, float(np.log2(1+t['diameter']*20))+t['lit']-(abs(t['el']-20)/15 if look else 0))
+            if look and not good:
+                continue
+            if best is None or good > best[0]:
+                best = good, [lat, east], when
+    if best is None:
+        raise ValueError(f'{look} does not stand in the daylit or night sky here. Leave out --at or --utc to have one chosen')
+    return best[1:]
+
+
 def world(name, at, utc, look, view, lens, models):
     system, _ = worlds.find(name)
     if look in galaxy.landmarks():
@@ -71,14 +100,19 @@ def world(name, at, utc, look, view, lens, models):
             if not spots:
                 raise ValueError(f'{look} does not stand in the night sky of this world on this date. Leave out --utc to have one chosen')
             (_, *at), utc = max(spots)
-    if not at or len(at) != 2 or not utc:
-        raise ValueError('A world scene needs --at LAT EAST and --utc. The star stands above longitude 0')
+    if at and len(at) != 2:
+        raise ValueError('Nothing on this world has a name. Use --at LAT EAST. The star stands above longitude 0')
+    at = [float(x) for x in at] if at else None
+    if not at or not utc:
+        sister = look if look and any(look == f'{name[:-len(worlds.find(name)[1])]}{k}' for k in system['planets']) else None
+        at, utc = meeting(name, at, utc, sister)
+        print(f'Chose --at {at[0]:g} {at[1]:g} --utc {utc}.')
     p = dict(name=name, world=name, lat=float(at[0]), east=float(at[1]), utc=utc, exposure='auto', **system['ground'])
     if 'place' in system:
         p['stars'] = True
     if lens or not look or look in ('sun', 'star'):
         s = worlds.geometry(p)['sun']
-        p['camera'] = dict(zip(('az', 'el', 'hfov'), lens or (s['az'], max(4., s['el']*.6), 50.)))
+        p['camera'] = dict(zip(('az', 'el', 'hfov'), lens or (s['az'], float(np.clip(s['el']*.6, 4., 60.)), 50.)))
     elif look in galaxy.landmarks():
         g = worlds.geometry(p)
         aim(p, look, g, np.array(g['to_galactic']), g['sun']['el'] > 0)
@@ -88,8 +122,91 @@ def world(name, at, utc, look, view, lens, models):
             raise ValueError(f'No planet {look} in this system')
         p['compose'] = dict(target=t['id'], view=view)
     if models:
-        p['models'] = list(models)
+        t = next((t for t in worlds.geometry(p)['targets'] if t['id'] == p['compose']['target']), None) if 'compose' in p else None
+        p['models'] = park(models, t['az'] if t else p['camera']['az'], 60. if t else p['camera']['hfov'], bool(t) or not lens)
     return p
+
+
+def skyline(d, at, online):
+    """Terrain horizon every five degrees of azimuth, or None where there is no measured terrain."""
+    if 'elevation' not in d and 'shape' not in d:
+        return None
+    try:
+        return atlas.skyline(d, at[0], at[1], online)
+    except ValueError as why:
+        if 'no data' in str(why):
+            return None
+        raise
+
+
+def begin(d):
+    """Where a search for a date starts: the time of the mission that mapped a small body, else today."""
+    return d.get('visit', datetime.now(timezone.utc).strftime('%Y-%m-%d'))+'T00:00Z'
+
+
+def daylight(d, at, online):
+    """A minute from now on when the Sun stands about 25 degrees high at a site, clear of the terrain."""
+    e = ephemeris.shared(online)
+    ridge = skyline(d, at, online)
+    start = datetime.strptime(begin(d), '%Y-%m-%dT%H:%MZ')
+    pos, enu = ephemeris.stand(d['id'], e.radii(d['id']), at[0], at[1], 0., online)
+    best = None
+    # One turn of the body first, then its seasons, for places near a pole or in a deep valley.
+    for span, steps in ((360/abs(e.pck[f"BODY{d['id']}_PM"][1]), 73), (900., 400)):
+        for i in range(steps):
+            when = (start+timedelta(days=span*i/(steps-1))).strftime('%Y-%m-%dT%H:%MZ')
+            if when > e.until(d['id']):
+                break
+            et = ephemeris.seconds(when)
+            v = enu@(e.frame(d['id'], et)@e.apparent(*e.state(d['id'], et), 10, et)[1])
+            el = float(np.degrees(np.arcsin(np.clip(v[2], -1, 1))))
+            clear = el-max(0., ridge[0][int(np.degrees(np.arctan2(v[0], v[1]))/5+.5) % 72] if ridge else 0.)
+            score = abs(el-25)+(0 if clear > 4 else 100-clear)
+            if best is None or score < best[0]:
+                best = score, when, el
+        if best[0] < 17:
+            break
+    if best[0] > 90:
+        raise ValueError(f'The Sun does not reach this site within two years. Give --utc for a night scene, or move')
+    return best[1]
+
+
+def overlook(d, at, sun, online):
+    """Camera for a landscape: light from the side, open view, and the most interesting skyline."""
+    az = np.arange(0, 360, 5.)
+    side = abs((az-sun['az']+180) % 360-180)
+    score = -abs(side-105)/45
+    tilt = 0.
+    ridge = skyline(d, at, online)
+    if ridge:
+        up, far = ridge
+        around = [np.roll(up, k) for k in range(-6, 7)]
+        top, low = np.max(around, 0), np.min(around, 0)
+        # A few degrees of distant relief help. A wall in front of the lens or a drop at the feet does not.
+        score = score+np.clip(top-low, 0, 12)/9-np.clip(top-16, 0, 60)/8-np.clip(-low-12, 0, 60)/12+np.clip(np.log10(np.maximum(far, 1)), 0, 4.5)/5
+    i = int(score.argmax())
+    if ridge:
+        tilt = float(np.clip(np.mean(around, 0)[i]-7, -25, 25))
+    return dict(az=float(az[i]), el=round(tilt, 1), hfov=65.)
+
+
+def park(models, az, hfov, beside=False):
+    """Stand models without a position in front of the camera, turned a little toward it."""
+    out, nearest = [], 0.
+    for i, m in enumerate(models):
+        if 'east' not in m:
+            info = json.loads((LIBRARY/m['name']/'model.json').read_text(encoding='utf-8')) if (LIBRARY/m['name']/'model.json').exists() else None
+            if not info:
+                raise ValueError(f"No model called {m['name']}. The library has: {' '.join(sorted(p.parent.name for p in LIBRARY.glob('*/model.json')))}")
+            size = max(info['size_m'])
+            # Alone it fills two fifths of the frame. Beside a planet it stays to the left.
+            distance = size/(2*np.tan(np.radians(hfov/2))*(.3 if beside else .4))+size/2
+            nearest = max(nearest, .8*distance)
+            distance = max(distance, nearest)
+            toward = np.radians(az-(.27*hfov if beside else .08*hfov)+i*.33*hfov)
+            m = dict(m, east=round(float(distance*np.sin(toward)), 2), north=round(float(distance*np.cos(toward)), 2), az=round((az+145) % 360, 1))
+        out.append(m)
+    return out
 
 
 def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=None, models=(), online=False):
@@ -109,12 +226,19 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
         raise ValueError('Look at another body, or leave out --look for a landscape')
     where = site(d, at) if at else None
     if target and not air and (utc is None or where is None):
-        start = utc or datetime.now(timezone.utc).strftime('%Y-%m-%dT00:00Z')
+        start = utc or begin(d)
         # A fixed minute searches the whole surface. An open date searches the next half year.
-        best = suggest(d, target, start, where, online, .005 if utc else 180.)[0]
+        best = suggest(d, target, start, where, online, .0007 if utc else 180.)[0]
         utc, where = utc or best['utc'], where or [best['lat'], best['east']]
-    if utc is None or where is None:
-        raise ValueError('Give --at and --utc, or a --look target so that the scout can choose')
+    if where is None and d.get('places'):
+        where = next(iter(d['places'].values()))
+    if where is None and 'shape' in d:
+        where = [10., 90.]
+    if where is None:
+        raise ValueError('Give --at, or a --look target so that the scout can choose')
+    if utc is None:
+        utc = daylight(d, where, online)
+        print(f'No time given. Chose {utc}, when the Sun stands low over this site.')
     ground = d['ground']
     p = dict(name=d['key'], body=d['id'], lat=where[0], east=where[1], utc=utc)
     ids = []
@@ -130,7 +254,7 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
     elif target and not air:
         p['compose'] = dict(target=target['id'], view=view)
     else:
-        p['camera'] = dict(az=0., el=2., hfov=70.)
+        p['camera'] = overlook(d, where, table(d['id'], 10, where[0], where[1], 1.6, utc, online) if not air else dict(az=0.), online)
     p.update(ground, exposure='auto')
     if far:
         g = custom(p, online)
@@ -140,5 +264,12 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
     if 'elevation' in d or 'shape' in d:
         p['terrain'] = 'auto'  # Measured where the archive has data, else synthetic with a warning.
     if models:
-        p['models'] = list(models)
+        if target and not air and not lens:
+            az, field = table(d['id'], target['id'], where[0], where[1], 1.6, utc, online)['az'], 60.
+        else:
+            az, field = p['camera']['az'], p['camera']['hfov']
+            if not lens and not far:
+                p['camera'].update(el=float(np.clip(p['camera']['el'], -2, 6)), hfov=50.)
+                field = 50.
+        p['models'] = park(models, az, field, 'compose' in p)
     return p

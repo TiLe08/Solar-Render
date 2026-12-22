@@ -4,8 +4,8 @@ from observations import worlds
 import argparse,sys,traceback
 from PIL import ImageDraw
 
-SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py','skies.py','aerosol.py','weather/layer.hpp','weather/sky.cpp','weather/heaven.hpp','weather/low.hpp','weather/clouds.hpp','weather/air.hpp','weather/core.hpp'))+tuple(
-    'observations/'+n for n in ('atlas.py','worlds.py','stars.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
+SOURCES=tuple('engine/'+n for n in ('run.py','view.py','render.cpp','fragments.hpp','mesh.hpp','globe.hpp','framing.py','lighting.py','models.py','limb.py','imaging.py','rubble.py','skies.py','aerosol.py','weather/layer.hpp','weather/sky.cpp','weather/heaven.hpp','weather/low.hpp','weather/clouds.hpp','weather/air.hpp','weather/core.hpp'))+tuple(
+    'observations/'+n for n in ('atlas.py','clouds.py','orbits.py','worlds.py','stars.py','galaxy.py','ephemeris.py','raster.py','shape.py','sky.py','terrain.py','prepare.py'))
 
 def parse(text):
     s=text.strip()
@@ -40,7 +40,7 @@ def rgb(v):
     for x in v:number(x,0,1)
 
 def validate(p):
-    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters models world stars stops photo weather air')
+    checked(p,'name site utc station frame body lat east targets camera width height spp seed prompt features pack material roughness fragment_density albedo haze sky_rgb exposure strict linear notes compose profile survey_m terrain craters boulders models world stars stops photo weather air')
     if p.get('profile','classic') not in ('classic','photo'):
         raise ValueError('Choose classic or photo profile')
     if 'compose' in p:
@@ -84,7 +84,7 @@ def validate(p):
     if p.get('material','rock') not in ('rock','ice'):raise ValueError('Supported materials are rock and ice')
     for key in ('sky_rgb','albedo'):
         if key in p:rgb(p[key])
-    for key,lo,hi in [('roughness',0,2),('fragment_density',0,4),('craters',0,1),('haze',0,4),('stops',-20,20)]:
+    for key,lo,hi in [('roughness',0,2),('fragment_density',0,4),('craters',0,1),('boulders',0,4),('haze',0,4),('stops',-20,20)]:
         if key in p:number(p[key],lo,hi)
     if 'photo' in p:
         checked(p['photo'],'shutter_s fstop iso track')

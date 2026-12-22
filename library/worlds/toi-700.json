@@ -1,0 +1,20 @@
+{
+ "title": "TOI-700",
+ "place": {"ra": 97.0957, "dec": -65.5786, "distance_pc": 31.1},
+ "star": {"radius_sun": 0.421, "teff_k": 3459},
+ "planets": {
+  "b": {"radius_earth": 0.914, "period_d": 9.977219, "a_au": 0.0677, "t0_bjd": 2458880.0993},
+  "c": {"radius_earth": 2.60, "period_d": 16.051137, "a_au": 0.0929, "t0_bjd": 2458821.62181, "color": [0.36, 0.40, 0.44]},
+  "d": {"radius_earth": 1.073, "period_d": 37.42396, "a_au": 0.1633, "t0_bjd": 2458816.9952},
+  "e": {"radius_earth": 0.953, "period_d": 27.80978, "a_au": 0.1340, "t0_bjd": 2458964.8112}
+ },
+ "ground": {"material": "rock", "albedo": [0.17, 0.155, 0.14], "roughness": 0.85, "fragment_density": 0.9, "craters": 0.4},
+ "source": "https://arxiv.org/abs/2301.03617",
+ "credit": "Gilbert et al. 2023, Astrophysical Journal Letters 944, L35",
+ "license": "Facts from the cited paper",
+ "assumptions": [
+  "Tidally locked rotation: the star stands still above longitude 0.",
+  "Circular, coplanar orbits.",
+  "No atmosphere and a basalt-like ground. Neither is known. Planet c is drawn with a pale cloud color because of its size."
+ ]
+}

@@ -257,7 +257,7 @@ class Places(unittest.TestCase):
 
     def test_mistakes_explain_themselves(self):
         for args, hint in [(('jupiter', ['0', '0'], '2027-01-01T00:00Z'), 'solid surface'), (('vulcan',), 'No body called'),
-                           (('moon', ['atlantis'], '2027-01-01T00:00Z', 'earth'), 'apollo11'), (('mars',), '--utc')]:
+                           (('moon', ['atlantis'], '2027-01-01T00:00Z', 'earth'), 'apollo11'), (('trappist-1-e', ['base']), 'LAT EAST')]:
             with self.subTest(args=args), self.assertRaisesRegex(ValueError, hint):
                 place.scene(*args)
 
@@ -303,7 +303,8 @@ class Geometry(unittest.TestCase):
             want = sky.horizons(body, target, lat, east, h*1000, utc, False)
             gap = np.degrees(np.linalg.norm(np.cross(sky.direction(got['az'], got['el']), sky.direction(want['az'], want['el']))))
             with self.subTest(body=body, target=target, utc=utc):
-                self.assertLess(gap, .07)
+                # Pluto and Charon follow from their mutual lock, not from a kernel of their orbits.
+                self.assertLess(gap, .1 if 999 in (body, target) else .07)
                 self.assertAlmostEqual(got['diameter']/want['diameter'], 1, delta=.003)
             compared += 1
         if not compared:

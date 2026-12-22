@@ -9,7 +9,7 @@
    "member": "mpl_toolkits/basemap_data/bmng.jpg",
    "west": -180,
    "encoding": "sRGB",
-   "credit": "NASA Blue Marble Next Generation (Stockli et al. 2005). Clouds are modeled."
+   "credit": "NASA Blue Marble Next Generation (Stockli et al. 2005)."
   },
   "atmosphere_limb": 1
  },
