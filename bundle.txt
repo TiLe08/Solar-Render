@@ -3,6 +3,7 @@ AGENTS.md
 CLAUDE.md
 CONTRIBUTING.md
 README.md
+black_holes/README.md
 black_holes/last_sky/.gitignore
 black_holes/last_sky/README.md
 black_holes/last_sky/check.cpp
@@ -25,6 +26,9 @@ black_holes/lensing/geometry.py
 black_holes/lensing/print.hpp
 black_holes/lensing/render.py
 black_holes/lensing/tic147346546.json
+black_holes/portrait/__init__.py
+black_holes/portrait/kerr.cpp
+black_holes/portrait/portrait.py
 bodies/README.md
 bodies/apophis/body.json
 bodies/ariel/body.json
@@ -84,6 +88,7 @@ bodies/enceladus/body.json
 bodies/enceladus/jets.hpp
 bodies/enceladus/polar.hpp
 bodies/enceladus/scenes/default.json
+bodies/enceladus/scenes/jets-from-space.json
 bodies/eros/body.json
 bodies/europa/body.json
 bodies/europa/scenes/default.json
@@ -124,6 +129,7 @@ bodies/io/pillan/site.json
 bodies/io/pillan/station.json
 bodies/io/pillan/surface.hpp
 bodies/io/scenes/default.json
+bodies/io/scenes/tvashtar.json
 bodies/itokawa/body.json
 bodies/jupiter/body.json
 bodies/mars/body.json
@@ -279,6 +285,8 @@ data/stars/gaia.py
 data/stars/glow.npz
 engine/adopt.py
 engine/aerosol.py
+engine/aurora.cpp
+engine/aurora.py
 engine/bundle.py
 engine/closeup/.gitignore
 engine/closeup/README.md
@@ -296,6 +304,7 @@ engine/closeup/render.py
 engine/closeup/requirements.txt
 engine/closeup/views.json
 engine/cloud.py
+engine/comet.py
 engine/earth/bvh.hpp
 engine/earth/land.hpp
 engine/earth/main.cpp
@@ -312,10 +321,14 @@ engine/imaging.py
 engine/landscape.py
 engine/library.py
 engine/lighting.py
+engine/lights.hpp
+engine/lights.py
 engine/limb.py
 engine/mesh.hpp
 engine/models.py
 engine/place.py
+engine/plume.cpp
+engine/plume.py
 engine/render.cpp
 engine/rock/basics.hpp
 engine/rock/craters.hpp
@@ -391,9 +404,19 @@ guides/earth.md
 guides/ground-scenes.md
 guides/review.md
 guides/science.md
+guides/spectacles.md
 guides/weather.md
 library/README.md
 library/WANTED.md
+library/auroras/curtains.json
+library/auroras/great-storm.json
+library/auroras/quiet-arc.json
+library/auroras/substorm.json
+library/black-holes/amber-giant.json
+library/black-holes/cygnus-x1.json
+library/black-holes/gaia-bh1.json
+library/black-holes/m87.json
+library/black-holes/sgr-a.json
 library/clouds/altocumulus.json
 library/clouds/altostratus.json
 library/clouds/cirrostratus.json
@@ -406,6 +429,13 @@ library/clouds/nimbostratus.json
 library/clouds/stratocumulus.json
 library/clouds/stratus.json
 library/clouds/towering-cumulus.json
+library/comets/hale-bopp.json
+library/comets/halley.json
+library/comets/hyakutake.json
+library/comets/mcnaught.json
+library/comets/neowise.json
+library/comets/siding-spring.json
+library/comets/tsuchinshan-atlas.json
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json
@@ -469,6 +499,10 @@ library/nebulas/eagle.json
 library/nebulas/helix.json
 library/nebulas/orion.json
 library/nebulas/ring.json
+library/plumes/enceladus-jets.json
+library/plumes/pele.json
+library/plumes/prometheus.json
+library/plumes/tvashtar.json
 library/shots.json
 library/weather/dust-storm.json
 library/weather/fair.json
@@ -493,6 +527,7 @@ library/worlds/trappist-1.json
 observations/README.md
 observations/atlas.py
 observations/clouds.py
+observations/comets.py
 observations/earth.py
 observations/ephemeris.py
 observations/galaxy.py
@@ -509,6 +544,7 @@ observations/stars.py
 observations/terrain.py
 observations/weather.py
 observations/worlds.py
+observations/zodiacal.py
 requirements.txt
 solar.py
 tests/closeup/check.cpp
@@ -529,5 +565,6 @@ tests/test_near_sky.py
 tests/test_pillan.py
 tests/test_places.py
 tests/test_render.py
+tests/test_spectacles.py
 tests/test_weather.py
 tests/test_zanclean.py

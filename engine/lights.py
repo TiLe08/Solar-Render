@@ -50,7 +50,7 @@ def aim(g, name, view='landscape', online=False):
     if view == 'detail':
         return dict(az=round((s['az']+.35*((s['tail'][0]-s['az']+180) % 360-180)) % 360, 2), el=round(.65*s['el']+.35*s['tail'][1], 2), hfov=18.)
     turn = (s['tail'][0]-s['az']+180) % 360-180
-    return dict(az=round((s['az']+.5*float(np.clip(turn, -20, 20))) % 360, 2), el=round(max(6., min(60., .5*(s['el']+max(s['el'], s['tail'][1])))), 2), hfov=round(min(75., max(48., 2.2*s['el'])), 1))
+    return dict(az=round((s['az']+.5*float(np.clip(turn, -20, 20))) % 360, 2), el=round(max(6., min(60., .5*(s['el']+max(s['el'], s['tail'][1])))), 2), hfov=round(min(70., max(38., 1.7*s['el'])), 1))
 
 
 def sky(g, cam, w, h, folder, names=(), seed=1, online=False):

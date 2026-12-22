@@ -53,7 +53,8 @@ A disk map takes `url`, `west` (longitude of the left edge), `credit`, and optio
 - With no Sun and no lit planet, the ground is lit by the stars themselves and the camera exposes for the sky.
 - Color is what a camera with daylight white balance records. The eye sees the Milky Way gray, because it is too faint for color vision.
 - Checks: Venus from Washington in 1987 within 0.03 degrees (Meeus). The mean light of the sky is 101 tenth-magnitude stars per square degree, 14 percent above the 89 of Leinert et al. (1998).
-- Limits: zodiacal light, airglow and the green oxygen light of bright nebulas are missing in the sky seen from the solar system. Planet magnitudes assume a diffuse globe.
+- Zodiacal light comes from a model dust cloud (`observations/zodiacal.py`), comets from JPL orbits (`observations/comets.py`).
+- Limits: airglow and the green oxygen light of bright nebulas are missing in the sky seen from the solar system. Planet magnitudes assume a diffuse globe.
 
 ## Skies far from the Sun
 

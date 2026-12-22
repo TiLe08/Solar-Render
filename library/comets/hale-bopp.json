@@ -18,7 +18,7 @@
   "credit": "Total magnitude -0.8 at the end of March 1997. H and n are chosen by hand to give about that"
  },
  "dust": {
-  "share": 0.85,
+  "share": 0.8,
   "beta": [
    0.002,
    1.3
@@ -28,7 +28,7 @@
   "bands": 0.35
  },
  "ion": {
-  "share": 0.09,
+  "share": 0.16,
   "length_au": 0.3,
   "rays": 26
  },

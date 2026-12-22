@@ -3,9 +3,10 @@ import json
 from math import log10
 import re
 
-from engine import models, skies, surface
+from black_holes.portrait import portrait
+from engine import aurora, models, plume, skies, surface
 from engine.bundle import ROOT, inventory
-from observations import atlas, galaxy, worlds
+from observations import atlas, comets, galaxy, worlds
 
 SLUG = re.compile('[a-z0-9]+(-[a-z0-9]+)*')
 MATERIALS = ('rock', 'ice')
@@ -168,6 +169,46 @@ def check_weather(name):
     return q['title']
 
 
+def check_comet(name):
+    c = comets.comets()[name]
+    text(c, 'title')
+    text(c['source'], 'credit', 'url')
+    need(c.get('assumptions'), 'list what is assumed, not measured')
+    o = c['orbit']
+    text(o, 'credit')
+    need(0 < o['q_au'] < 10 and 0 <= o['e'] < 5 and 2.2e6 < o['perihelion_jd'] < 2.7e6, 'check q_au, e and perihelion_jd')
+    p, _ = comets.kepler(o, o['perihelion_jd'])
+    need(abs(sum(x*x for x in p)**.5/o['q_au']-1) < 1e-6, 'the orbit misses its own perihelion')
+    need(0 <= c['dust']['share']+c['ion']['share'] <= 1, 'the shares of dust and ion tail are together at most 1')
+    need(0 < c['dust']['beta'][0] < c['dust']['beta'][1] <= 3, 'beta of the dust goes from small to large')
+    return c['title']
+
+
+def check_aurora(name):
+    p = aurora.check(aurora.preset(name))
+    text(p, 'title')
+    text(p['source'], 'credit', 'url')
+    need(p.get('assumptions'), 'list what is assumed, not measured')
+    return p['title']
+
+
+def check_plume(name):
+    p = plume.check(name)
+    text(p, 'title')
+    text(p['source'], 'credit', 'url')
+    need(p.get('assumptions'), 'list what is assumed, not measured')
+    need(p['body'] in atlas.bodies(), 'body has no folder in bodies')
+    return p['title']
+
+
+def check_hole(name):
+    h = portrait.check(portrait.holes()[name])
+    text(h, 'title', 'words')
+    for s in h['source']+h['assumptions']:
+        need('TODO' not in s, 'fill in source and assumptions')
+    return h['title']
+
+
 def entries():
     yield from (('body', d['key'], check_body) for d in atlas.bodies().values())
     yield from (('model', p.parent.name, check_model) for p in sorted(models.LIBRARY.glob('*/model.json')))
@@ -176,6 +217,10 @@ def entries():
     yield from (('weather', k, check_weather) for k in skies.names(skies.WEATHER))
     yield from (('nebula', k, check_nebula) for k in galaxy.nebulas())
     yield from (('galaxy', k, check_galaxy) for k in galaxy.galaxies())
+    yield from (('comet', k, check_comet) for k in comets.comets())
+    yield from (('aurora', k, check_aurora) for k in aurora.names())
+    yield from (('plume', k, check_plume) for k in plume.plumes())
+    yield from (('hole', k, check_hole) for k in portrait.holes())
     from engine import guide
     yield from (('shot', s['name'], check_shot) for s in guide.shots())
 
@@ -189,6 +234,13 @@ def check_shot(name):
     names = set(solar.SURFACES) | set(atlas.bodies()) | {d['key'] for d in atlas.bodies().values()}
     need(name not in names and not worlds.find(name), 'this name already means a body or a world')
     a = solar.parser().parse_args(solar.shlex.split(s['run']))
+    if a.command == 'blackhole':
+        need(a.argument in portrait.holes(), f'unknown black hole {a.argument}')
+        return s['title']
+    for k in a.plume or []:
+        plume.check(k)
+    if a.aurora:
+        aurora.preset(a.aurora)
     need(a.command in names or worlds.find(a.command) or a.command in solar.studies.NOTES or a.command == 'surface' and a.file and a.file.exists(), f'unknown place {a.command}')
     for m in a.model or []:
         need((models.LIBRARY/m.split(',')[0]/'model.json').exists(), f'unknown model {m}')
@@ -232,6 +284,15 @@ TEMPLATES = dict(
         title='TODO', form='heaps', cover=.3, base_m=1200, thickness_m=1000, cell_m=1900, extinction_per_m=.06, bumps=1.,
         source='TODO address', assumptions=['Shape and place of each cloud are invented'])),
     weather=('library/weather/{}.json', dict(title='TODO', clouds=[dict(type='cumulus', cover=.3)], wind_m_s=4)),
+    aurora=('library/auroras/{}.json', dict(
+        title='TODO', words='', kp=4, sheets=[dict(mlat=6, flux=20, energy_kev=5, width_km=1, folds=1, rays=.7, soft=.35)], veil=.1,
+        source=dict(credit='TODO', url='TODO'), assumptions=['The place, folds and rays of each curtain are random'])),
+    plume=('library/plumes/{}.json', dict(
+        title='TODO', words='', body=501, vents=[[0., 0.]], speed_km_s=.5, spread=.2, angle_deg=40, optical_depth=.1, forward=.4, fine=.5, color=[1., 1., 1.], streams=.6,
+        source=dict(credit='TODO', url='TODO'), assumptions=['TODO'])),
+    blackhole=('library/black-holes/{}.json', dict(
+        title='TODO', words='', kind='disk', mass_suns=10, spin=.7, tilt=75, width=60, distance=60, disk=dict(share_of_limit=.01, outer=30, thickness=.02, depth=12, rough=.7),
+        source=['TODO'], assumptions=['TODO'])),
     nebula=('library/nebulas/{}.json', dict(
         title='TODO', place=dict(ra=0., dec=0., distance_pc=1000.), magnitude=6., radius_pc=1., luminosity_Lsun=3404., oxygen=.4, dust=.4,
         filaments=.3, shell=0, rgb=[1., .13, .27], seed=1, source='TODO address', credit='TODO', assumptions=['TODO'])),
@@ -257,7 +318,7 @@ TEMPLATES['asteroid'] = ('bodies/{}/body.json', dict(
 
 def new(kind, name):
     """Start an entry from a template."""
-    need(kind in TEMPLATES, 'use: new model, world, cloud, weather, nebula, galaxy, body or asteroid, then NAME')
+    need(kind in TEMPLATES, 'use: new model, world, cloud, weather, nebula, galaxy, aurora, plume, blackhole, body or asteroid, then NAME')
     need(name and SLUG.fullmatch(name), 'use a short lower-case name with hyphens')
     where, content = TEMPLATES[kind]
     path = ROOT/where.format(name)

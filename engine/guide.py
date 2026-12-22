@@ -48,7 +48,7 @@ def index():
         c = aurora.preset(k)
         yield 'aurora', k, c['title']+' '+c.get('words', '')+' aurora northern southern lights polar', c['title'], f'add --aurora {k} to an earth landscape at night'
     for k, c in plume.plumes().items():
-        yield 'plume', k, c['title']+' '+c.get('words', '')+' volcano eruption plume geyser jet', c['title'], f"python solar.py {c['body']} --plume {k} --online"
+        yield 'plume', k, c['title']+' '+c.get('words', '')+' volcano eruption plume geyser jet', c['title'], f"python solar.py {known[c['body']]['key']} --plume {k} --online"
     for p in sorted(models.LIBRARY.glob('*/model.json')):
         m = json.loads(p.read_text(encoding='utf-8'))
         yield 'model', p.parent.name, m['title']+' '+m.get('words', '')+' 3d model', f"{m['title']}, {m['size_m'][1]:g} m long", f'add --model {p.parent.name}'
@@ -103,6 +103,27 @@ def origin(model):
     return json.loads(path.read_text(encoding='utf-8'))['source'] if path.exists() else ''
 
 
+def lights_evidence(meta, real, model, sources):
+    """What the captions say about comets, aurora, plumes and zodiacal light."""
+    from observations import comets
+    for c in meta.get('comets') or []:
+        q = comets.comets()[c['name']]
+        real.append(f"Place of {q['title']} in the sky and direction of its tails, from its orbit by JPL")
+        model += [f"{q['title']}: {x}" for x in [*q['assumptions'], q['brightness']['credit']]]
+        sources.append(f"{q['orbit']['credit']}. {q['source']['url']}")
+    a = meta.get('aurora')
+    if a:
+        real.append('Direction and tilt of the auroral rays, from the dipole of the magnetic field')
+        model += ['The aurora. It is a chosen kind, not a record of that night', *a['assumptions']]
+        sources.append(f"{a['source']['credit']}. {a['source']['url']}")
+    for q in (meta.get('plumes') or {}).values():
+        model += [f"{q['title']}: {x}" for x in q['assumptions']]
+        sources.append(f"{q['source']['credit']}. {q['source']['url']}")
+    stars = meta.get('stars') or (meta.get('sky_objects') or {}).get('stars') or {}
+    if stars.get('zodiacal_light'):
+        model.append('Zodiacal light: '+stars['zodiacal_light'])
+
+
 def notes(plan, meta, report, command):
     """Caption and evidence for one picture, ready to hand over."""
     p, g, cam = plan['scene'], plan['geometry'], plan['camera']
@@ -135,6 +156,7 @@ def notes(plan, meta, report, command):
         if m.get('modeled_blocks'):
             model.append(f"The places and shapes of {m['modeled_blocks']} blocks on {m['name']}. How many there are of each size is measured")
             sources.append(f"Blocks on {m['name']}: {m['blocks_credit']}")
+    lights_evidence(meta, real, model, sources)
     for s in meta.get('sky_models') or []:
         if s.get('map'):
             sources.append(f"Map of {known.get(s['id'], {}).get('name', s['id'])}: {known.get(s['id'], {}).get('disk', {}).get('map', {}).get('credit', 'see image.json')}")
@@ -178,6 +200,7 @@ def earth_notes(meta, report, command):
     sources = [f"{s['credit'].rstrip('.')}. {s['products'][0]['url'] if s.get('products') else s.get('url', '')}" for s in land['sources']]
     if w.get('source'):
         sources.append(f"{w['source']['credit']}. {w['source']['url']}")
+    lights_evidence(meta, real, model, sources)
     sources += [f"Model {m['name']}: {m['credit']}" for m in meta.get('placed_models') or []]
     lines = [f"# Earth, {g['utc']}", '',
              f"Latitude {g['lat']:.4f}, east longitude {g['east']:.4f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide. "

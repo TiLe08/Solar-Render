@@ -138,5 +138,17 @@ def fetch(designation, date):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) != 4:
+        sys.exit('Use: python -m observations.comets NAME "C/2020 F3" 2020-07-06, with a date near the perihelion')
     name, designation, date = sys.argv[1:4]
-    print(json.dumps(dict(orbit=fetch(designation, date)), indent=1))
+    path = FOLDER/(name+'.json')
+    if not re.fullmatch('[a-z0-9]+(-[a-z0-9]+)*', name) or path.exists():
+        sys.exit(f'{name} exists already or is not a lower-case name with hyphens')
+    path.write_text(json.dumps(dict(
+        title=f'Comet {name.title()}, {designation}', words='', orbit=fetch(designation, date),
+        brightness=dict(H=6., n=4, forward=False, credit='H and n are chosen by hand'),
+        dust=dict(share=.88, beta=[.002, 1.6], days=30, speed_km_s=.35, bands=0), ion=dict(share=.08, length_au=.2, rays=18),
+        source=dict(credit='NASA/JPL Horizons', url='https://ssd.jpl.nasa.gov/horizons/'),
+        assumptions=['Sizes, speeds and release times of the dust are typical values, not a fit to this comet', 'Rays of the gas tail have random places',
+                     'A steady solar wind of 400 km/s']), indent=1)+'\n', encoding='utf-8')
+    print(f'Wrote {path.relative_to(ROOT)}. Compare its brightness and tails with photographs, then run: python solar.py check {name}')

@@ -489,7 +489,7 @@ def draw(q, out, online=False):
         raise ValueError('Non-finite output')
     white = adapt(stats) if not p.get('linear') else np.ones(3, 'f')
     a = a*white
-    exposure = expose(a)*2**p.get('stops', 0)
+    exposure = expose(a, .38 if polar else .11 if asked and seen else 0)*2**p.get('stops', 0)
     if p.get('linear'):
         np.save(out.with_suffix('.npy'), a*exposure)
     info = PngImagePlugin.PngInfo()
@@ -506,15 +506,18 @@ def draw(q, out, online=False):
                          'Amount of haze, unless the scene sets aod', 'Waves, from wind speed only', 'Camera response'])
 
 
-def expose(a):
-    """Meter like a camera: middle gray for the frame, but keep the bright parts in range."""
+def expose(a, show=0):
+    """Meter like a camera: middle gray for the frame, but keep the bright parts in range.
+
+    show: for a light in a dark sky, how bright its best parts come out at least. Photographers leave the shutter open for it.
+    """
     y = a@np.array([.2126, .7152, .0722], 'f')
     y = np.maximum(y, 1e-12)
     top = float(np.percentile(y, 97))
     gray = float(np.exp(np.log(np.clip(y, top*1e-4, top*2)).mean()))
     # A night picture stays dark, or it would pass for a day.
     key = .012+.198*float(np.clip((np.log10(top)+8.3)/5.3, 0, 1))**1.3
-    return min(key/gray, 1.7*key/.21/top)
+    return max(min(key/gray, 1.7*key/.21/top), show/top)
 
 
 def adapt(stats):

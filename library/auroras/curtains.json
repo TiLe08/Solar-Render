@@ -5,30 +5,30 @@
  "sheets": [
   {
    "mlat": 5.2,
-   "flux": 16,
+   "flux": 75,
    "energy_kev": 5,
    "width_km": 0.9,
    "folds": 1,
    "rays": 0.7,
-   "soft": 0.35
+   "soft": 0.2
   },
   {
    "mlat": 5.9,
-   "flux": 9,
+   "flux": 45,
    "energy_kev": 4,
    "width_km": 0.8,
    "folds": 1.1,
    "rays": 0.8,
-   "soft": 0.4
+   "soft": 0.25
   },
   {
    "mlat": 7.2,
-   "flux": 6,
+   "flux": 30,
    "energy_kev": 4,
    "width_km": 1.2,
    "folds": 0.8,
    "rays": 0.6,
-   "soft": 0.4
+   "soft": 0.25
   }
  ],
  "veil": 0.12,
