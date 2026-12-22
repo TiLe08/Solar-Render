@@ -60,6 +60,7 @@ mesh::Scene models;
 V beam{1,1,1};
 double craters=0;          // Abundance of modeled impact craters below the elevation grid.
 bool overcast=false;       // Dense atmosphere: no visible Sun or sky objects, light from the whole dome.
+bool ambient=false;        // The same dome light under a clear black sky: starlight only.
 V veil{};double sight=1e30; // Dome color and the distance over which contrast drops to 1/e.
 struct SkyBody{int kind;V dir,light,pole,color;double d,a,b,r1,r2,strength;
  double band=1;V prime{},ninety{};int w=0,h=0;vector<float> map{};
@@ -243,16 +244,32 @@ V surface(V d,double t,V sun){
 struct DiskCount { unsigned long long all=0, clear=0, lit=0; };
 // Count the actual subpixel rays, including those blocked by solid foreground.
 // Objects are serialized far to near. Only the last opaque hit is visible.
-V sky(V d,DiskCount *counts,bool foreground){
+// Light of unresolved stars, in galactic coordinates.
+struct Glow {
+ int w=0,h=0;vector<float> map;V color,x,y,z;
+ V at(V d)const{
+   if(!w)return {};
+   double u=(atan2(d.dot(y),d.dot(x))/(2*PI)+1)*w-.5,v=clamp((asin(clamp(d.dot(z),-1.,1.))/PI+.5)*h-.5,0.,h-1.001);
+   int i=int(u),j=int(v);u-=i;v-=j;
+   auto g=[&](int a,int b){return double(map[size_t(b)*w+a%w]);};
+   return color*mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);
+ }
+} glow;
+// Share of light from outside that a thin dusty atmosphere lets through.
+double clear(V d){return haze>0?exp(-.25*haze/(max(0.,d.z)+.03)):1;}
+struct Star {V dir,light;};
+vector<Star> stars;
+V sky(V d,DiskCount *counts,bool foreground,V behind={}){
  int owner=-1;
  bool illuminated=false;
- if(overcast)return veil*(.86+.14*exp(-3*max(0.,d.z)));
+ if(overcast&&!ambient)return veil*(.86+.14*exp(-3*max(0.,d.z)));
  double ca=sun.dot(d);
  V col=hue*(smooth(sun.z*8)*haze*(.003+.040*exp(-abs(d.z)*15)+.014*pow(max(0.,ca),12)));
  if(haze>.6){
    double optical=1-exp(-haze*.7);
    col=col+hue*(smooth(8*sun.z)*optical*(.135+.11*exp(-abs(d.z)*4)+.29*pow(max(0.,ca),12)));
  }
+ col=col+behind;
  if(ca>cos(max(solarRad,px*.62)))col=beam*(1/max({beam.x,beam.y,beam.z}))*(80*min(1.,sq(solarRad/(px*.62))));
  for(size_t index=0;index<planets.size();index++){
    const auto &p=planets[index];
@@ -412,14 +429,14 @@ V solarSample(V x,V y,int q,uint32_t index,V sun,double solarRad){
  double a=2*PI*(q*.61803398875+rnd(index^0x83a44c63u));
  return sun*z+(x*cos(a)+y*sin(a))*sqrt(max(0.,1-z*z));
 }
-V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground){
+V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
  double t=trace(d);
  auto hit=clasts.trace({0,0,eye},d,t>0?t:1.e20);
  auto solid=models.trace({0,0,eye},d,hit.index>=0?hit.t:t>0?t:1.e20);
  bool foreground=t>=0||hit.index>=0||solid.index>=0;
  ground+=foreground;
  V col{};
- if(!foreground||!planets.empty())col=sky(d,counts,foreground);
+ if(!foreground||!planets.empty())col=sky(d,counts,foreground,behind);
  if(overcast)sun={0,0,1};
  if(solid.index>=0){
    t=solid.t;
@@ -454,7 +471,7 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground){
        return false;
      });
  }else if(t>=0)col=surface(d,t,sun);
- if(overcast && t>0)col=mix(veil*.86,col,exp(-t/sight));
+ if(overcast && !ambient && t>0)col=mix(veil*.86,col,exp(-t/sight));
  if(haze>0 && !overcast){
    double path=t>0?min(1.,t/32000):1.;
    double m=max(.0,d.z);
@@ -464,6 +481,43 @@ V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground){
  }
  for(auto &f:features)if(f.kind==0)col=plume(col,d,t>0?t:1.e10,f);
  return col;
+}
+// Add stars as points of light. Terrain, rocks, models, planets, rings and plumes in front of
+// each one are found by asking what a white background would contribute in its direction.
+void scatterStars(vector<float> &out,V F,V right,V up,V sun){
+ constexpr int far=24;
+ vector<V> seen(stars.size());vector<double> x(stars.size()),y(stars.size());
+ #pragma omp parallel for schedule(dynamic,64)
+ for(size_t i=0;i<stars.size();i++){
+   V d=stars[i].dir;double c=d.dot(F);
+   if(c<=.02)continue;
+   x[i]=.5*W+d.dot(right)/c/px;y[i]=.5*H-d.dot(up)/c/px;
+   if(x[i]<-far||y[i]<-far||x[i]>W+far||y[i]>H+far)continue;
+   vector<DiskCount> unused(planets.size());unsigned long long none=0;
+   V open=pixel(d,sun,unused.data(),none,white)-pixel(d,sun,unused.data(),none,{});
+   // A pixel at the edge of a flat sensor covers less sky.
+   seen[i]=stars[i].light*open*(clear(d)*expos/(px*px*c*c*c));
+ }
+ // Lens: 97 percent of the light in a sharp core, 3 percent in a wide halo.
+ for(size_t i=0;i<stars.size();i++){
+   double top=max({seen[i].x,seen[i].y,seen[i].z});
+   if(top<1e-5)continue;
+   int n=top>.5?far:3,cx=int(floor(x[i])),cy=int(floor(y[i]));
+   for(int part=0;part<2;part++){
+     auto weight=[&](int a,int b){
+       double r2=sq(a+.5-x[i])+sq(b+.5-y[i]);
+       return part?pow(1+r2/3,-1.6):exp(-r2/(2*.5*.5));
+     };
+     int m=part?n:3;double sum=0;
+     for(int b=cy-m;b<=cy+m;b++)for(int a=cx-m;a<=cx+m;a++)sum+=weight(a,b);
+     for(int b=max(0,cy-m);b<=min(H-1,cy+m);b++)for(int a=max(0,cx-m);a<=min(W-1,cx+m);a++){
+       V add=seen[i]*(weight(a,b)/sum*(part?.03:.97));
+       double peak=max({add.x,add.y,add.z});
+       if(peak>1)add=mix(add,white*peak,1-1/sqrt(peak)); // Full pixels of a sensor turn white.
+       size_t k=(size_t(b)*W+a)*3;out[k]+=add.x;out[k+1]+=add.y;out[k+2]+=add.z;
+     }
+   }
+ }
 }
 double readnum(){double a;if(scanf("%lf",&a)!=1)exit(4);return a;}
 V readv(){return {readnum(),readnum(),readnum()};}
@@ -502,6 +556,16 @@ int extend(string folder,V &key,double &keyRad){
      models.faces.push_back({a,b-a,c-a,{q[9],q[10],q[11]},q[12]});
      anchors.push_back({q[13],q[14],0});
    }
+ }
+ ambient=readnum()>0;
+ int points=readnum();
+ if(points){
+   vector<float> raw(size_t(points)*6);
+   if(!load(folder+"/stars",raw.data(),raw.size()*4))return 9;
+   for(int i=0;i<points;i++){float *q=&raw[size_t(i)*6];stars.push_back({{q[0],q[1],q[2]},{q[3],q[4],q[5]}});}
+   glow.w=readnum();glow.h=readnum();glow.color=readv();glow.x=readv();glow.y=readv();glow.z=readv();
+   glow.map.resize(size_t(glow.w)*glow.h);
+   if(!load(folder+"/glow",glow.map.data(),glow.map.size()*4))return 9;
  }
  return 0;
 }
@@ -562,11 +626,13 @@ int main(int argc,char**argv){
      }else if(spp>1){u=fmod(u+rnd(j*W+i),1.);v=fmod(v+rnd((j*W+i)^0xcd12a13),1.);}
      V d=(F+right*((i+u-.5*W)*px)+up*((.5*H-j-v)*px)).unit();
      auto counts=planets.empty()? nullptr : &rows[j*planets.size()];
-     col=col+pixel(d,solarSample(axisX,axisY,q,j*W+i,key,keyRad),counts,ground[j]);
+     V behind=glow.w?glow.at(d)*clear(d):V{};
+     col=col+pixel(d,solarSample(axisX,axisY,q,j*W+i,key,keyRad),counts,ground[j],behind);
    }
    col=col*(expos/spp);
    int k=(j*W+i)*3;out[k]=col.x;out[k+1]=col.y;out[k+2]=col.z;
  }
+ if(!stars.empty())scatterStars(out,F,right,up,key);
  if(argc>=4){
    FILE* stats=fopen(argv[3],"w");if(!stats)return 5;
    unsigned long long total=0;

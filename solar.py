@@ -68,7 +68,9 @@ def visit(args):
         name,*rest=text.split(',')
         numbers=[float(x) for x in rest]
         models.append(dict(name=name,**dict(zip(('east','north','az','scale'),numbers))))
-    return place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,models,args.online)
+    p=place.scene(args.name,args.at,args.utc,args.look,args.also or (),args.view or 'landscape',args.lens,models,args.online)
+    if args.stops is not None:p['stops']=args.stops
+    return p
 
 
 def advice(p, online):
@@ -101,7 +103,8 @@ def surface_plan(p, online):
         t.setdefault('id',g['parent'])
         # Fetch now what the renderer will need, so that rendering itself runs offline.
         run.chart_for(t,cam,p.get('width',640),air,online)
-    light=run.lighting.resolve(g,{},air)
+    heaven=run.night_sky(g,p,air,online)
+    light=run.lighting.resolve(g,{},air,heaven and heaven['ambient'])
     ground=None
     notes=[]
     if p.get('terrain')=='auto':
@@ -153,7 +156,7 @@ def plan(args):
     model=read(args.file) if args.file else None
     if args.file and not isinstance(model,dict):
         raise ValueError('Expected one JSON object. Use run.py for batches.')
-    placing=any((args.at,args.utc,args.look,args.lens,args.model,args.also))
+    placing=any((args.at,args.utc,args.look,args.lens,args.model,args.also,args.stops is not None))
     if not placing and name in studies.NOTES:
         if any((args.size,args.target,args.strict,args.linear,args.view,quality=='standard')):
             raise ValueError('Studies have dedicated settings. Use preview or final and see '+studies.guide(name))
@@ -226,6 +229,13 @@ def summary(p):
             f"az/el/fov {cam['az']:.1f}/{cam['el']:.1f}/{cam['hfov']:.1f}°"+(' | '+sky if sky else ''))
 
 
+def starlight(meta):
+    if not meta.get('stars'):
+        return ''
+    n=meta['stars']['bright_enough_in_frame']
+    return f' | {n} stars bright enough to show' if n else ' | exposure too short for stars, as in a real photo. --stops 11 shows them over a burnt-out ground'
+
+
 def check_pixels(path):
     import numpy as np
     from PIL import Image
@@ -252,7 +262,7 @@ def review(p, stats, meta):
             hit=next(t for t in audit['targets'] if t['id']==target['target'])
             if hit['blocked_fraction']:
                 warnings.append('target occluded')
-            if hit['sunlit_pixel_equivalent']<4:
+            if hit['sunlit_pixel_equivalent']<4 and target['target'] not in p['light'].get('eclipsed_by',[]):
                 warnings.append('target under four sunlit pixels')
             if target['view']=='landscape' and audit['ground_fraction']<.02:
                 warnings.append('under 2% foreground')
@@ -329,7 +339,7 @@ def run_job(args,p):
                 raise ValueError('No images produced')
             write(stage/'plan.json',p)
             warnings=review(p,stats,meta)
-            report=dict(key=key,summary=summary(p),images=stats,review=warnings,
+            report=dict(key=key,summary=summary(p)+starlight(meta),images=stats,review=warnings,
                         elapsed_s=round(time.monotonic()-start,2),versions=versions,
                         toolkit_sha256=hashlib.sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest(),
                         files={f.name:digest(f) for f in stage.iterdir() if f.is_file()})
@@ -364,6 +374,7 @@ def main():
     q.add_argument('--also',nargs='+',metavar='BODY',help='more sky objects to draw')
     q.add_argument('--lens',nargs=3,type=float,metavar=('AZ','EL','HFOV'),help='aim the camera by hand')
     q.add_argument('--model',action='append',metavar='NAME,EAST,NORTH,AZ',help='stand a library model on the ground')
+    q.add_argument('--stops',type=float,help='expose longer (+) or shorter (-) than automatic, in factors of two')
     q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
     q.add_argument('--days',type=float,default=180.)
     q.add_argument('--size',nargs=2,type=int,metavar=('W','H'))

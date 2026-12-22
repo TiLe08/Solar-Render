@@ -14,8 +14,8 @@ from datetime import datetime
 import numpy as np
 from PIL import Image
 
-from engine import library, lighting, models, place, run
-from observations import atlas, ephemeris, raster, shape, sky, worlds
+from engine import library, lighting, models, place, run, view
+from observations import atlas, ephemeris, raster, shape, sky, stars, worlds
 from observations.remote import Offline
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -308,6 +308,76 @@ class Geometry(unittest.TestCase):
             compared += 1
         if not compared:
             self.skipTest('no cached kernels')
+
+
+class Stars(unittest.TestCase):
+    def at(self, lat, east, utc, ra, dec):
+        """Azimuth and altitude on Earth of a J2000 position."""
+        g = dict(body=399, lat=lat, east=east, utc=utc)
+        *_, local = stars.orientation(g)
+        r, d = np.radians([ra, dec])
+        v = local@[np.cos(d)*np.cos(r), np.cos(d)*np.sin(r), np.sin(d)]
+        return np.degrees(np.arctan2(v[0], v[1])) % 360, np.degrees(np.arcsin(v[2]))
+
+    def test_published_altitude_and_azimuth(self):
+        # Meeus, Astronomical Algorithms, example 13.b: Venus from Washington, 1987 April 10, 19:21 UT.
+        # Apparent place of date 347.3193, -6.7199, moved here to J2000 by its precession.
+        az, alt = self.at(38.92139, 282.93444, '1987-04-10T19:21Z', 347.4830, -6.6504)
+        self.assertAlmostEqual(alt, 15.1249, delta=.03)
+        self.assertAlmostEqual(az, 68.0337+180, delta=.03)
+
+    def test_catalog_holds_the_known_bright_stars(self):
+        p, _, magnitude, color = stars.catalog()
+        for name, ra, dec, v, bv in (('Sirius', 101.287, -16.716, -1.44, .01), ('Vega', 279.235, 38.784, .03, .0),
+                                     ('Betelgeuse', 88.793, 7.407, .45, 1.6), ('Polaris', 37.955, 89.264, 1.97, .6)):
+            r, d = np.radians([ra, dec])
+            i = np.argmax(p@[np.cos(d)*np.cos(r), np.cos(d)*np.sin(r), np.sin(d)])
+            near = np.where(p@p[i] > np.cos(np.radians(.02)))[0]
+            i = near[np.argmin(magnitude[near])]
+            with self.subTest(star=name):
+                self.assertAlmostEqual(magnitude[i], v, delta=.02)
+                self.assertAlmostEqual(color[i], bv, delta=.25)
+        self.assertAlmostEqual((magnitude < 6.5).sum(), 8785, delta=400)
+
+    def test_unresolved_light_matches_the_published_mean(self):
+        with np.load(stars.FOLDER/'glow.npz') as f:
+            glow = 2**(f['log']/20.)
+        area = np.cos(np.radians((np.arange(360)+.5)/2-90))
+        *_, magnitude, _ = stars.catalog()
+        total = (glow.mean(1)*area).sum()/area.sum()+(10**(-.4*(magnitude-10))).sum()/41252.96
+        self.assertAlmostEqual(total, 89, delta=5)  # Leinert et al. 1998, 577 nW/m2/sr at 0.55 um
+
+    def test_star_colors(self):
+        red, sun, blue = stars.rgb([1.6, .65, -.2])
+        self.assertGreater(red[0], 1.5*red[2])
+        self.assertGreater(blue[2], 1.2*blue[0])
+        np.testing.assert_allclose(sun, 1, atol=.06)
+
+    def test_exposure_decides_and_terrain_hides(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = view.build(Path(d))
+            g = dict(site='custom', station=0, lat=0., east=0., radius=1737400., utc='2027-01-01T00:00Z', body=301, parent=399,
+                     vent_xy_m=None, planet=None, targets=[], sun=dict(az=90., el=-40., au=1., diameter=.53))
+            up, down = sky.direction(12., 20.), sky.direction(12., -6.)
+            heaven = dict(rows=np.array([[*up, 1e-8, 1e-8, 1e-8], [*down, 1e-6, 1e-6, 1e-6]], 'f'), glow=np.full((4, 8), 1e-9, 'f'),
+                          glow_rgb=np.ones(3), axes=np.eye(3), ambient=np.full(3, 1e-9), report={})
+            p = dict(width=200, height=160, spp=1, profile='classic', linear=True, stars=True, exposure='auto', fragment_density=0,
+                     camera=dict(az=0., el=10., hfov=60.))
+            with mock.patch.object(stars, 'sky', lambda *_: heaven):
+                info = view.draw(g, p, exe, Path(d)/'night.png')
+                self.assertEqual(info['light']['kind'], 'starlight')
+                a = np.load(Path(d)/'night.npy')[..., 1]
+                # The star stands where the camera geometry puts it, and the one below ground is absent.
+                j, i = np.unravel_index(np.argmax(a), a.shape)
+                f, r, u = sky.direction(0, 10), sky.direction(90, 0), sky.direction(0, 100)
+                k = 2*np.tan(np.radians(30))/200
+                self.assertAlmostEqual(i+.5, 100+up@r/(up@f)/k, delta=.6)
+                self.assertAlmostEqual(j+.5, 80-up@u/(up@f)/k, delta=.6)
+                self.assertLess(a[120:].max(), .5*a[:60].mean()+.02)
+                g['sun'].update(el=40.)
+                view.draw(g, p, exe, Path(d)/'day.png')
+                day = np.load(Path(d)/'day.npy')[..., 1]
+                self.assertLess(day[:60].max(), 1e-3)  # Too faint beside sunlit ground.
 
 
 if __name__ == '__main__':

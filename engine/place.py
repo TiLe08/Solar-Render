@@ -84,6 +84,8 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
     else:
         p['camera'] = dict(az=0., el=2., hfov=70.)
     p.update(ground, exposure='auto')
+    if not air:
+        p['stars'] = True
     if 'elevation' in d or 'shape' in d:
         p['terrain'] = 'auto'  # Measured where the archive has data, else synthetic with a warning.
     if models:

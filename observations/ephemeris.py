@@ -173,9 +173,9 @@ class Ephemeris:
         p, v = self.state(9, et)
         return p+at(et), v+(at(et+60)-at(et-60))/120
 
-    def frame(self, body, et):
+    def frame(self, body, et, precise=True):
         """Rotation from ICRF to the body-fixed, planetocentric, east-positive frame."""
-        if body == 301 and -1.57e9 < et < 1.57e9:
+        if precise and body == 301 and -1.57e9 < et < 1.57e9:
             k = self.kernel(MOON)
             phi, theta, psi = k.evaluate(k.segments[0], et)[0]
             pa = rotate(2, psi)@rotate(0, theta)@rotate(2, phi)
