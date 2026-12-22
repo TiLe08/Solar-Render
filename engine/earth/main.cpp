@@ -7,6 +7,7 @@
 #include "stones.hpp"
 #include "../lights.hpp"
 #include "soil.hpp"
+#include "limb.hpp"
 #include <iostream>
 #include <unistd.h>
 #include <map>
@@ -41,6 +42,7 @@ lights::Layer distant,before; // Comets behind the Moon, aurora in front of ever
 V bare(V d,bool disks);
 // Planets and moons as globes: gas giants with clouds and haze, or bare rock. Nearest first.
 struct Globe{V dir,pole,color;float size,squash=0;bool gas=false;};vector<Globe> globes;V globeLight;float starPower=1;bool shine=false;int chartW=0,chartH=0;vector<float> chart;
+limb::Edge edge; // Set while the star is behind the planet or close to its edge.
 float ownMoon=0; // Radius of the moon under our feet, in units of the distance to its planet.
 // Share of a disk of radius a that a disk of radius b hides, their centers s apart.
 float hidden(float a,float b,float s){
@@ -65,11 +67,17 @@ bool globe(V d,V &col){
    // Light seeps a little past the terminator of a deep atmosphere.
    float s=.045f,soft=mu0>4*s?mu0:s*log1p(exp(mu0/s));float deep=soft/(soft+mu);
    col=paint*(1.55f*soft*deep+.25f*soft);
+   if(edge.on())return col={},true; // The far side is dark. Its rim has a model of its own.
    float w=d.dot(globeLight),gg=.68f,hg=(1-gg*gg)/pow(1+gg*gg-2*gg*w,1.5f),tau=.05f; // Thin haze above the clouds scatters forward.
    col+=V{.97f,.98f,1.f}*(.25f*hg*deep*(1-exp(-tau*(1/mu+1/max(.02f,soft)))));
    col=col*day;return true;
  }
  return false;
+}
+// Height in km of a ray above the clouds of the nearest gas giant, and the direction straight up at that point.
+double above(V d,V &up){
+ for(auto &g:globes)if(g.gas){float k=1/(1-g.squash)-1;auto fit=[&](V v){return v+g.pole*(v.dot(g.pole)*k);};V m=fit(g.dir),q=fit(d).unit(),n=q*m.dot(q)-m;double r=sqrt(double(n.dot(n))),R=sin(g.size);up=fit(n).unit();return (r/R-1)*edge.R;}
+ return 1e9;
 }
 // What lies beyond the air and the clouds.
 V space(V d,bool disks){
@@ -81,9 +89,11 @@ V bare(V d,bool disks){
  auto offset=[&](V to,float squash){V up=(V{0,0,1}-to*to.z).unit(),side=to.cross(up);return array<float,2>{d.dot(side),d.dot(up)/squash};};
  if(distant.on){auto l=distant.at(d.x,d.y,d.z);c+=V{float(l.r),float(l.g),float(l.b)};}
  if(!disks)return c;
+ V rim{},pass{1,1,1};
+ if(edge.on()){V up;double h=above(d,up);if(h>=0&&h<edge.top){rim=edge.light(h,asin(clamp(globeLight.dot(up),-1.f,1.f)),d.dot(globeLight))*atmosphere.tint*starPower;pass=edge.through(h);c=c*pass;}}
  if(sunUp&&d.dot(sunDir)>.9998f){
    auto q=offset(sunDir,sunSquash);float r=hypot(q[0],q[1])/sunSize;
-   if(r<1)c+=atmosphere.tint*(starPower/sq(sunSize)*(1-.6f*(1-sqrt(1-r*r)))/.8f);
+   if(r<1)c+=pass*atmosphere.tint*(starPower/sq(sunSize)*(1-.6f*(1-sqrt(1-r*r)))/.8f);
  }
  if(moon.on&&d.dot(moon.dir)>.9998f){
    auto q=offset(moon.dir,moon.squash);float r=hypot(q[0],q[1])/moon.size;
@@ -101,7 +111,7 @@ V bare(V d,bool disks){
      c=col*(mu0>0?(.4f*mu0+1.2f*mu0/(mu0+mu)):0.f)+col*.00012f;
    }
  }
- return c;
+ return c+rim;
 }
 // Statistics of a wind-driven sea, Cox and Munk 1954. Long waves are drawn, short ones stay a spread of slopes.
 void makeWaves(){
@@ -523,6 +533,15 @@ int main(int argc,char**argv){
  {auto &q=conf["globes"];for(size_t i=0;i+11<q.size();i+=12)globes.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),V{float(q[i+3]),float(q[i+4]),float(q[i+5])}.unit(),{float(q[i+6]),float(q[i+7]),float(q[i+8])},float(q[i+9]),float(q[i+10]),q[i+11]>0});}
  if(!globes.empty()){globeLight=vec("globe_light").unit();ownMoon=num("own_moon",0);chartW=num("chart_w",0);chartH=num("chart_h",0);if(chartW)chart=load<float>("chart",size_t(chartW)*chartH*3);}
  starPower=num("star_power",1);
+ if(num("edge_radius",0)>0){
+   edge.make(num("edge_radius",0),num("edge_scale",25),num("edge_bar",.5),num("edge_haze",1),sunSize);
+   // The rim as a lamp: its light summed around the disk.
+   const Globe &g=*find_if(globes.begin(),globes.end(),[](auto &a){return a.gas;});V a,b,all{},mid{};basis(g.dir,a,b);const int n=2880,m=60;float most=g.size*(1+edge.top/edge.R)*1.001f,least=g.size*(1-g.squash)*.998f;
+   for(int i=0;i<n;i++){float p=2*PI*(i+.5f)/n;V side=a*cos(p)+b*sin(p),up;
+     float lo=least,hi=most;for(int k=0;k<24;k++){float r=.5f*(lo+hi);(above((g.dir*cos(r)+side*sin(r)).unit(),up)<0?lo:hi)=r;} // Where the clouds end in this direction.
+     float wide=g.size*edge.top/edge.R;for(int j=0;j<m;j++){float r=hi+wide*(j+.5f)/m;V d=(g.dir*cos(r)+side*sin(r)).unit();double h=above(d,up);V c=edge.light(h,asin(clamp(globeLight.dot(up),-1.f,1.f)),d.dot(globeLight))*(wide/m*sin(r)*2*PI/n);all+=c;mid+=d*luma(c);}}
+   all=all*(starPower/PI);float power=luma(all);printf("rim_light %.6g\n",power);if(power>1e-8f)sources.push_back({mid.unit(),power,.03f,all*(1/power)});
+ }
  if(num("shine",0)>0&&!globes.empty()){ // By night the lit planet is the lamp. Its light is the sum over its disk.
    const Globe &g=*max_element(globes.begin(),globes.end(),[](auto &a,auto &b){return a.size<b.size;});V a,b,all{},mid{};basis(g.dir,a,b);const int n=160;
    for(int j=0;j<n;j++)for(int i=0;i<n;i++){float u=((i+.5f)/n*2-1)*g.size*1.02f,v=((j+.5f)/n*2-1)*g.size*1.02f;V d=(g.dir+a*u+b*v).unit(),c;if(!globe(d,c))continue;all+=c;mid+=d*luma(c);}
@@ -591,6 +610,7 @@ int main(int argc,char**argv){
    for(size_t i=0;i<stars.size();i++){
      V d=stars[i].dir;float c=d.dot(F);if(c<.05f||d.z<-.01f)continue;
      x[i]=.5f*W+d.dot(right)/c/px;y[i]=.5f*H-d.dot(up)/c/px;if(x[i]<-4||y[i]<-4||x[i]>W+4||y[i]>H+4)continue;
+     {V u;if(edge.on()&&above(d,u)<0)continue;if(!edge.on()&&!globes.empty()&&globe(d,u))continue;} // Behind the planet.
      Seen s;if(look(eye,d,far_,s,false))continue;
      float t=1;if(!deck.layers.empty())t=deck.march(eye,d,1e9,.5f,1).through;if(falling)t*=damp.march(eye,d,1e9,.5f).through;
      V L,T;veil.find(x[i],y[i],1e7,L,T);seen[i]=stars[i].light*T*(t/(px*px*c*c*c));shown++;

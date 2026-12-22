@@ -57,8 +57,11 @@ class Sky(unittest.TestCase):
             self.assertAlmostEqual(b[k]['el'], a[k]['el'], places=6)
 
     def test_hidden_star(self):
-        with self.assertRaisesRegex(ValueError, 'hides'):
-            exomoon.sky_at(EMBER, 0, 88, 2)
+        self.assertEqual(exomoon.sky_at(EMBER, 0, 88, 2)['star']['visible'], 0)
+        self.assertEqual(exomoon.sky_at(EMBER, 60, 45, 2)['star']['visible'], 1)
+        share = [exomoon.sky_at(EMBER, 60, 45, el)['star']['visible'] for el in (17.2, 16.9, 16.7, 16.5, 16.2)]
+        self.assertEqual(share, sorted(share))
+        self.assertTrue(0 < share[2] < 1, share)
 
 
 class Scenes(unittest.TestCase):
@@ -125,6 +128,30 @@ class Scenes(unittest.TestCase):
         x, y = 100+point@r/(point@f)/k, 100-point@np.cross(r, f)/(point@f)/k
         around = [a[int(y+16*np.sin(t)), int(x+16*np.cos(t))] for t in np.arange(0, 6.2, .8)]
         self.assertLess(a[int(y), int(x)], .4*np.median(around))
+
+    def test_eclipse(self):
+        """With the star behind the planet only the rim next to it glows, and real stars come out."""
+        land = levels(rgb=(.05, .08, .03), cover=earth.FOREST)
+        meta = dict(radius_m=6371000., spacing_m=30, bare_earth_product=False, trees_found=0, sources=[])
+        q = dict(copy.deepcopy(SCENE), weather='clear', width=240, height=240, spp=16, linear=True, grass=0, stone_share=0, roughness=0, rills=0, tree_height=2, plants=[], eye=40)
+        q['world'].update(star_el=17.45, season=52)
+        q['camera'] = dict(az=229.1, el=19.9, hfov=26)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(earth, 'land', lambda *a, **k: (copy.deepcopy(land), np.zeros((0, 4), 'f'), meta)), \
+                mock.patch.object(atlas, 'disk', lambda *a: (np.full((32, 64, 3), .5, 'f'), dict(credit='test'))):
+            plan = landscape.plan(q)
+            record = landscape.draw(plan, Path(d)/'a.png')
+            a = np.load(Path(d)/'a.npy')@np.array([.2126, .7152, .0722])
+        self.assertEqual(plan['sources'], [])
+        # Brighter than a hundredth of our full Moon (2.5e-6 of sunlight), dimmer than ten of them.
+        self.assertTrue(2.5e-8 < record['audit']['rim_light'] < 2.5e-5)
+        self.assertGreater(record['audit']['stars_traced'], 20)
+        y, x = np.unravel_index(np.argsort(a.ravel())[-40:], a.shape)
+        k = 2*np.tan(np.radians(13))/240
+        off = np.degrees(np.arctan(np.hypot(x+.5-120, y+.5-120)*k))
+        self.assertTrue(np.all((off > 8.9) & (off < 9.9)), off)
+        # The star hides to the lower right of the middle of the planet.
+        self.assertGreater(np.mean(x), 120+40)
+        self.assertGreater(np.mean(y), 120)
 
 
 if __name__ == '__main__':

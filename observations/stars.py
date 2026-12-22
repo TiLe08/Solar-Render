@@ -152,6 +152,14 @@ def sky(g, online=False, cam=None, width=1000):
         axes = np.array(g['to_galactic']).T
         rows = np.hstack([u@axes, color*light[:, None]])
         scale = pi/g['light_vs_sun']
+    elif 'axes_icrf' in g:
+        # An invented world near the Sun: the stars as we know them, in the directions that the scene gives.
+        local = np.array(g['axes_icrf'])
+        show = c['magnitude'] < galaxy.FAINTEST
+        light = 10**(-.4*(c['magnitude'][show]-SUN))
+        rows = np.hstack([c['position'][show]@local.T, tint(c['color'][show])*light[:, None]])
+        axes, scale, glow = GALACTIC@local.T, pi, measured()
+        low, note = glow, dict(kind='the stars around the Sun, as if this world were near')
     else:
         e, et, m, pos, local = orientation(g, online)
         show = c['magnitude'] < galaxy.FAINTEST

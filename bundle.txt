@@ -308,6 +308,7 @@ engine/comet.py
 engine/earth/bvh.hpp
 engine/earth/flora.hpp
 engine/earth/land.hpp
+engine/earth/limb.hpp
 engine/earth/main.cpp
 engine/earth/plants.hpp
 engine/earth/soil.hpp
@@ -442,6 +443,8 @@ library/comets/neowise.json
 library/comets/siding-spring.json
 library/comets/tsuchinshan-atlas.json
 library/exomoons/ember.json
+library/exomoons/scenes/ember-diamond.json
+library/exomoons/scenes/ember-eclipse.json
 library/exomoons/scenes/ember-night.json
 library/exomoons/scenes/ember-sunrise.json
 library/exomoons/scenes/ember-sunset.json
