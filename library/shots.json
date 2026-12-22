@@ -35,5 +35,8 @@
  {"name": "merrick-butte", "title": "Merrick Butte in clear spring air", "words": "earth desert sandstone cliff monument valley sagebrush arizona", "run": "earth --file bodies/earth/scenes/merrick-butte.json --online"},
  {"name": "desert-storm", "title": "Thunderstorm with its anvil behind Monument Valley at sunset", "words": "earth desert cumulonimbus cloud weather utah arizona", "run": "earth --file bodies/earth/scenes/desert-thunderstorm.json --online"},
  {"name": "autumn-rainbow", "title": "Double rainbow in front of a shower over autumn woods in Vermont", "words": "earth rain forest trees fall weather", "run": "earth --file bodies/earth/scenes/vermont-rainbow.json --online"},
- {"name": "mars-blue-sunset", "title": "Blue sunset in the dusty air of Mars", "words": "gale crater dust sky evening", "run": "surface --file bodies/mars/scenes/blue-sunset.json --online"}
+ {"name": "mars-blue-sunset", "title": "Blue sunset in the dusty air of Mars", "words": "gale crater dust sky evening", "run": "surface --file bodies/mars/scenes/blue-sunset.json --online"},
+ {"name": "ember-sunset", "title": "Sunset on an invented moon like Earth, with a gas giant, a red dwarf and black plants", "words": "exomoon alien flora planet star evening coast ocean", "run": "earth --file library/exomoons/scenes/ember-sunset.json --online"},
+ {"name": "ember-sunrise", "title": "Morning light on the cliffs of an invented moon, with a gibbous gas giant", "words": "exomoon alien flora planet star coast ocean sunrise", "run": "earth --file library/exomoons/scenes/ember-sunrise.json --online"},
+ {"name": "ember-night", "title": "Night on an invented moon, lit by its full gas giant, with the shadow of the moon on the clouds of the planet", "words": "exomoon alien planet midnight eclipse planetshine", "run": "earth --file library/exomoons/scenes/ember-night.json --online"}
 ]

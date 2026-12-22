@@ -10,6 +10,8 @@ Not building it yourself? [Open a request](https://github.com/TiLe08/Solar-Rende
 |---|---|---|---|
 | A 3D model, such as a lander or rover | `library/models/NAME/` | `python solar.py adopt FILE.glb NAME --length METERS`, or `new model NAME` for one you write | It stands on the ground in a render |
 | A planetary system from a paper | `library/worlds/NAME.json` | `python solar.py new world NAME` | Its star and siblings appear in a render |
+| An invented moon with air and plants | `library/exomoons/NAME.json` | copy `ember.json` | `python solar.py check NAME` finds a stable orbit, see [guides/exomoons.md](guides/exomoons.md) |
+| A plant of another world | `engine/earth/flora.hpp`, `PLANTS` in `engine/landscape.py` | copy a neighbor | It stands in a scene through `plants` and shows no flat facets at full size |
 | A type of cloud | `library/clouds/NAME.json` | `python solar.py new cloud NAME` | `--weather` with it looks right near and far, see [guides/weather.md](guides/weather.md) |
 | Ready weather | `library/weather/NAME.json` | `python solar.py new weather NAME` | `--weather NAME` renders |
 | The air of a world | `air` in its `body.json` | [guides/weather.md](guides/weather.md) | Its sky has the color seen by a lander |

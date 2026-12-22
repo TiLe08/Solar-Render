@@ -6,7 +6,7 @@ Pick one, or [request something else](https://github.com/TiLe08/Solar-Render/iss
 
 **Places**: Psyche, Lutetia, Ida, Gaspra, Mathilde, Toutatis and comet Hartley 2 (`python solar.py new asteroid NAME`). Finer local models of Bennu, Ryugu and 67P. Color maps of the asteroids. Gale crater from the 1 m rover-area terrain model. More HiRISE and LROC NAC terrain models. Stereo terrain for Ganymede, Dione and other icy moons.
 
-**Worlds**: A hot Jupiter seen from an imagined moon, a circumbinary planet such as Kepler-16b (needs two light sources).
+**Worlds**: Night on an exomoon, lit by its planet. The planet eclipsing the star. More plant forms for other worlds, and plants of other colors for other stars. A circumbinary planet such as Kepler-16b (needs two light sources).
 
 **Earth**: Buildings and roads from OpenStreetMap or Overture, with city light at night. Palms, cacti, bamboo and field crops as own plant shapes. Rock types from a geological map, so that cliffs get their real beds. Finer national height models.
 

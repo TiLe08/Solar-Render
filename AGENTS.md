@@ -36,6 +36,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | Stars and the Milky Way | A time when Sun and planet are down, then `--lens`, or `--look milky-way`. In sunlight the sky stays black, as in real photos |
 | A long exposure, star trails | `--shutter SECONDS`, with `--track` for sharp stars. `--fstop` and `--iso` fix the brightness, otherwise it is automatic |
 | A planet around another star | `toi-700-d`, with `--at`, `--utc` and `--look` as above. The star stands above longitude 0 |
+| An Earth-like moon of a giant planet, alien plants | `ember-sunset`, then edit a copy of its scene, see [guides/exomoons.md](guides/exomoons.md) |
 | A sky far from the Sun | `trappist-1-e --look milky-way`. Also `above-the-disk-b`, `galactic-halo-b`, `andromeda-disk-b`, `orion-neighbor-b`, which are invented planets. Say so |
 | A whole galaxy from any side | `galaxy m51 --tilt 60 --turn 30`, about 20 seconds. `galaxy` alone lists the names, see [galaxies/README.md](galaxies/README.md) |
 | A body seen from a spacecraft or a planet's center | `flyby --file job.json`, see [observations/README.md](observations/README.md) |
@@ -52,7 +53,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 
 ## Where things are
 
-`bodies/` holds one folder per world ([index](bodies/README.md)). `library/` holds models, clouds, weather, exoplanets, nebulas and the tested shots. `observations/` gets real data and documents how to adopt more. `engine/` renders. `galaxies/` holds whole galaxies built from telescope images, and lensing by clusters. `black_holes/` holds relativistic optics. `guides/` explains scenes, Earth landscapes, weather, science and review. `gallery/` is an archive, not an input.
+`bodies/` holds one folder per world ([index](bodies/README.md)). `library/` holds models, clouds, weather, exoplanets, exomoons, nebulas and the tested shots. `observations/` gets real data and documents how to adopt more. `engine/` renders. `galaxies/` holds whole galaxies built from telescope images, and lensing by clusters. `black_holes/` holds relativistic optics. `guides/` explains scenes, Earth landscapes, weather, science and review. `gallery/` is an archive, not an input.
 
 ## When something is missing
 

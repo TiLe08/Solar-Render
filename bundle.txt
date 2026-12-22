@@ -297,10 +297,13 @@ engine/closeup/requirements.txt
 engine/closeup/views.json
 engine/cloud.py
 engine/earth/bvh.hpp
+engine/earth/flora.hpp
 engine/earth/land.hpp
 engine/earth/main.cpp
 engine/earth/plants.hpp
+engine/earth/soil.hpp
 engine/earth/stones.hpp
+engine/exomoon.py
 engine/flyby.py
 engine/fragments.hpp
 engine/framing.py
@@ -389,6 +392,7 @@ galaxies/portrait.py
 galaxies/sky/galaxy.cpp
 gallery/footprint-results.txt
 guides/earth.md
+guides/exomoons.md
 guides/ground-scenes.md
 guides/review.md
 guides/science.md
@@ -407,6 +411,10 @@ library/clouds/nimbostratus.json
 library/clouds/stratocumulus.json
 library/clouds/stratus.json
 library/clouds/towering-cumulus.json
+library/exomoons/ember.json
+library/exomoons/scenes/ember-night.json
+library/exomoons/scenes/ember-sunrise.json
+library/exomoons/scenes/ember-sunset.json
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json
@@ -517,6 +525,7 @@ tests/closeup/check_polar.cpp
 tests/test_closeup.py
 tests/test_cluster_lens.py
 tests/test_devonian.py
+tests/test_exomoon.py
 tests/test_fragments.py
 tests/test_framing.py
 tests/test_ground.py

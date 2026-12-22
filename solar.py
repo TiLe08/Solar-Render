@@ -188,7 +188,7 @@ def landscape_plan(args, model):
     if args.size:
         p['width'],p['height']=args.size
     p.setdefault('width',width)
-    p.setdefault('height',round(p['width']*.8))
+    p.setdefault('height',round(p['width']*(.625 if 'world' in p else .8)))
     p.setdefault('spp',spp)
     if args.linear:
         p['linear']=True
