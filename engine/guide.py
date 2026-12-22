@@ -115,6 +115,12 @@ def notes(plan, meta, report, command):
         model.append('Rocks and all relief finer than the data')
     else:
         model.append('The whole landscape. No elevation data were used')
+    if t and t.get('note'):
+        model.append(t['note'])
+    if 'surface' in p and g['body'] in known and not p.get('world'):
+        from engine import place
+        body = known[g['body']]
+        sources += ['Shape of the ground: '+x for x in [*body.get('basis', []), *(r['basis'] for r in place.regions(body, [g['lat'], g['east']]) if 'basis' in r)]]
     if p.get('weather') or p.get('air'):
         model.append('The air, its dust and its clouds. Light in them is computed, the amounts are a chosen weather, not that day'+"'s record")
     model.append('Ground color between mapped points, camera response and exposure')

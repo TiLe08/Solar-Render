@@ -4,7 +4,7 @@ Pick one, or [request something else](https://github.com/TiLe08/Solar-Render/iss
 
 **Models**: Lunar Roving Vehicle, Huygens, Venera 13, Surveyor, Philae, Cassini, Voyager, Hayabusa2, OSIRIS-REx, MMX for Phobos. An astronaut for scale. NASA publishes several, and `python solar.py adopt` takes its .glb files. Its [astronaut](https://science.nasa.gov/3d-resources/) comes from an outside company with unclear terms, so use it at home but do not add it here.
 
-**Places**: Psyche, Lutetia, Ida, Gaspra, Mathilde, Toutatis and comet Hartley 2 (`python solar.py new asteroid NAME`). Finer local models of Bennu, Ryugu and 67P. Color maps of the asteroids. Gale crater from the 1 m rover-area terrain model. More HiRISE and LROC NAC terrain models. Stereo terrain for Europa, Ganymede, Dione and other icy moons.
+**Places**: Psyche, Lutetia, Ida, Gaspra, Mathilde, Toutatis and comet Hartley 2 (`python solar.py new asteroid NAME`). Finer local models of Bennu, Ryugu and 67P. Color maps of the asteroids. Gale crater from the 1 m rover-area terrain model. More HiRISE and LROC NAC terrain models. Stereo terrain for Ganymede, Dione and other icy moons.
 
 **Worlds**: A hot Jupiter seen from an imagined moon, a circumbinary planet such as Kepler-16b (needs two light sources).
 

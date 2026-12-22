@@ -56,7 +56,7 @@ A `body.json`, or a scene file, describes air as data under `air`:
 
 The dust is not painted. `engine/aerosol.py` computes how such particles scatter each color in each direction from Mie theory, and the color of the sky follows. The butterscotch day and the blue sunset of Mars come out of particle size and iron oxide alone. `star_k` in a scene file sets the temperature of another star, for example 3200 for a red dwarf.
 
-The rays need a clear view of the ground, so Titan and Venus keep their own simple opaque sky under `atmosphere`.
+The rays need a clear view of the ground, so Titan and Venus keep their own opaque sky under `atmosphere`. It is brightest overhead, as under every deep scattering layer above dark ground. `sight_rgb_m` sets how far red, green and blue light carry, and `toward_sun` (0 to 1) how much brighter the Sun's side is.
 
 ## What is real and what is not
 

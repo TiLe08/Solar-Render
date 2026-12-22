@@ -12,8 +12,12 @@
   "roughness": 0.55,
   "fragment_density": 1.2,
   "craters": 0,
-  "exposure": 3.6
+  "exposure": 3.2
  },
+ "surface": {"slabs": 0.75, "bedrock": 0.0, "ripples": 0.05, "gullies": 0.3, "stones": 0.05, "kinds": [4, 7, 0, 0]},
+ "basis": [
+  "Level layered plates a few centimeters thick with cracks between them, at the sites of Venera 10, 13 and 14: Garvin et al. 1984, https://ntrs.nasa.gov/citations/19840015391. The place of each slab is invented"
+ ],
  "elevation": [
   {
    "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Venus_Magellan_Topography_Global_4641m_v02.tif",
@@ -24,8 +28,9 @@
   "opaque": true,
   "beam": [1.0, 0.6, 0.24],
   "sky_rgb": [0.235, 0.15, 0.05],
-  "sight_m": 6000,
-  "note": "Surface light is diffuse and orange. Color after Venera 13 lander spectra. The Sun and all other bodies are hidden."
+  "sight_m": 1000,
+  "sight_rgb_m": [1960, 1000, 445],
+  "note": "Surface light is diffuse and orange. Color after Venera 13 lander spectra. The Sun and all other bodies are hidden. Sight is limited by Rayleigh scattering in carbon dioxide at 92 bar and 735 K, 36 times as many molecules as in air at sea level, each scattering 2.4 times as much."
  },
  "places": {
   "maxwell": [65.2, 3.3],
