@@ -39,6 +39,14 @@ Test two places on different sides of the planet, and compare with a second prod
 
 A disk map takes `url`, `west` (longitude of the left edge), `credit`, and optionally `encoding` (`sRGB` for photographs), `contrast` below 1 to calm a stretched mosaic, and `member` for a file inside a ZIP. Run `python -m observations.atlas NAME` afterwards and look at `data/disks/NAME.jpg`.
 
+## Stars
+
+`stars.py` places 130,000 stars down to magnitude 9 from Hipparcos and Tycho-2, with proper motion, aberration and color from B-V. Fainter stars and three nearby galaxies form a map of diffuse light. The planets appear as points when they are not drawn as disks. `data/stars/build.py` rebuilds both files from the NAIF catalogs.
+
+- Brightness is physical, relative to sunlight at that distance. A sunlit scene needs roughly 2,000 times more exposure before bright stars show.
+- With no Sun and no lit planet, the ground is lit by the stars themselves and the camera exposes for the Milky Way.
+- Limits: the diffuse map scales the counted stars by one factor (2.35) to match the published mean brightness of the sky. It has a resolution of about one degree and underestimates the galactic center, whose stars are too faint for Tycho-2. Zodiacal light is missing. Planet magnitudes assume a diffuse globe.
+
 ## How exact is the sky
 
 `tests/test_places.py` compares `ephemeris.py` with every stored Horizons reply whose kernels are cached. In December 2026 it was also compared with live replies for 33 pairs of bodies in 2015 and 2027:

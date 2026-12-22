@@ -4,7 +4,7 @@ from observations import terrain
 from engine import framing
 from engine import imaging
 from engine import lighting,models as meshes
-from observations import atlas
+from observations import atlas,stars
 import subprocess,os,tempfile,shutil
 from PIL import Image,ImageFilter,PngImagePlugin
 
@@ -111,6 +111,12 @@ def chart_for(p,cam,width,air,online):
     return atlas.disk(info,p['diameter']/cam['hfov']*width*(1 if cam['hfov']<90 else .7)*pi,online)
 
 
+def night_sky(g,params,air,online):
+    if not params.get('stars') or air or 'world' in params:return None
+    try:return stars.sky(g,online)
+    except ValueError as why:print('Stars left out:',why)
+
+
 def draw(g,params,exe,out,online=False):
     k=g['site'];triton=g['body']==801
     name=params.get('pack') or (k if k in SITES else None)
@@ -142,10 +148,14 @@ def draw(g,params,exe,out,online=False):
     bodies=g.get('targets',[g['planet']] if g['planet'] else [])
     for p in bodies:p.setdefault('id',g['parent'])
     mean={p['id']:p.get('color') or known.get(p['id'],{}).get('disk',{}).get('color') or ([.25,.29,.36] if p['id']==399 else [.4]*3) for p in bodies}
-    light=lighting.resolve(g,mean,air)
+    heaven=night_sky(g,params,air,online)
+    light=lighting.resolve(g,mean,air,heaven and heaven['ambient'])
     if automatic and light['kind']!='diffuse sky':
         # Expose for the light there is, as a camera would. Full Sun keeps the old value.
-        exposure=min(1e6,exposure/max(max(light['beam']),1e-9)**.97)
+        # Under starlight alone the sky outshines the ground, so expose for the Milky Way.
+        if light['kind']=='starlight':exposure=.065/float(np.percentile(heaven['glow'],97))
+        else:exposure=min(1e12,exposure/max(max(light['beam']),1e-12)**.97)
+    exposure*=2**params.get('stops',0)
     levels,ground=None,None
     if params.get('terrain')=='real':
         found=atlas.terrain(own,terrain.map_lat(g),g['east'],g['radius'],None,online)
@@ -172,7 +182,7 @@ def draw(g,params,exe,out,online=False):
         path=Path(d)/'ground';tile.tofile(path);raw=Path(d)/'rgb'
         def out3(v):return [float(x) for x in v]
         values+=[*out3(light['beam']),*out3(light['direction']),light['diameter'],params.get('craters',0),
-                 int(bool(air)),*out3(air['sky_rgb'] if air else [0,0,0]),air['sight_m'] if air else 1e30]
+                 int(bool(air) or light['kind']=='starlight'),*out3(air['sky_rgb'] if air else [0,0,0]),air['sight_m'] if air else 1e30]
         for m,p in zip(models,sorted(bodies,key=lambda x:-x['distance_km'])):
             info=known.get(m['id'])
             chart,source=chart_for(p,cam,w,air,online)
@@ -191,6 +201,12 @@ def draw(g,params,exe,out,online=False):
             cells.astype('f').tofile(path.parent/f'level{i}');values+=[len(cells),float(step)]
         rows,placed=meshes.place(params.get('models',[]))
         rows.tofile(path.parent/'mesh');values.append(len(rows))
+        values.append(int(light['kind']=='starlight'))
+        if heaven:heaven['report']['bright_enough_in_frame']=stars.count(heaven,cam,w,h,exposure)
+        values.append(len(heaven['rows']) if heaven else 0)
+        if heaven:
+            heaven['rows'].tofile(path.parent/'stars');heaven['glow'].tofile(path.parent/'glow')
+            values+=[*heaven['glow'].shape[::-1],*out3(heaven['glow_rgb'])]+[x for axis in heaven['axes'] for x in out3(axis)]
         subprocess.run([str(exe),str(path),str(raw),str(path.parent/'stats'),str(path.parent)],input=' '.join(map(str,values)),text=True,check=True)
         a=np.fromfile(raw,dtype='f').reshape(h,w,3)
         if not np.isfinite(a).all():raise ValueError('Non-finite output')
@@ -203,7 +219,7 @@ def draw(g,params,exe,out,online=False):
     im=Image.fromarray(rgb)
     info=PngImagePlugin.PngInfo();info.add(b'sRGB',b'\x00');info.add_text('Description','Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
     im.save(out,pnginfo=info)
-    return dict(light=light,terrain=ground,placed_models=placed,geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
+    return dict(light=light,stars=heaven and heaven['report'],terrain=ground,placed_models=placed,geometry=g,camera=cam,audit=audit,survey=survey,profile=profile,
                 lighting='Uniform solar disk samples' if spp>1 else 'Central solar ray',
                 settings=params,features=feats,source_files=sources,measured_dem=dem,
                 framing=framing.report(g,cam,w,h),sky_models=models,pack=name,grid_center_height_m=float(tile[len(tile)//2,len(tile)//2,0]),

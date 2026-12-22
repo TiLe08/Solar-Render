@@ -50,7 +50,7 @@ def reflected(t):
     return max(0, phase)*(t['radii_km'][0]/t['distance_km'])**2
 
 
-def resolve(g, colors, atmosphere=None):
+def resolve(g, colors, atmosphere=None, starlight=None):
     """Light source for the renderer. colors maps body IDs to their mean disk color."""
     sun = g['sun']
     s = direction(sun['az'], sun['el'])
@@ -77,6 +77,9 @@ def resolve(g, colors, atmosphere=None):
             return out
     lamps = [(reflected(t)*np.mean(colors.get(t['id'], [.4]*3)), t) for t in targets if t['el'] > 0]
     power, t = max(lamps, key=lambda q: q[0], default=(0, None))
+    if power < 1e-7 and starlight is not None:
+        out.update(kind='starlight', beam=[float(c) for c in starlight], share=0.)
+        return out
     if power < 1e-7:
         raise ValueError('Dark scene: the Sun is hidden and no sunlit planet lights this site. Choose another time or place')
     beam = reflected(t)*np.array(colors.get(t['id'], [.4]*3))

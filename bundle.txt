@@ -238,6 +238,9 @@ data/horizons/ff17ea826ae21403163f.json
 data/kernels/pck00011.tpc
 data/mahilani.npz
 data/patch_7c1e9cfa146173b4.npz
+data/stars/build.py
+data/stars/catalog.npz
+data/stars/glow.npz
 engine/bundle.py
 engine/closeup/.gitignore
 engine/closeup/README.md
@@ -302,6 +305,7 @@ observations/remote.py
 observations/scout.py
 observations/shape.py
 observations/sky.py
+observations/stars.py
 observations/terrain.py
 observations/worlds.py
 requirements.txt

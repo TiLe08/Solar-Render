@@ -55,15 +55,16 @@ git sparse-checkout set --no-cone '/*' '!/gallery/*' '/gallery/footprint-results
 | `--look BODY` | Sky object to frame. Without a date or place the scout finds a good one |
 | `--view detail` | Fill the frame with it |
 | `--lens AZ EL FIELD` | Aim by hand, in degrees |
+| `--stops N` | Expose N factors of two longer than automatic |
 | `--also BODY ...` | More sky objects |
 | `--model NAME,EAST,NORTH,HEADING` | Stand a library model on the ground |
 | `--save job.json` | Write the complete scene for editing |
 | `--plan` | Numbers only, no picture |
 | `--quality preview, standard, final` | 640, 1200 or 1920 pixels wide |
 
-What it handles: nested terrain out to 500 km or the edge of a small body, irregular moons, craters below the resolution of the data, eclipses, nights lit by a planet, ring shadows, and the opaque skies of Venus and Titan.
+What it handles: nested terrain out to 500 km or the edge of a small body, irregular moons, craters below the resolution of the data, eclipses, nights lit by a planet or by the stars alone, 130,000 real stars and the Milky Way, ring shadows, and the opaque skies of Venus and Titan.
 
-What it does not: landscapes of present-day Earth, stars in long exposures, weather of a given day, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
+What it does not: landscapes of present-day Earth, zodiacal light, weather of a given day, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
 
 ## Ready scenes and studies
 
