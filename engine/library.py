@@ -3,7 +3,7 @@ import json
 from math import log10
 import re
 
-from engine import models, skies
+from engine import models, skies, surface
 from engine.bundle import ROOT, inventory
 from observations import atlas, galaxy, worlds
 
@@ -68,6 +68,8 @@ def check_body(name):
         text(d['spin'], 'credit')
     if 'ground' in d:
         ground(d['ground'])
+    if 'surface' in d:
+        surface.check(d['surface'])
     if 'atmosphere' in d:
         color(d['atmosphere']['beam'], 'atmosphere beam')
         color(d['atmosphere']['sky_rgb'], 'atmosphere sky_rgb')
@@ -101,6 +103,8 @@ def check_model(name):
 
 def check_world(name):
     s = worlds.systems()[name]
+    if 'surface' in s:
+        surface.check(s['surface'])
     text(s, 'title', 'credit', 'license', 'source')
     need(s.get('assumptions'), 'list what is assumed, not measured')
     ground(s['ground'])

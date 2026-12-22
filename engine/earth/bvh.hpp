@@ -52,9 +52,11 @@ struct Tree{
  }
 };
 // kind: 0 solid, 1 leaf or blade, 2 bark, 3 rock. ao: share of the sky that reaches this spot.
-struct Tri{V a,u,v,color,soft;float ao=1;int kind=0;float gloss=0;};
+struct Tri{V a,u,v,color,soft;float ao=1;int kind=0;float gloss=0;int bent=-1;}; // bent: place of three corner normals in Mesh::normals.
 struct Mesh{
- vector<Tri> tri;Tree tree;Box box;
+ vector<Tri> tri;Tree tree;Box box;vector<std::array<V,3>> normals;
+ // Normal of a curved surface where a ray meets its triangle.
+ V curved(const Tri &t,V o,V d)const{V p=d.cross(t.v);float k=1/t.u.dot(p);V s=o-t.a;float a=std::clamp(s.dot(p)*k,0.f,1.f),b=std::clamp(d.dot(s.cross(t.u))*k,0.f,1.f);const auto &n=normals[t.bent];return n[0]*(1-a-b)+n[1]*a+n[2]*b;}
  void finish(){
    vector<Box> b(tri.size());for(size_t i=0;i<tri.size();i++){b[i].add(tri[i].a);b[i].add(tri[i].a+tri[i].u);b[i].add(tri[i].a+tri[i].v);}
    tree.build(b,3);vector<Tri> t(tri.size());for(size_t i=0;i<t.size();i++)t[i]=tri[tree.order[i]];tri.swap(t);
@@ -83,7 +85,7 @@ struct Mesh{
    return found;
  }
 };
-struct Copy{V at,tint;float c,s,wide,tall;int mesh;};
+struct Copy{V at,tint;float c,s,wide,tall;int mesh;float gx=0,gy=0;}; // gx, gy: slope of the ground that a low plant follows.
 struct Hit{int copy=-1,tri=-1;};
 struct Forest{
  vector<Mesh> meshes;vector<Copy> copies;Tree tree;
@@ -97,8 +99,9 @@ struct Forest{
    tree.build(b,2);
    vector<Copy> t(copies.size());for(size_t i=0;i<t.size();i++)t[i]=copies[tree.order[i]];copies.swap(t);tree.order.clear();
  }
- static V world(const Copy &c,V p){p={p.x*c.wide,p.y*c.wide,p.z*c.tall};return c.at+V{p.x*c.c-p.y*c.s,p.x*c.s+p.y*c.c,p.z};}
- static V normal(const Copy &c,V n){n={n.x/c.wide,n.y/c.wide,n.z/c.tall};return V{n.x*c.c-n.y*c.s,n.x*c.s+n.y*c.c,n.z}.unit();}
+ static V world(const Copy &c,V p){p={p.x*c.wide,p.y*c.wide,p.z*c.tall};V q{p.x*c.c-p.y*c.s,p.x*c.s+p.y*c.c,p.z};q.z+=c.gx*q.x+c.gy*q.y;return c.at+q;}
+ static V local(const Copy &c,V d){return {(d.x*c.c+d.y*c.s)/c.wide,(-d.x*c.s+d.y*c.c)/c.wide,(d.z-c.gx*d.x-c.gy*d.y)/c.tall};}
+ static V normal(const Copy &c,V n){n={n.x/c.wide,n.y/c.wide,n.z/c.tall};return V{n.x*c.c-n.y*c.s-c.gx*n.z,n.x*c.s+n.y*c.c-c.gy*n.z,n.z}.unit();}
  Hit hit(V o,V d,float &far,bool any=false)const{
    Hit out;if(copies.empty())return out;
    V inv=inverse(d);int stack[96],n=0;stack[n++]=0;
@@ -108,7 +111,7 @@ struct Forest{
      if(q.count){
        for(int i=q.left;i<q.left+q.count;i++){
          const Copy &c=copies[i];V p=o-c.at;
-         V lo{(p.x*c.c+p.y*c.s)/c.wide,(-p.x*c.s+p.y*c.c)/c.wide,p.z/c.tall},ld{(d.x*c.c+d.y*c.s)/c.wide,(-d.x*c.s+d.y*c.c)/c.wide,d.z/c.tall};
+         V lo=local(c,p),ld=local(c,d);
          int t=meshes[c.mesh].hit(lo,ld,far,any);
          if(t>=0){out={i,t};if(any)return out;}
        }

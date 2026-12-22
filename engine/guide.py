@@ -149,8 +149,27 @@ def notes(plan, meta, report, command):
     return '\n'.join(lines)
 
 
+def world_notes(meta, report, command):
+    """The same page for a landscape borrowed for an invented world."""
+    g, cam, land, q = meta['geometry'], meta['camera'], meta['land'], meta['world']
+    s, p, f = g['sun'], g['planet'], q['facts']
+    lines = [f"# {q['title']}", '',
+             f"The star is {q['star']['teff_k']} K hot, {s['diameter']:.2f} degrees wide and stands {s['el']:.1f} degrees high. The planet is {p['diameter']:.1f} degrees wide, {p['el']:.1f} degrees high, "
+             f"{p['from_star']:.0f} degrees from the star and {p['lit']:.0%} lit. The moon receives {f['light_received_earth']:.2f} times the light of Earth. Its day lasts {f['day_days']:.2f} Earth days, "
+             f"the planet's year {f['year_days']:.1f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide.", '']
+    sources = [f"{x['credit'].rstrip('.')}. {x['products'][0]['url'] if x.get('products') else x.get('url', '')}" for x in meta['sources']]
+    lines += ['## Real', '', f"- The shape of the land, on a grid of {land['spacing_m']:g} m. It belongs to a place on Earth and stands in for this moon", '']
+    for title, rows in (('Modeled or invented', meta['modeled']), ('Sources', sources), ('Look at this before you deliver', report['review'])):
+        if rows:
+            lines += [f'## {title}', '', *(f'- {r}' for r in dict.fromkeys(rows)), '']
+    lines += ['## Again', '', '```sh', command, '```', '', 'A computer rendering of an invented place, not a photograph. All numbers are in image.json.', '']
+    return '\n'.join(lines)
+
+
 def earth_notes(meta, report, command):
     """The same page for a landscape of present-day Earth."""
+    if 'world' in meta:
+        return world_notes(meta, report, command)
     g, cam, land, w = meta['geometry'], meta['camera'], meta['land'], meta['weather']
     moon = next((t for t in g['targets'] if t['id'] == 301), None)
     real = ['Direction and size of the Sun and Moon, from JPL ephemerides',

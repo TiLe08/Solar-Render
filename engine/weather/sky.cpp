@@ -39,7 +39,7 @@ int main(int argc,char**argv){
        V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*c.through;T=T*c.through;cloudy+=(1-c.through)/n;};
      if(!deck.layers.empty())in(deck.march(eye,d,1e9,r(),2));
      if(heaven.falling)in(damp.march(eye,d,1e9,r()));
-     sum+=L;gate+=T;
+     sum+=L;gate+=T*air.tint; // The disk of the star, drawn white by the renderer, gets its color here.
    }
    float *o=&sky[(size_t(j)*W+i)*6];o[0]=sum.x/n;o[1]=sum.y/n;o[2]=sum.z/n;o[3]=gate.x/n;o[4]=gate.y/n;o[5]=gate.z/n;
  }

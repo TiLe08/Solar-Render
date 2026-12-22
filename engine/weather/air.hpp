@@ -19,13 +19,14 @@ struct Source{V dir;float power;}; // Sun and Moon. Power is relative to full su
 struct Setup{double aod=.1,angstrom=1.3,ozone=300,pressure=1,absorb=.06,blue=0,g=.76,ground=0,haze=1500;double radius=6371000;V soil{.2f,.2f,.2f};
  double scale=8400,rayleigh=0;       // Height in which the gas thins to 1/e, and its scattering per m at 550 nm. 0 is Earth's air.
  double star=0;                      // Temperature in K of the star. 0 is the Sun.
+ double disk=.0093;                  // Diameter of the star in the sky, radians.
  vector<float> extinction,albedo,phase,angles; // Aerosol from engine/aerosol.py by wavelength, instead of the Earth's haze.
 };
 struct Air{
  Setup s;S ray{},mie{},mieAbs{},oz{},soil{};
  double W[3][NL];           // Spectrum to linear sRGB.
  float ref[NL];             // Midday daylight, the white of the camera.
- double rTop,H;
+ double rTop,H;V tint{1,1,1}; // tint: color of the starlight outside the air.
  static constexpr int TM=256,TH=64,MM=32,MH=32;
  vector<S> trans,multi;
  void init(Setup q){
@@ -41,7 +42,7 @@ struct Air{
      oz[i]=OZONE[a]*1e-25*s.ozone*2.687e20/15000;
      ref[i]=std::exp(-(.55*1.149e-5*k*8400+OZONE[a]*1e-25*300*2.687e20)*1.2);
    }
-   color();
+   color();if(s.star>0){S day;std::copy(ref,ref+NL,day.begin());tint=rgb(day);}
    // Give the soil a spectrum by its place between the three primaries.
    for(int i=0;i<NL;i++){double l=wave(i);
      soil[i]=l<490?s.soil.z:l<550?mix(s.soil.z,s.soil.y,float((l-490)/60)):l<620?mix(s.soil.y,s.soil.x,float((l-550)/70)):s.soil.x;}
@@ -76,8 +77,8 @@ struct Air{
    double o[3]={};for(int c=0;c<3;c++)for(int i=0;i<NL;i++)o[c]+=W[c][i]*a[i];
    return {float(std::max(0.,o[0])),float(std::max(0.,o[1])),float(std::max(0.,o[2]))};
  }
- // Filter effect of a transmittance spectrum on daylight.
- V filter(const S &a)const{S b;for(int i=0;i<NL;i++)b[i]=a[i]*ref[i];return rgb(b);}
+ // Filter effect of a transmittance spectrum on the light of the star. Clear air gives 1, so nothing takes the color of the star twice.
+ V filter(const S &a)const{S b;for(int i=0;i<NL;i++)b[i]=a[i]*ref[i];V c=rgb(b);return s.star>0?V{c.x/std::max(1e-3f,tint.x),c.y/std::max(1e-3f,tint.y),c.z/std::max(1e-3f,tint.z)}:c;}
  void density(double h,double &r,double &m,double &o)const{
    h=std::max(0.,h);r=std::exp(-h/s.scale);m=std::exp(-h/s.haze);o=std::max(0.,1-std::abs(h-25000)/15000);
  }
@@ -102,7 +103,7 @@ struct Air{
    r=std::max(r,s.radius+1);
    double sinH=s.radius/r,cosH=-std::sqrt(std::max(0.,1-sinH*sinH));
    // The Sun is half a degree wide, so it sets gradually.
-   double part=std::clamp((mu-cosH)/.0093+.5,0.,1.);
+   double part=std::clamp((mu-cosH)/s.disk+.5,0.,1.);
    if(part<=0){o.fill(0);return false;}
    mu=std::max(mu,cosH+1e-5);
    double rho=std::sqrt(std::max(0.,r*r-s.radius*s.radius)),d=std::max(0.,-r*mu+std::sqrt(std::max(0.,r*r*(mu*mu-1)+rTop*rTop)));

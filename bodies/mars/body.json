@@ -33,19 +33,46 @@
   "assumptions": ["Dust is mixed evenly with the gas", "An optical depth of 0.5 is a calm season. Storms reach 2 to 8", "Particles scatter like spheres"]
  },
  "elevation": [
-  {
-   "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars_MGS_MOLA_DEM_mosaic_global_463m.tif",
-   "credit": "NASA MGS MOLA, 463 m"
-  }
+   {
+     "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/MSL_Gale_DEM_Mosaic_1m_v3.tif",
+     "near": [
+       -4.6,
+       137.4,
+       0.45
+     ],
+     "credit": "NASA/JPL/University of Arizona/USGS, HiRISE terrain model of Gale crater, 1 m"
+   },
+   {
+     "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/HiRISE/JEZ_hirise_soc_006_DTM_MOLAtopography_DeltaGeoid_1m_Eqc_latTs0_lon0_blend40.tif",
+     "near": [
+       18.49,
+       77.41,
+       0.2
+     ],
+     "credit": "NASA/JPL/University of Arizona/USGS, HiRISE terrain model of Jezero crater, 1 m"
+   },
+   {
+     "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/CTX/JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif",
+     "near": [
+       18.47,
+       77.4,
+       0.3
+     ],
+     "credit": "NASA/JPL/MSSS/USGS, Context Camera terrain model of Jezero crater, 20 m"
+   },
+   {
+     "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/HRSC_MOLA_Blend/Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif",
+     "credit": "ESA/DLR/FU Berlin and NASA/GSFC/USGS, HRSC and MOLA blend, 200 m"
+   }
  ],
  "places": {
-  "olympus-mons": [18.65, 226.2],
-  "gale": [-4.5895, 137.4417],
-  "jezero": [18.4446, 77.4509],
-  "viking1": [22.27, 312.05],
+  "olympus-mons": [18.855, 226.2],
+  "gale": [-4.6435, 137.4417],
+  "jezero": [18.6475, 77.4509],
+  "viking1": [22.507, 312.05],
   "hellas": [-42.4, 70.5],
   "valles-marineris": [-13.0, 300.0],
   "pathfinder": [19.33, 326.45],
-  "insight": [4.502, 135.623]
+  "insight": [4.555, 135.623]
  }
 }
