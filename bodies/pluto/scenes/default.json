@@ -1,0 +1,26 @@
+{
+  "name": "pluto",
+  "body": 999,
+  "lat": 16,
+  "east": 168,
+  "utc": "2025-01-01T12:00Z",
+  "targets": [
+    {
+      "id": 901
+    }
+  ],
+  "material": "ice",
+  "albedo": [
+    0.65,
+    0.49,
+    0.39
+  ],
+  "exposure": 2.1,
+  "haze": 0.18,
+  "camera": {
+    "az": 300,
+    "el": 2,
+    "hfov": 76
+  },
+  "notes": "Generic terrain study. All relief and surface colors are illustrative."
+}

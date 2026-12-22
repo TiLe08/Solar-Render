@@ -2,7 +2,7 @@
 import unittest
 from math import asin, degrees
 import numpy as np
-from hadean import orbit as o
+from bodies.earth.hadean import orbit as o
 
 class Summit(unittest.TestCase):
     def test_radius_and_phase(self):
@@ -34,7 +34,7 @@ class Summit(unittest.TestCase):
         self.assertLess(o.gap(o.scenario(e['hour']-.09),profile)['clearance_deg'],0)
 
     def test_equal_pixel_control(self):
-        from hadean.audit import measure
+        from bodies.earth.hadean.audit import measure
         e=o.scenario(92.65,640)
         pixels=np.full((448,640,3),77,np.uint8)
         m=measure(e,pixels)

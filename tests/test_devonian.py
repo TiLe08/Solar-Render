@@ -2,7 +2,7 @@
 import unittest
 from math import asin, degrees
 import numpy as np
-from devonian.epoch import scenario, refr, atmosphere
+from bodies.earth.devonian.epoch import scenario, refr, atmosphere
 
 
 class DevonianTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class DevonianTests(unittest.TestCase):
                                    np.array(xy) / 2)
 
     def test_false_positive_guard(self):
-        from devonian.audit import measure
+        from bodies.earth.devonian.audit import measure
         image = np.full((800, 1200, 3), 140, dtype=np.uint8)
         scene = scenario(1200, 800)
         self.assertFalse(measure(scene, image)['bright_disk'])

@@ -4,9 +4,9 @@ import sys
 import unittest
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import limb
-import sky
-import framing
+from engine import limb
+from observations import sky
+from engine import framing
 
 class LimbTests(unittest.TestCase):
     def test_sphere(self):

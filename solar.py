@@ -11,11 +11,13 @@ import sys
 import tempfile
 import time
 
-from bundle import ROOT, digest, inventory
-import studies
+from engine.bundle import ROOT, digest, inventory
+from engine import studies
 
 SURFACES = ('hili','mahilani','apollo17','mars','io','europa','enceladus','pluto')
 NAMES = {'neptune':899,'earth':399,'jupiter':599,'saturn':699,'charon':901}
+FLYBYS = {'flyby':'bodies/neptune/scenes/from-triton.json','artemis':'bodies/moon/scenes/artemis.json',
+          'voyager':'bodies/triton/scenes/voyager.json'}
 QUALITY = {'preview':(640,1),'standard':(1200,4),'final':(1920,9)}
 
 
@@ -45,7 +47,7 @@ def doctor():
             sha,rel=row.split('  ',1)
             if rel not in names or digest(ROOT/rel)!=sha:
                 raise ValueError('Distribution changed: '+rel)
-    import run
+    from engine import run
     for name in SURFACES:
         surface_plan(preset(name),False)
     extras=sorted({d for k in studies.NOTES for d in studies.missing(k)})
@@ -55,11 +57,11 @@ def doctor():
 def preset(name):
     if name in ('hili','mahilani','apollo17'):
         return dict(site=name)
-    return next(x for x in read(ROOT/'examples/worlds.json') if x['name']==name)
+    return read(ROOT/'bodies'/name/'scenes/default.json')
 
 
 def surface_plan(p, online):
-    import run
+    from engine import run
     run.validate(p)
     g=run.geometry(p,online)
     cam=run.resolved_camera(g,p)
@@ -105,15 +107,15 @@ def plan(args):
     if name in ('flyby','artemis','voyager'):
         if name!='flyby' and args.file:
             raise ValueError('Use flyby --file to supply a new geometry.')
-        import flyby
+        from engine import flyby
         if any((args.size,args.target,args.view,args.strict,args.linear)):
             raise ValueError('Use flyby JSON for geometry and map settings. Choose resolution with --quality.')
-        spec=model if args.file else read(ROOT/'examples'/(name+'.json'))
+        spec=model if args.file else read(ROOT/FLYBYS[name])
         return dict(spec=spec,observer=flyby.resolve(spec,args.online),width=width)
     if name=='survey':
         if args.file:
             raise ValueError('Use surface --file for a custom survey.')
-        p=read(ROOT/'examples/apollo-survey.json')
+        p=read(ROOT/'bodies/moon/scenes/apollo-survey.json')
     elif name in SURFACES:
         if args.file:
             raise ValueError('Use surface --file for a custom scene.')
@@ -230,7 +232,7 @@ def run_job(args,p):
             with (stage/'engine.log').open('w+') as log, contextlib.redirect_stdout(log):
                 try:
                     if 'scene' in p:
-                        import run
+                        from engine import run
                         png,=run.run(p['scene'],stage)
                         meta=read(png.with_suffix('.json'))
                         png.rename(stage/'image.png')
@@ -240,7 +242,7 @@ def run_job(args,p):
                         for file in ('contact.jpg','batch.json'):
                             (stage/file).unlink()
                     elif 'observer' in p:
-                        import flyby
+                        from engine import flyby
                         meta=flyby.render(p['spec'],p['observer'],p['width'],args.quality=='final',stage)
                         write(stage/'flyby.json',meta)
                     else:

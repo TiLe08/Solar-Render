@@ -3,9 +3,9 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import cloud
-import framing
-import run
+from engine import cloud
+from engine import framing
+from engine import run
 
 
 class CameraTests(unittest.TestCase):
