@@ -10,6 +10,8 @@ Not building it yourself? [Open a request](https://github.com/TiLe08/Solar-Rende
 |---|---|---|---|
 | A 3D model, such as a lander or rover | `library/models/NAME/` | `python solar.py new model NAME` | It stands on the ground in a render |
 | A planetary system from a paper | `library/worlds/NAME.json` | `python solar.py new world NAME` | Its star and siblings appear in a render |
+| A nebula | `library/nebulas/NAME.json` | `python solar.py new nebula NAME` | A planet near it shows its shape, and the checker finds its published magnitude |
+| A galaxy | `galaxies/NAME/galaxy.json` | `python solar.py new galaxy NAME` | A planet beside it shows it with the right tilt and total light |
 | A body the toolkit lacks | `bodies/NAME/body.json` | `python solar.py new body NAME` | It works as a place and as a sky object |
 | A better map or elevation product | the `disk.map` or `elevation` entry of an existing `body.json` | [observations/README.md](observations/README.md) | The new source shows up in the evidence JSON |
 | A named landing site or landmark | `places` in `body.json` | latitude and east longitude | `--at NAME` finds it |
@@ -39,7 +41,13 @@ python solar.py moon --at apollo17 --utc 1972-12-11T21:00Z --lens 300 4 45 --mod
 
 The numbers after the name are meters east, meters north, and the heading in degrees.
 
+## Nebulas and galaxies
+
+Both are models with measured totals. State position, distance, size and brightness from one source, and list the random structure under `assumptions`. A nebula takes `shell` (0 to 1, a hollow ball), `filaments`, `oxygen` (blue-green middle) and `dust`. A galaxy takes scale length, light per square parsec at the center, dust and arms. `tilt` holds the inclination, the position angle of the long axis and the side of the disk nearer to us.
+
 ## Worlds around other stars
+
+`place` puts the system into the Galaxy, so that its night sky is right. Use `ra`, `dec`, `distance_pc` for a real star. An invented planet needs `"invented": true` and may use `galactic_kpc`, or `galaxy` with `radius_kpc`, `angle_deg`, `height_kpc`, or `near` a nebula with `away_pc`.
 
 Copy star radius and temperature, planet radii, periods, distances and epochs from one published fit. Do not mix papers. List under `assumptions` everything nobody has measured, which always includes the ground. The first example is [trappist-1](library/worlds/trappist-1.json).
 

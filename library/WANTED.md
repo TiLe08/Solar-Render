@@ -10,4 +10,4 @@ Pick one, or [request something else](https://github.com/TiLe08/Solar-Render/iss
 
 **Eras**: Cretaceous coast with period plants and coastline, Snowball Earth, Archean shore under a closer Moon, early wet Mars, a red giant Sun.
 
-**Physics**: Present-day Earth landscapes with a real atmosphere. Zodiacal light and a deeper Milky Way map (the light of the galactic center is underestimated). Clouds on Mars. Haze layers of Pluto. Dust devils. Saturn's shadow on its own rings. Thermal glow of lava as a light source. Textured models.
+**Physics**: Present-day Earth landscapes with a real atmosphere. Zodiacal light. Globular clusters and the Magellanic Clouds in skies far from the Sun. Moving Sun and shadows in long daylight exposures. Clouds on Mars. Haze layers of Pluto. Dust devils. Saturn's shadow on its own rings. Thermal glow of lava as a light source. Textured models.

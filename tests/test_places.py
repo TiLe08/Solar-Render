@@ -414,6 +414,49 @@ class Stars(unittest.TestCase):
         # Leinert et al. 1998: 577 nW/m2/sr at 0.55 um, 89 S10. Published values differ by 15 percent.
         self.assertAlmostEqual(mean_light(stars.measured())+drawn, 89, delta=14)
 
+    def test_camera_settings(self):
+        # Apollo 17 crews used f/11 and 1/250 s with ISO 160 film in full sunlight: white is nearly full scale.
+        g = dict(sun=dict(au=1.))
+        e, p = lighting.photograph(dict(shutter_s=1/250, fstop=11, iso=160), g, 9.)
+        self.assertAlmostEqual(e, 1.87, delta=.1)
+        # Without a film speed the brightness stays automatic, whatever the time.
+        for t in (.01, 3600.):
+            e, p = lighting.photograph(dict(shutter_s=t), g, 9.)
+            self.assertAlmostEqual(e, 9.)
+        # Four times weaker light at two au needs four times the time.
+        self.assertAlmostEqual(lighting.photograph(dict(iso=100), dict(sun=dict(au=2.)), 1.)[1]['shutter_s']
+                               / lighting.photograph(dict(iso=100), g, 1.)[1]['shutter_s'], 4)
+
+    def test_the_sky_turns_once_a_day(self):
+        for body, hours, sign in ((399, 23.9345, -1), (499, 24.6229, -1), (301, 655.72, -1)):
+            v = stars.turning(dict(body=body, lat=30., east=0., utc='2027-01-01T00:00Z'))
+            with self.subTest(body=body):
+                self.assertAlmostEqual(2*np.pi/np.linalg.norm(v)/3600/hours, 1, delta=2e-3)
+                # Around the pole, which stands 30 degrees above the northern horizon. Stars rise in the east.
+                np.testing.assert_allclose(sign*v/np.linalg.norm(v), [0, np.cos(np.pi/6), .5], atol=.01)
+
+    def test_star_trails(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = view.build(Path(d))
+            g = dict(site='custom', station=0, lat=90., east=0., radius=1737400., utc='2027-01-01T00:00Z', body=301, parent=399,
+                     vent_xy_m=None, planet=None, targets=[], sun=dict(az=90., el=-40., au=1., diameter=.53),
+                     sky_turn=[0, 0, -np.radians(20)/3600])
+            heaven = dict(rows=np.array([[*sky.direction(0., 20.), 1e-7, 1e-7, 1e-7]], 'f'), glow=np.full((4, 8, 3), 1e-12, 'f'),
+                          bright=1e-9, axes=np.eye(3), ambient=np.full(3, 1e-12), report={})
+            p = dict(width=200, height=160, spp=1, profile='classic', linear=True, stars=True, exposure='auto', fragment_density=0,
+                     camera=dict(az=0., el=10., hfov=60.))
+            pictures = {}
+            with mock.patch.object(stars, 'sky', lambda *_: heaven):
+                for name, photo in dict(short=dict(shutter_s=1.), long=dict(shutter_s=3600.), tracked=dict(shutter_s=3600., track=True)).items():
+                    view.draw(g, dict(p, photo=dict(photo, iso=.4*3600/photo['shutter_s'])), exe, Path(d)/f'{name}.png')
+                    pictures[name] = np.load(Path(d)/f'{name}.npy')[:100, :, 1]
+            np.testing.assert_allclose(pictures['short'], pictures['tracked'], atol=1e-3)
+            columns = np.where(pictures['long'].max(0) > .3*pictures['long'].max())[0]
+            # 20 degrees from east to west at an altitude of 20 degrees.
+            span = np.degrees(np.arctan(np.ptp(columns)/2*2*np.tan(np.radians(30))/200/np.cos(np.radians(10))))*2
+            self.assertAlmostEqual(span, 20, delta=2.5)
+            self.assertAlmostEqual(pictures['long'].sum()/pictures['short'].sum(), 1, delta=.12)
+
     def test_star_colors(self):
         red, sun, blue = stars.rgb([1.6, .65, -.2])
         self.assertGreater(red[0], 1.5*red[2])

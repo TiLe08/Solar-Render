@@ -19,7 +19,7 @@ python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online
 | Folder | Contents |
 |---|---|
 | [`bodies/`](bodies/README.md) | One folder per world: the Sun, eight planets, Pluto and 21 moons, with maps, terrain sources, ground and named places. Special physics such as Io's lava or ancient Earth sits with its body |
-| [`library/`](library/README.md) | 3D models such as the Apollo Lunar Module, and planets around other stars such as TRAPPIST-1 |
+| [`library/`](library/README.md) | 3D models such as the Apollo Lunar Module, planets around other stars such as TRAPPIST-1, and nebulas |
 | [`observations/`](observations/README.md) | Sky geometry, elevation, mosaics and shape models from public archives, and how to adopt more |
 | `engine/` | The renderers and camera |
 | `black_holes/`, `galaxies/` | Light bending near black holes, gravitational lensing by clusters |
@@ -56,13 +56,16 @@ git sparse-checkout set --no-cone '/*' '!/gallery/*' '/gallery/footprint-results
 | `--view detail` | Fill the frame with it |
 | `--lens AZ EL FIELD` | Aim by hand, in degrees |
 | `--stops N` | Expose N factors of two longer than automatic |
+| `--shutter 7200` | Keep the shutter open for two hours. Stars leave trails as the ground turns. Add `--track` to follow them |
+| `--fstop 2.8 --iso 1600` | Aperture and sensitivity. Without `--iso`, the picture is exposed well for the chosen time |
+| `--look milky-way` | Also `andromeda`, `orion`, `carina` and the other nebulas, or `home` for our Sun |
 | `--also BODY ...` | More sky objects |
 | `--model NAME,EAST,NORTH,HEADING` | Stand a library model on the ground |
 | `--save job.json` | Write the complete scene for editing |
 | `--plan` | Numbers only, no picture |
 | `--quality preview, standard, final` | 640, 1200 or 1920 pixels wide |
 
-What it handles: nested terrain out to 500 km or the edge of a small body, irregular moons, craters below the resolution of the data, eclipses, nights lit by a planet or by the stars alone, 130,000 real stars and the Milky Way, ring shadows, and the opaque skies of Venus and Titan.
+What it handles: nested terrain out to 500 km or the edge of a small body, irregular moons, craters below the resolution of the data, eclipses, nights lit by a planet or by the stars alone, 130,000 real stars, the Milky Way in color, skies of other stars and galaxies, nebulas, long exposures, ring shadows, and the opaque skies of Venus and Titan.
 
 What it does not: landscapes of present-day Earth, zodiacal light, weather of a given day, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
 

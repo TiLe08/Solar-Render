@@ -4,7 +4,8 @@ Only needed to change the magnitude limit or the maps. It takes about 20 minutes
 disk and `pip install spiceypy scipy healpy pyarrow`. First run `python data/stars/gaia.py FOLDER`. Download hipparcos.xdb.Z and tycho2.xdb.Z from
 https://naif.jpl.nasa.gov/pub/naif/generic_kernels/stars/ and the program tobin from
 https://naif.jpl.nasa.gov/naif/utilities.html, unpack with gzip -d, convert with
-`tobin tycho2.xdb tycho2.bdb`, then run `python data/stars/build.py FOLDER`.
+`tobin tycho2.xdb tycho2.bdb`, then run `python data/stars/build.py FOLDER`. For glowing gas, save
+https://lambda.gsfc.nasa.gov/data/foregrounds/halpha/lambda_halpha_fwhm06_0512.fits as halpha.fits.
 """
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -141,9 +142,10 @@ def build(hip, spectral, tycho, codes, cells, single, gas=None):
     tone = np.clip(tone/area/light, 0, 2.2)
     out = dict(light=np.uint8(np.clip(np.round(np.log2(light+1)*16), 0, 255)), color=np.uint8(np.round(tone*50)*2))
     if gas is not None:
-        # H alpha in Rayleigh (Finkbeiner 2003), ring-ordered HEALPix in galactic coordinates.
-        g = healpy.get_interp_val(np.maximum(gas, 0), np.pi/2-q, p)
-        out['gas'] = np.uint16(np.clip(np.round(np.sqrt(g)*8), 0, 65535))
+        # H alpha in Rayleigh (Finkbeiner 2003), ring-ordered HEALPix in galactic coordinates. Twice as fine.
+        p, z = np.meshgrid((np.arange(2*w)+.5)/w*np.pi, np.radians((np.arange(2*h)+.5)/h*90-90))
+        g = healpy.get_interp_val(np.maximum(gas, 0), np.pi/2-z, p)
+        out['gas'] = np.uint8(np.clip(np.round(np.log2(g+1)*18), 0, 255))
     np.savez_compressed(HERE/'glow.npz', **out)
     a = np.cos(q)
     print('light of the map', (light*a).sum()/a.sum(), 'and of drawn stars', (10**(-.4*(v[v < LIMIT]-10))).sum()/41252.96, 'S10')

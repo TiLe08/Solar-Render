@@ -46,8 +46,13 @@ def catalog():
 def measured():
     """Light of everything the catalog leaves out, as seen from the Sun, in tenth-magnitude stars per square degree."""
     with np.load(FOLDER/'glow.npz') as f:
-        light, bv, gas = 2**(f['light']/16.)-1, f['color']/100., (f['gas']/8.)**2 if 'gas' in f else 0.
-        return light[..., None]*tint(bv)+np.asarray(gas)[..., None]*HYDROGEN
+        light, bv, gas = 2**(f['light']/16.)-1, f['color']/100., 2**(f['gas']/18.)-1
+    m = light[..., None]*tint(bv)
+    # The gas map is twice as fine. Interpolate the starlight between its cells.
+    m = np.pad(np.pad(m, ((1, 1), (0, 0), (0, 0)), 'edge'), ((0, 0), (1, 1), (0, 0)), 'wrap')
+    m = (.75*m[1:-1, None]+.25*np.stack([m[:-2], m[2:]], 1)).reshape(-1, *m.shape[1:])
+    m = (.75*m[:, 1:-1, None]+.25*np.stack([m[:, :-2], m[:, 2:]], 2)).reshape(len(m), -1, 3)
+    return m+gas[..., None]*HYDROGEN
 
 
 def rgb(bv):
@@ -93,6 +98,24 @@ def orientation(g, online=False):
         m = e.frame(body, et, precise=False)
     pos, enu = ephemeris.site(e.radii(body), g['lat'], g['east'], 0.)
     return e, et, m, pos, enu@m
+
+
+def turning(g, online=False):
+    """How the sky turns over a camera fixed to the ground: axis in east, north, up times radians per second."""
+    if 'sky_turn' in g:
+        return np.array(g['sky_turn'])
+    e = ephemeris.shared(online)
+    et = ephemeris.seconds(g['utc'])
+    def ground(t):
+        try:
+            m = e.frame(g['body'], t)
+        except Offline:
+            m = e.frame(g['body'], t, precise=False)
+        return ephemeris.site(e.radii(g['body']), g['lat'], g['east'], 0.)[1]@m
+    r = ground(et+300)@ground(et-300).T
+    v = np.array([r[2, 1]-r[1, 2], r[0, 2]-r[2, 0], r[1, 0]-r[0, 1]])/2
+    size = np.linalg.norm(v)
+    return v*0 if size < 1e-12 else v/size*np.arctan2(size, (np.trace(r)-1)/2)/600
 
 
 def planets(e, et, m, pos, g):
@@ -203,10 +226,13 @@ def elsewhere(eye, g, cam, width):
     return u, light, color, glow, low, dict(kind='model of the galaxies', **note)
 
 
-def count(heaven, cam, w, h, exposure):
+def count(heaven, cam, w, h, exposure, drift=(0., 0., 0.)):
     """How many points of light this exposure records in the frame, before terrain hides any."""
     from observations.sky import direction
     d, light = heaven['rows'][:, :3], heaven['rows'][:, 3:].max(1)
+    # A moving star shares its light among the pixels of its trail.
+    trail = np.linalg.norm(np.cross(d, drift), axis=1)/(2*np.tan(radians(cam['hfov'])/2)/w)
+    light = light/np.maximum(1, trail)
     axes = [direction(cam['az'], cam['el']), direction(cam['az']+90, 0), direction(cam['az'], cam['el']+90)]
     z, x, y = (d@a for a in axes)
     t = np.tan(radians(cam['hfov'])/2)

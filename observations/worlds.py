@@ -108,7 +108,8 @@ def geometry(p):
     if 'place' in s:
         sky = dict(eye_kpc=galaxy.place(s['place']).tolist(), to_galactic=(enu@compass(s)).tolist(),
                    light_vs_sun=float(total*visual(s['star']['teff_k'])))
-    return dict(**sky, site=p['world'], station=0, lat=p['lat'], east=p['east'] % 360, radius=radius*1000, utc=p['utc'], body=9000,
+    turn = (-2*pi/(planets[own]['period_d']*86400)*enu[:, 2]).tolist()
+    return dict(**sky, sky_turn=turn, site=p['world'], station=0, lat=p['lat'], east=p['east'] % 360, radius=radius*1000, utc=p['utc'], body=9000,
                 parent=None, observer_m=1.6, vent_xy_m=None, sun=sun, planet=targets[0] if targets else None, targets=targets,
                 star_rgb=star_rgb(s['star']['teff_k']), assumptions=s['assumptions'], source=s['source'],
                 irradiance_W_m2=1361*total)
