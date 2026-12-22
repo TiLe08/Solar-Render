@@ -3,7 +3,29 @@
  "lat": 44.5275,
  "east": -72.7861,
  "utc": "2023-10-12T14:00Z",
- "weather": "showers",
+ "weather": {
+  "clouds": [
+   {
+    "type": "towering-cumulus",
+    "at": [
+     325,
+     3.5
+    ],
+    "cover": 0.14,
+    "rain_mm_h": 16,
+    "cell_m": 3200.0,
+    "thickness_m": 4500.0
+   },
+   {
+    "type": "cumulus",
+    "cover": 0.05
+   }
+  ],
+  "wind_m_s": 7,
+  "wind_from": 235,
+  "temperature_c": 13,
+  "humidity": 0.75
+ },
  "camera": {
   "az": 325,
   "el": 13,

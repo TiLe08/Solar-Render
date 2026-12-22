@@ -1,0 +1,41 @@
+{
+ "landscape": "earth",
+ "lat": 36.982,
+ "east": -110.1113,
+ "utc": "2024-07-20T03:42Z",
+ "camera": {
+  "az": 74,
+  "el": 7.5,
+  "hfov": 54
+ },
+ "weather": {
+  "clouds": [
+   {
+    "type": "cumulonimbus",
+    "at": [
+     83,
+     30
+    ],
+    "cover": 0.02,
+    "rain_mm_h": 40
+   },
+   {
+    "type": "cumulus",
+    "cover": 0.04
+   }
+  ],
+  "wind_m_s": 6,
+  "wind_from": 325,
+  "temperature_c": 27,
+  "humidity": 0.35,
+  "lightning": {
+   "flashes": 4,
+   "shutter_s": 8,
+   "at": [
+    72.5,
+    29
+   ]
+  }
+ },
+ "stops": -0.35
+}

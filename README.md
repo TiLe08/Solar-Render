@@ -71,7 +71,7 @@ What it handles: nested terrain out to 500 km or the edge of a small body, irreg
 
 [Present-day Earth](guides/earth.md) has its own renderer with air, twilight, clouds, water, snow and plants. It reads the height, ground color, tree map and hourly weather of the chosen place. [Clouds, storms, fog, rain and snow](guides/weather.md) are volumes that you can also set by hand, and the same engine gives Mars its dusty sky and blue sunset.
 
-What it does not: buildings and roads, lightning, airglow, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
+What it does not: buildings and roads, airglow, and terrain finer than the data. Everything finer is modeled and labeled so. See [WANTED.md](library/WANTED.md).
 
 ## Ready scenes and studies
 

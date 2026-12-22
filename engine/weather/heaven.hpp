@@ -2,6 +2,7 @@
 // direction, as light on a surface, and as the haze in front of things in a picture.
 #pragma once
 #include "low.hpp"
+#include "bolt.hpp"
 namespace weather{
 // Light from the whole sky, clouds included, by direction. Rows follow the square root of the sine.
 struct Dome{
@@ -38,11 +39,12 @@ struct Veil{
  }
 };
 struct Heaven{
+ bolt::Storm storm;std::function<void()> strike; // Called once the clouds stand.
  Dome dome;Veil veil;float gloom=1;bool weather=false,falling=false;
  // beyond: light from outside the air by direction. scattered: its mean, sent down again by the air.
  template<class F> void make(const air::Air &a,clouds::Sky &deck,low::Air &damp,const Noise &noise,uint32_t seed,V eye,const vector<air::Source> &src,V soil,F beyond,V scattered){
    weather=!deck.layers.empty()||damp.fog.ext>0;constexpr int w=Dome::w,h=Dome::h;
-   if(weather)deck.init(noise,seed);
+   if(weather){deck.init(noise,seed);if(strike)strike();if(storm.any())deck.flash=[this](V p){return storm.tint*storm.around(p);};}
    // Twice: first clear, to light the clouds, then with them.
    std::vector<double> end{1e7};vector<V> clear(w*h);
    #pragma omp parallel for schedule(dynamic)

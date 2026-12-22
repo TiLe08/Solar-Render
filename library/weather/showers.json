@@ -1,6 +1,6 @@
 {
  "title": "Towering cumulus with rain shafts and sunshine between them",
- "clouds": [{"type": "towering-cumulus", "cover": 0.25, "rain_mm_h": 12}, {"type": "cumulus", "cover": 0.12}],
+ "clouds": [{"type": "towering-cumulus", "cover": 0.12, "rain_mm_h": 12}, {"type": "cumulus", "cover": 0.06}],
  "wind_m_s": 7,
  "temperature_c": 13,
  "humidity": 0.75

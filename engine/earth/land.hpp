@@ -199,6 +199,11 @@ struct Ground{
  bool solid(V p,float foot,const Wall &w,float &cut)const{
    cut=w.steep>0?carve(p,foot,w):0;float low=sink(p,foot,w);bool in=p.z<height(p.x+w.out.x*cut,p.y+w.out.y*cut)-low;cut+=low;return in;
  }
+ // Where something would lie or grow: broken ground is lower than the smooth slope. False on a wall.
+ bool rest(float x,float y,float &z)const{
+   z=height(x,y);Wall w=wall(x,y);if(w.plain())return true;if(w.steep>.25f)return false;
+   float cut;for(int k=0;k<60;k++,z-=.06f)if(solid({x,y,z},.03f,w,cut))return true;return false;
+ }
  // Like trace, with broken walls. foot is the size of the smallest shape that matters, growing by spread per meter.
  float find(V o,V d,float far,float foot,float spread=0,float t=0)const{
    for(int turn=0;turn<24;turn++){

@@ -10,10 +10,11 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from engine import aerosol, library, skies
+from engine import aerosol, grown, library, skies
 from observations import sky
 
 MARS = json.loads((ROOT/'bodies/mars/body.json').read_text())['air']
+EARTH = dict(gas_optical_depth=.097, gas_height_m=8400, ozone_du=300)
 
 
 class Weather(unittest.TestCase):
@@ -51,9 +52,8 @@ class Weather(unittest.TestCase):
         self.assertLess(storm['beam'][1], .2*calm['beam'][1])
 
     def test_star_color(self):
-        earth = dict(gas_optical_depth=.097, gas_height_m=8400, ozone_du=300)
-        sun, a = self.view(40, air=earth, look=15)
-        dwarf, b = self.view(40, air=earth, star=3200, look=15)
+        sun, a = self.view(40, air=EARTH, look=15)
+        dwarf, b = self.view(40, air=EARTH, star=3200, look=15)
         self.assertGreater(a[5, 2, 2], 1.5*a[5, 2, 0])
         self.assertGreater(dwarf['beam'][0]/dwarf['beam'][2], 3*sun['beam'][0]/sun['beam'][2])
 
@@ -68,11 +68,61 @@ class Weather(unittest.TestCase):
             skies.check_type(name)
         for name in skies.names(skies.WEATHER):
             library.check_weather(name)
-        for bad in ({'clouds': [{'type': 'nothing'}]}, {'clouds': [{'type': 'cumulus', 'cover': 3}]}, {'fog': {}}, {'dust_optical_depth': 99}, {'color': 'red'}, 'no-such-weather'):
+        for bad in ({'clouds': [{'type': 'nothing'}]}, {'clouds': [{'type': 'cumulus', 'cover': 3}]}, {'fog': {}}, {'lightning': {}}, {'lightning': {'flashes': 2.5}}, {'lightning': {'flashes': 1, 'at': [3]}}, {'clouds': [{'type': 'cirrostratus', 'halo': 2}]}, {'dust_optical_depth': 99}, {'color': 'red'}, 'no-such-weather'):
             with self.assertRaises(ValueError):
                 skies.check_weather(bad)
         with self.assertRaises(ValueError):
             skies.check_air(dict(gas_optical_depth=.1))
+
+    def test_grown_clouds(self):
+        kinds = set()
+        for f in grown.GROWN.glob('*.cloud'):
+            h, v = grown.read(f)
+            kinds.add(h['kind'])
+            d, q = v[:h['nz']*h['ny']], v[h['nz']*h['ny']:-h['ny']]
+            self.assertGreater((d > 128).mean(), .02, f.name)
+            self.assertEqual(int(q[d < 100].max(initial=0)), 0, f.name)  # No water far outside.
+            for side in (d.reshape(h['nz'], h['ny'], h['nx'])[:, [0, -1]], d[:, [0, -1]]):
+                self.assertLess(side.max(), 130, f.name+' is cut off')
+        self.assertEqual(kinds, set(grown.KINDS))
+
+    def test_cut_out_a_cloud(self):
+        x, y, z = np.meshgrid(*[np.arange(n)*50. for n in (64, 64, 60)], indexing='ij')
+        ball = np.where(((x+1500)%3200-1600)**2+(y-1600)**2+(z-1500)**2 < 700**2, .5, 0).transpose(2, 1, 0).astype('f4')  # Across the side of the box.
+        try:
+            (d, q, rain, start), = grown.cut(ball, 50., 'fair')
+        except ImportError:
+            self.skipTest('needs scipy')
+        self.assertAlmostEqual(d.max(), 700, delta=90)
+        self.assertLess(d[:, 0].max(), 0)
+        self.assertAlmostEqual((q > 0).sum()*50**3/(4/3*np.pi*700**3), 1, delta=.05)
+
+    def cpp(self, code):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d)/'a.cpp').write_text(code)
+            subprocess.run(['g++', '-std=c++20', '-O2', '-fopenmp', '-I', str(ROOT/'engine/weather'), d+'/a.cpp', '-o', d+'/a'], check=True)
+            return [float(x) for x in subprocess.run([d+'/a'], stdout=subprocess.PIPE, text=True, check=True).stdout.split()]
+
+    def test_halo_ring(self):
+        """Ice bends light by at least 21.8 degrees, so the inside of the ring is dark and its rim is red."""
+        a = self.cpp('''#include "clouds.hpp"
+#include <cstdio>
+int main(){float e=.35f;ice::Halo h;h.make({0,std::cos(e),std::sin(e)},.3f,.2f,5);V s{0,std::cos(e),std::sin(e)},u{1,0,0},v{0,-std::sin(e),std::cos(e)};
+for(float r:{17.f,21.6f,22.6f,30.f}){V sum{};for(int i=0;i<360;i++){float a=i*PI/180,b=r*PI/180;sum+=h.at(s*std::cos(b)+(u*std::cos(a)+v*std::sin(a))*std::sin(b))*(1/360.f);}printf("%g %g ",sum.x,sum.z);}}''')
+        inside, red, blue = a[0]+a[1], a[2]/max(a[3], 1e-9), a[4]+a[5]
+        self.assertGreater(blue, 3*inside)
+        self.assertGreater(blue, a[6]+a[7])
+        self.assertGreater(red, 1.1)
+
+    def test_lightning_brings_its_light(self):
+        """The lamps hold the light of the flashes, and the cloud glows near them."""
+        storm = dict(clouds=[dict(type='cumulonimbus', at=[270, 15], cover=.02, rain_mm_h=40)])
+        dark, a = self.view(-14, storm, air=EARTH, look=15)
+        lit, b = self.view(-14, dict(storm, lightning=dict(flashes=2, shutter_s=4, at=[270, 14])), air=EARTH, look=15)
+        cloud = b[..., 3] < .3
+        self.assertGreater(cloud.mean(), .05)
+        self.assertGreater(np.percentile(b[cloud, 1], 90), 5*np.percentile(a[cloud, 1], 90))  # The far side stays dark.
+        self.assertTrue(np.isfinite(b).all())
 
     def test_rock_carving(self):
         code = '''#include "%s"

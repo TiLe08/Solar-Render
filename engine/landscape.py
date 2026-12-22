@@ -15,7 +15,7 @@ import tempfile
 import numpy as np
 from PIL import Image, PngImagePlugin
 
-from engine import aurora, exomoon, framing, lighting, lights, models, skies
+from engine import aurora, exomoon, framing, grown, lighting, lights, models, skies
 from observations import atlas, comets, earth, satellite, sky, stars, weather
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,13 +113,15 @@ def check_weather(w):
     if isinstance(w, str) and w not in ('real', 'clear'):
         w = skies.preset(w)
     if w not in ('real', 'clear'):
-        if not isinstance(w, dict) or set(w)-{*WEATHER, 'clouds', 'fog'}:
-            raise ValueError(f"weather is real, clear, {', '.join(skies.names(skies.WEATHER))}, or an object with some of clouds, fog, {', '.join(sorted(WEATHER))}")
+        if not isinstance(w, dict) or set(w)-{*WEATHER, 'clouds', 'fog', 'lightning'}:
+            raise ValueError(f"weather is real, clear, {', '.join(skies.names(skies.WEATHER))}, or an object with some of clouds, fog, lightning, {', '.join(sorted(WEATHER))}")
         for k, v in w.items():
             if k == 'clouds':
                 skies.check_clouds(v)
             elif k == 'fog':
                 skies.check_fog(v)
+            elif k == 'lightning':
+                skies.check_lightning(v)
             else:
                 number(v, *WEATHER[k], k)
 
@@ -315,7 +317,7 @@ def atmosphere(w, elevation, lat, notes):
         notes.append('rain is recorded without cloud and not drawn')
     elif rate and not chosen:
         notes.append(f"{'snow' if w['temperature_c'] < 1 else 'rain'} is drawn at the recorded mean of {w['rain_mm_h']} mm per hour. Where the showers stand is invented")
-    return dict(clouds=rows, layers=[{k: v for k, v in c.items() if k != 'rains'} for c in full], fog=skies.fog(mist, elevation), drops=[rate, float(w['temperature_c'] < 1)])
+    return dict(clouds=rows, layers=[{k: v for k, v in c.items() if k != 'rains'} for c in full], fog=skies.fog(mist, elevation), lightning=skies.lightning(w.get('lightning')), drops=[rate, float(w['temperature_c'] < 1)])
 
 
 def dress(levels, flora):
@@ -537,7 +539,7 @@ def draw(q, out, online=False):
                  cell=.008 if fine else .014, grid=2305 if fine else 1281, singles=len(singles), mapped=1000 if len(singles) else 0,
                  ozone=q['weather']['ozone_du'], pressure=q['pressure_hpa']/1013.25*exp(max(0, q['elevation_m'])/8400),
                  wind=q['weather']['wind_m_s'], wind_from=q['weather']['wind_from'],
-                 sources=[x for s in q['sources'] for x in (*s['direction'], s['power'])], clouds=[x for c in q['air']['clouds'] for x in c], fog=q['air']['fog'], drops=q['air']['drops'],
+                 sources=[x for s in q['sources'] for x in (*s['direction'], s['power'])], clouds=[x for c in q['air']['clouds'] for x in c], fog=q['air']['fog'], drops=q['air']['drops'], lightning=q['air']['lightning'],
                  sun_dir=sky.direction(sun['az'], sun['el']), sun_up=int(sun['el'] > -1.5), sun_size=radians(sun['diameter']/2), sun_squash=sun['squash'],
                  soil=levels[2]['rgb'].astype('f').mean((0, 1)), airglow=np.array([1., 1.1, .85])*1.6e-9)
     left, top, right, low = crop = [round(c*n) for c, n in zip(p.get('crop', [0, 0, 1, 1]), (w, h, w, h))]
@@ -554,6 +556,7 @@ def draw(q, out, online=False):
             lv['cover'].astype('u1').tofile(folder/f'cover{i}')
             lv['trees'].astype('u1').tofile(folder/f'trees{i}')
         singles.astype('f').tofile(folder/'singles')
+        grown.write(folder, {c['form'] for c in q['air']['layers']})
         rows, placed = models.place(p.get('models', []))
         rows.tofile(folder/'mesh')
         lines['triangles'] = len(rows)
@@ -655,7 +658,8 @@ def adapt(stats, home=None):
         gain = np.maximum(home, .02)**-.20*np.clip(rest/(rest@np.array([.2126, .7152, .0722])), .05, 20)**-.15
         return (gain/(gain@np.array([.2126, .7152, .0722]))).astype('f')
     light = light/(light@np.array([.2126, .7152, .0722]))
-    gain = light**(-.62 if light[2] > light[0] else -.25)
+    # Lightning is photographed with daylight balance, which leaves the dusk blue.
+    gain = light**(-.62 if light[2] > light[0] and not stats.get('flashes_to_ground') else -.25)
     return (gain/(gain@np.array([.2126, .7152, .0722]))).astype('f')
 
 
@@ -689,14 +693,14 @@ def develop(a, seed, keep=.65, strange=False, shade=None, most=None):
     a = np.maximum(a, 0)
     if most:  # During an eclipse, what is far too bright for the exposure keeps its hue in the glare.
         a = a*np.minimum(1, most/np.maximum(a.max(2, keepdims=True), 1e-9))
-    a = np.minimum(a, max(4000., most or 0))
+    a = np.minimum(a, max(4000. if strange else 40000., most or 0))
     if strange:  # The color filters of a sensor overlap, so no channel stays empty.
         a = a@np.array([[.95, .04, .02], [.05, .92, .09], [0, .04, .89]], 'f')
     wide = np.zeros_like(a)
     unit = max(1., a.shape[1]/1200) if strange else 1.
-    for size, share in ((round(3*unit), .9), (round(10*unit), .5), (round(40*unit), .35)) if strange else ((8, .6), (24, .4)):
+    for size, share in ((round(3*unit), .9), (round(10*unit), .5), (round(40*unit), .35)) if strange else ((3, .35), (8, .6), (24, .4)):
         h, w = (max(1, n//size) for n in a.shape[:2])
-        small = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., k], max(2500., most or 0) if strange else 600)).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
+        small = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., k], max(2500., most or 0)) if strange else a[..., k]).resize((w, h), Image.Resampling.BOX)) for k in range(3)], -1)
         for _ in range(3):
             q = np.pad(small, ((2, 2), (2, 2), (0, 0)), 'edge')
             q = (q[:-4]+4*q[1:-3]+6*q[2:-2]+4*q[3:-1]+q[4:])/16

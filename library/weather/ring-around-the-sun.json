@@ -1,0 +1,8 @@
+{
+ "title": "A thin veil of ice with a halo, sundogs and arcs",
+ "clouds": [{"type": "cirrostratus", "halo": 1.0}],
+ "wind_m_s": 3,
+ "wind_from": 250,
+ "temperature_c": 0,
+ "humidity": 0.45
+}

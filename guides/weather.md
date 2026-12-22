@@ -13,7 +13,7 @@ On Earth the recorded weather of the hour is the default. A preset replaces it, 
 
 ## Presets
 
-`library/weather/` holds them, one short file each: `fair`, `showers`, `thunderstorm`, `overcast`, `steady-rain`, `snowfall`, `valley-fog`, `mackerel-sky`, `lens-clouds`, `dust-storm`, `mars-ice-clouds`. Use a name as `--weather NAME` or as `"weather": "NAME"` in a scene file.
+`library/weather/` holds them, one short file each: `fair`, `showers`, `thunderstorm`, `overcast`, `steady-rain`, `snowfall`, `valley-fog`, `mackerel-sky`, `lens-clouds`, `dust-storm`, `mars-ice-clouds`, `lightning`, `ring-around-the-sun`. Use a name as `--weather NAME` or as `"weather": "NAME"` in a scene file.
 
 ## Your own weather
 
@@ -34,6 +34,8 @@ On Earth the recorded weather of the hour is the default. A preset replaces it, 
 | `optical_depth` or `extinction_per_m` | how thick the cloud is for light |
 | `bumps` | 0 is smooth, 1 normal, 2 ragged |
 | `rain_mm_h`, `virga` | rain below the layer, snow below 1 °C, and the share that dries up on the way |
+| `halo` | for clouds of ice crystals, 0 to 1: the share of tidy six-sided crystals. 0.3 gives a faint ring, 1 a rich display |
+| `lightning` | `{"flashes": 3, "shutter_s": 6, "at": [78, 17]}`. Needs a cloud that rains. `at` is where the first flash comes down and may be left out, then it takes the heaviest rain in view |
 | `fog` | visibility in m, depth in m, patchiness from 0 to 1 |
 | `dust_optical_depth` | dust in the air. 0.5 is a calm day on Mars, 3 a storm |
 | `wind_m_s`, `wind_from`, `temperature_c` | wind leans rain, stretches anvils and drives waves |
@@ -41,7 +43,27 @@ On Earth the recorded weather of the hour is the default. A preset replaces it, 
 
 Cloud types: `cumulus`, `towering-cumulus`, `cumulonimbus`, `stratocumulus`, `stratus`, `nimbostratus`, `altocumulus`, `altostratus`, `cirrus`, `cirrostratus`, `lenticular`, `mars-water-ice`. The seed of the scene moves the clouds.
 
-**A new type** is a JSON file: `python solar.py new cloud NAME`, fill it in, `python solar.py check NAME`. `form` picks the shape: `heaps` grow from plumes, `sheet` is a layer of cells, `ice` a streaky veil, `storm` a tower with an anvil, `lens` a stack of smooth plates. `python solar.py new weather NAME` starts a preset.
+**A new type** is a JSON file: `python solar.py new cloud NAME`, fill it in, `python solar.py check NAME`. `form` picks the shape: `heaps` and `storm` are grown clouds (below), `sheet` is a layer of cells, `ice` a streaky veil, `lens` a stack of smooth plates. `python solar.py new weather NAME` starts a preset.
+
+## Grown clouds
+
+Heaped clouds and storms are not drawn. A small weather model, `engine/weather/grow.cpp`, let warm, moist air rise, condense, mix and rain, and `library/clouds/grown/` keeps the clouds that came out. A scene only places them, turned, mirrored and scaled, so they cost no more than any other cloud. Detail finer than the model's cells is noise that follows the cloud.
+
+You need this only to add shapes. Growing takes 20 minutes to an hour on four cores:
+
+```sh
+python -m engine.grown grow fair 256 256 128 16 24 6 11 /tmp/a             # kind, cells east north up, cell in m, minutes, snapshot every, seed, output
+pip install scipy                                                         # only for packing
+python -m engine.grown pack /tmp/a-018.f32 256 256 128 16 fair fair-c      # cuts out each cloud and stores it
+```
+
+Kinds are `fair`, `congestus` and `storm`. Every file in the folder is used at once: the seed of the scene decides which cloud stands where. Take snapshots while the clouds are young and sharp. Old ones are ragged and thin.
+
+## Lightning and halos
+
+**Lightning** is a light source. Each flash gives 4 MJ of visible light, spread over the time the shutter is open. It lights the cloud from inside, the rain and the land. By day it hardly shows, as in reality. Use dusk or night, with the Sun 8 to 14 degrees down, and a shutter of 4 to 20 seconds. The path of each channel is invented. On Earth the channel itself is drawn. On other worlds you see only its glow in the clouds.
+
+**Halos** come out of the crystals. `engine/weather/ice.hpp` sends light through many thousand six-sided plates and columns as they float: the 22 degree ring, the sundogs beside it, the circle through the Sun and the arc on top appear by themselves and change with the height of the Sun. Use `--weather ring-around-the-sun` with the Sun 15 to 35 degrees high and a lens of 70 degrees or more.
 
 ## Another world's air
 
@@ -62,12 +84,14 @@ The rays need a clear view of the ground, so Titan and Venus keep their own opaq
 
 Measured: the amount of cloud, wind, temperature and ozone in the recorded weather of Earth, and the dust properties of Mars. Modeled: the shape and place of every cloud. Light in clouds is an estimate for many scatterings, not a full simulation. Rain and snow follow the drop sizes of Marshall and Palmer and the snowflakes of Gunn and Marshall. A rainbow appears by itself where the Sun stands behind you and rain in front.
 
-Clouds stand still, there is no lightning, and there are no halos of ice crystals.
+Grown clouds have the right physics but no real counterpart: no picture shows the cloud that stood there that day. Lightning has the measured brightness and an invented path. The share of tidy crystals in a halo is a choice.
+
+Clouds stand still, also in a long exposure. There are no tornadoes and no hail.
 
 ## For developers
 
-`engine/weather/` depends on nothing else. `air.hpp` is clear air, `clouds.hpp` all clouds, `low.hpp` fog, rain and snow, `heaven.hpp` joins them into light from every direction. `sky.cpp` is a small program that computes the sky of any world and writes one file. A renderer reads it with `layer.hpp`, which offers the light of the open sky, the light on a surface, haze over a distance, and cloud shade. `engine/skies.py` is the Python side.
+`engine/weather/` depends on nothing else. `air.hpp` is clear air, `clouds.hpp` all clouds, `ice.hpp` halos, `bolt.hpp` lightning, `low.hpp` fog, rain and snow, `heaven.hpp` joins them into light from every direction. `sky.cpp` is a small program that computes the sky of any world and writes one file. A renderer reads it with `layer.hpp`, which offers the light of the open sky, the light on a surface, haze over a distance, and cloud shade. `engine/skies.py` is the Python side.
 
 ## Sources
 
-Hillaire 2020, *Computer Graphics Forum* 39, 13, and Bruneton and Neyret 2008, *Computer Graphics Forum* 27, 1079 (air). [Jendersie and d'Eon 2023](https://research.nvidia.com/labs/rtr/approximate-mie) (light scattering of drops). Bohren and Huffman 1983 (Mie theory). Marshall and Palmer 1948, Gunn and Marshall 1958 (drops and flakes). ITU-R P.1814 (rain and snow in light). [Tomasko et al. 1999](https://ui.adsabs.harvard.edu/abs/1999JGR...104.8987T) (Mars dust). [WMO Cloud Atlas](https://cloudatlas.wmo.int) (cloud types).
+Hillaire 2020, *Computer Graphics Forum* 39, 13, and Bruneton and Neyret 2008, *Computer Graphics Forum* 27, 1079 (air). [Jendersie and d'Eon 2023](https://research.nvidia.com/labs/rtr/approximate-mie) (light scattering of drops). Bohren and Huffman 1983 (Mie theory). Marshall and Palmer 1948, Gunn and Marshall 1958 (drops and flakes). ITU-R P.1814 (rain and snow in light). [Tomasko et al. 1999](https://ui.adsabs.harvard.edu/abs/1999JGR...104.8987T) (Mars dust). [Quick and Krider 2013](https://doi.org/10.1002/jgrd.50182) (light of lightning). Weisman and Klemp 1982 (air before a storm), Kessler 1969 (rain in the model). Greenler 1980, *Rainbows, Halos and Glories*. [WMO Cloud Atlas](https://cloudatlas.wmo.int) (cloud types).

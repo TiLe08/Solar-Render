@@ -28,7 +28,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | To stand on a moon, planet, asteroid or comet | `BODY --at LAT EAST` or `--at NAME`, `--utc TIME`, `--look BODY` |
 | A close look at a planet from there | add `--view detail` |
 | A landscape of present-day Earth, with its real weather | `earth --at LAT EAST --utc TIME`, see [guides/earth.md](guides/earth.md) |
-| Storms, rain, snow, fog, special clouds, the sky of Mars | `--weather NAME` or `weather` in a scene file, see [guides/weather.md](guides/weather.md) |
+| Storms, lightning, rain, snow, fog, special clouds, rings around the Sun, the sky of Mars | `--weather NAME` or `weather` in a scene file, see [guides/weather.md](guides/weather.md) |
 | To know when and where a target is well placed | `scout BODY --look TARGET --utc START --days 30 --online` |
 | A lander or rover in the scene | `--model NAME` stands it in front of the camera. `--model NAME,EAST,NORTH,HEADING` puts it where you say |
 | Mountains on an invented world, more or fewer stones, sand ripples | `--save job.json`, then change `surface` as [guides/ground-scenes.md](guides/ground-scenes.md) lists |

@@ -69,6 +69,7 @@ struct Air{
      }
      float above=e>0?fog.ext*std::max(0.f,fog.top-z):0,under=fog.ext>0?e*60:0;
      V J=(sky->ambient*(.55f/(1+.11f*above))+sky->floor*(.45f/(1+.11f*under)))*covered;
+     if(sky->flash)J+=sky->flash(p)*.25f;
      for(int k=0;k<lights;k++){
        if(beam[k].top()<=0)continue;float gone=above/std::max(.05f,src[k].dir.z),direct=before[k].x,spread=before[k].y;
        V one=V{1,1,1}*(e*(mist1[k]*std::exp(-gone)+.8f*mist2[k]*std::exp(-.32f*gone))+r*wet1[k]+s*ice1[k])+arc[k]*r;
