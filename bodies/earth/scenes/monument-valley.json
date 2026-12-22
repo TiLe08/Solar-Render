@@ -1,0 +1,13 @@
+{
+ "landscape": "earth",
+ "weather": "fair",
+ "lat": 36.982,
+ "east": -110.1113,
+ "utc": "2024-10-13T21:40Z",
+ "camera": {
+  "az": 70,
+  "el": 3.5,
+  "hfov": 50
+ },
+ "seed": 8
+}

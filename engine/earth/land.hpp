@@ -175,7 +175,8 @@ struct Ground{
    Mix m=cover(x,y);float soil=sat(m.forest+.8f*m.grass+m.crop); // Soil and roots hold together what bare rock would not.
    w.steep=rock::ease(.6f+.5f*soil,1.2f+.6f*soil,slope);w.apron=rock::ease(.20f,.42f,slope)*rock::ease(1.1f,.7f,slope)*step(.35f,.8f,m.bare+m.shrub+.5f*m.grass);
    if(w.apron>0){V b=normal(x,y,22);w.apron*=rock::ease(.20f,.36f,std::sqrt(1-b.z*b.z)/std::max(.02f,b.z));} // Debris lies on long slopes, not on every knoll.
-   if(w.steep>0)pick(x,y,[&](const Data &d){if(d.room.empty())return 0.f;w.most=.38f*spline(d,x,y,[&](size_t i){return d.room[i];});w.rim=spline(d,x,y,[&](size_t i){return d.high[i];});return 0.f;});
+   if(w.steep>0)pick(x,y,[&](const Data &d){if(d.room.empty())return 0.f;w.most=.38f*spline(d,x,y,[&](size_t i){return d.room[i];});w.rim=spline(d,x,y,[&](size_t i){return d.high[i];});
+     w.steep*=rock::ease(9,22,w.rim-spline(d,x,y,[&](size_t i){return d.low[i];}));return 0.f;}); // A step in a meadow or a dune is no wall.
    return w;
  }
  float carve(V p,float foot,const Wall &w)const{double z=p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*R);float c=rock::carve(p.x,p.y,z,foot,stone,std::max(0.f,w.rim-float(z)),w.out.x,w.out.y);
@@ -199,7 +200,7 @@ struct Ground{
      V p=o+d*t;Wall w=wall(p.x,p.y);if(w.plain())return t;
      float f=foot+spread*t;if(f>4)return t;
      float before=t;bool left=false;
-     for(int i=0;i<90;i++){
+     for(int i=0;i<160;i++){
        p=o+d*t;w=wall(p.x,p.y);float over=p.z-height(p.x,p.y);if(over>0&&i){left=true;break;}
        float cut;bool rock=solid(p,f,w,cut);
        if(rock&&w.steep>.5f&&w.most<12)for(float deep:{1.5f,3.f}){V q=o+d*(t+deep);float c;if(!solid(q,f,wall(q.x,q.y),c)){rock=false;break;}} // Splinters fall off.
@@ -207,7 +208,8 @@ struct Ground{
          float a=before,b=t;if(i)for(int s=0;s<5;s++){float m=.5f*(a+b);V q=o+d*m;float c;if(solid(q,f,wall(q.x,q.y),c))b=m;else a=m;}
          return i?a:t;
        }
-       before=t;t+=std::max(f*(1+.04f*i),.4f*(cut+over/std::max(.5f,w.lean)));if(t>far)return -1;
+       before=t;float go=.4f*(cut+over/std::max(.5f,w.lean));if(w.rim-p.z-(double(p.x)*p.x+double(p.y)*p.y)/(2*R)<30)go=std::min(go,1.2f); // A crest is thin. Do not step across it.
+         t+=std::max(f*(1+.04f*i),go);if(t>far)return -1;
      }
      if(!left)return t;
    }

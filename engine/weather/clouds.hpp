@@ -80,8 +80,8 @@ struct Sky{
      float wide=flat->fractal(p.x/2600,p.y/2600,3),level=q.z/(.055f*l.thick)+1.2f*wide;
      d+=l.thick*(.035f*(*flat)(level,3.7f)+.02f*(*flat)(level*2.7f,9.1f)+.06f*wide);
    }
-   if(heap){ // One level where the vapor condenses, not cut with a knife.
-     float low=26+20*flat->fractal(p.x/900+3,p.y/900,2)-60*(noise.at(noise.bump,V{o.x,o.y,0}*(1/330.f))-.62f)-26*(noise.at(noise.bump,V{o.x,o.y,90}*(1/140.f))-.62f)+(foot<40?18*(noise.at(noise.soft,o*(1/85.f))-.5f)+13*(noise.at(noise.soft,o*(1/33.f))-.5f):0);
+   if(heap){ // One level where the vapor condenses, not cut with a knife. Under a storm, rain-cooled air lowers it in places.
+     float low=26+(l.kind==STORM?420*sat(1.6f*noise.at(noise.soft,V{o.x,o.y,0}*(1/2300.f)+V{4,2,1})-.35f):0.f)+20*flat->fractal(p.x/900+3,p.y/900,2)-60*(noise.at(noise.bump,V{o.x,o.y,0}*(1/330.f))-.62f)-26*(noise.at(noise.bump,V{o.x,o.y,90}*(1/140.f))-.62f)+(foot<40?18*(noise.at(noise.soft,o*(1/85.f))-.5f)+13*(noise.at(noise.soft,o*(1/33.f))-.5f):0);
      d=std::min(d,(q.z-low)*.8f);
    }
    return d;
@@ -124,12 +124,12 @@ struct Sky{
      }};
    // The anvil: rising air spreads under the top of the weather layer, far downwind and a little upwind. Flat above, a funnel below.
    auto anvil=[&](V c,float a,uint32_t h){
-     size_t hidden=0;float R=a*3.1f,top=.90f*l.thick;int X=R*1.5f/l.dx+4,x0=std::floor(c.x/l.dx),y0=std::floor(c.y/l.dx);
+     size_t hidden=0;float R=a*3.1f,top=.90f*l.thick;int X=R*2.4f/l.dx+4,x0=std::floor(c.x/l.dx),y0=std::floor(c.y/l.dx);
      #pragma omp parallel for reduction(+:hidden)
      for(int j=y0-X;j<=y0+X;j++)for(int i=x0-X;i<=x0+X;i++){
-       float x=i*l.dx-c.x,y=j*l.dx-c.y,u=x*wind.x+y*wind.y-.95f*a,v=y*wind.x-x*wind.y,g=std::atan2(v,u),r=std::hypot(u*(u>0?.80f:1.f),v*1.12f);
+       float x=i*l.dx-c.x,y=j*l.dx-c.y,u=x*wind.x+y*wind.y-1.35f*a,v=y*wind.x-x*wind.y,g=std::atan2(v,u),r=std::hypot(u*(u>0?.56f:1.f),v*1.22f);
        float ragged=1+.16f*flat->fractal(std::cos(g)*1.3f+h%97,std::sin(g)*1.3f,3)+.05f*flat->fractal(std::cos(g)*7+h%89,std::sin(g)*7,3),edge=R*ragged-r;if(edge<-6*l.dx)continue;
-       float s=sat(r/(R*ragged)),low=top-l.thick*(.045f+.13f*(1-s)+.42f*std::exp(-std::max(0.f,std::hypot(x,y)-.75f*a)/(.38f*a)))+l.thick*.012f*flat->fractal((c.x+x)/2600,(c.y+y)/2600,3);
+       float s=sat(r/(R*ragged)),low=top-l.thick*(.03f+.10f*(1-s)*(1-s)+.24f*std::exp(-std::max(0.f,std::hypot(x,y)-.8f*a)/(.30f*a)))+l.thick*.012f*flat->fractal((c.x+x)/2600,(c.y+y)/2600,3);
        size_t at=size_t(((j%n)+n)%n)*n+((i%n)+n)%n;
        for(int k=0;k<l.nz;k++){float z=(k+.5f)*l.dz,q=std::min({top-z,z-low,edge*.35f});float &d=l.dist[size_t(k)*n*n+at];d=std::max(d,q);}
 if(edge>0&&!mask[at]){mask[at]=1;hidden++;}
@@ -142,17 +142,17 @@ if(edge>0&&!mask[at]){mask[at]=1;hidden++;}
      V c{r()*size,r()*size,0};if(!seat.empty()&&r()<.55f){V o=seat[size_t(r()*seat.size())%seat.size()];float g=6.2832f*r(),e=(.9f+1.6f*r())*(D+900);c={o.x+e*std::cos(g),o.y+e*std::sin(g),0};}
      bool first=seat.empty();if(first&&(l.x!=0||l.y!=0))c=place({l.x,l.y,0});
      seat.push_back(c);
-     float tall=std::min(l.thick-50,std::max(170.f,D*mix(l.low,l.high,r()))),turn=6.2832f*r(),slim=.55f+.4f*r();int plumes=storm?34:std::min(14,2+int(D/260));
+     float tall=std::min(l.thick-50,std::max(170.f,D*mix(l.low,l.high,r()))),turn=6.2832f*r(),slim=.55f+.4f*r();int plumes=storm?52:std::min(14,2+int(D/260));
      if(storm){
        tall=.86f*l.thick;anvil(c,.62f*D,uint32_t(r()*1e6f));
        ball({c.x,c.y,.93f*l.thick},.16f*D); // The updraft shoots past the anvil.
      }
      for(int k=0;k<plumes;k++){
        float e=.36f*std::sqrt((k+r())/(storm?14:plumes)),g=k*2.4f+r(),x=e*std::cos(g),y=e*std::sin(g)*slim,q=D*(.14f+.10f*r())*(D<900?1.35f:1.f);
-       bool flank=storm&&k>=14; // Younger towers stand in a line along the windward side.
-       if(flank){float f=(k-14)/20.f;x=-.30f-.75f*f*r();y=(r()-.5f)*.7f;q*=1.f-.45f*f;turn=std::atan2(wind.y,wind.x);}
+       bool flank=storm&&k>=14;float f=(k-14)/38.f; // Younger towers stand in a line on the windward side, lower and lower with distance.
+       if(flank){x=-.22f-1.5f*f;y=(r()-.5f)*(.85f-.3f*f);q*=1.f-.5f*f;turn=std::atan2(wind.y,wind.x);}
        V at{c.x+D*(x*std::cos(turn)-y*std::sin(turn)),c.y+D*(x*std::sin(turn)+y*std::cos(turn)),q*.18f};
-       float high=flank?l.thick*(.16f+.50f*r()*r()+.30f*sat(1.f+1.6f*x)*r()):storm?tall*(1-3.f*e*e)*(.72f+.28f*r()):tall*(1-3.2f*e*e/.36f)*(.55f+.45f*r());high=std::max(high,.9f*q);
+       float high=flank?l.thick*(.07f+(.72f*(1-f)*(1-f)+.10f)*(.35f+.65f*r())):storm?tall*(1-3.f*e*e)*(.72f+.28f*r()):tall*(1-3.2f*e*e/.36f)*(.55f+.45f*r());high=std::max(high,.9f*q);
        for(int step=0;step<24;step++){
          float h=sat(at.z/std::max(1.f,high)),s=q*mix(1.12f,.68f,h);ball(at,s);
          int buds=h>.25f||step==0?5:2;
@@ -256,6 +256,10 @@ if(edge>0&&!mask[at]){mask[at]=1;hidden++;}
      if(l.rain>0){ // It rains where the cloud is deep.
        l.wet.assign(floor,0);
        for(size_t q=0;q<floor;q++){int deep=0,most=l.kind==STORM?l.nz/2:l.nz;for(int k=0;k<most;k++)deep+=l.dist[k*floor+q]>0;l.wet[q]=l.kind==SHEET?sat(deep*.7f):l.kind==STORM?step(.5f,.9f,deep/float(most)):step(.42f,.70f,deep/float(l.nz));}
+       if(l.kind==STORM)for(int turn=0;turn<4;turn++){int n=l.n,w=3;vector<float> soft(floor); // Curtains of rain thin out sideways.
+         #pragma omp parallel for
+         for(int j=0;j<n;j++)for(int i=0;i<n;i++){float sum=0;for(int k=-w;k<=w;k++)sum+=turn&1?l.wet[size_t((j+k+n)%n)*n+i]:l.wet[size_t(j)*n+(i+k+n)%n];soft[size_t(j)*n+i]=sum/(2*w+1);}
+         l.wet.swap(soft);}
      }
      l.up=sweep(l,ext,{0,0,1});l.down=sweep(l,ext,{0,0,-1});
      for(size_t s=0;s<src.size()&&s<4;s++)l.sun.push_back(sweep(l,ext,src[s].dir));
