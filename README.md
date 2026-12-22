@@ -26,7 +26,7 @@ python solar.py find curiosity rover                                    # what i
 | `engine/` | The renderers and camera |
 | [`galaxies/`](galaxies/README.md) | Real galaxies in 3D from telescope images, for pictures from any side. Gravitational lensing by clusters |
 | `black_holes/` | Light bending near black holes |
-| `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
+| `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [weather](guides/weather.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
 | `gallery/` | Archived finished pictures |
 
 ## Quick start

@@ -60,8 +60,9 @@ bodies/earth/hadean/summit.cpp
 bodies/earth/hadean/summit.hpp
 bodies/earth/scenes/alpine-lake.json
 bodies/earth/scenes/desert-thunderstorm.json
+bodies/earth/scenes/merrick-butte.json
 bodies/earth/scenes/milky-way-atacama.json
-bodies/earth/scenes/monument-valley-evening.json
+bodies/earth/scenes/monument-valley.json
 bodies/earth/scenes/vermont-autumn.json
 bodies/earth/scenes/vermont-rainbow.json
 bodies/earth/zanclean/.gitignore

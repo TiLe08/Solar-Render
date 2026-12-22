@@ -10,7 +10,7 @@ python solar.py earth --at eibsee --utc 2024-09-20T08:00Z --lens 165 9 60 --fina
 python solar.py surface --file bodies/earth/scenes/vermont-autumn.json
 ```
 
-A new place downloads up to about 100 MB and takes one to two minutes. After that it is cached, and other lenses, hours and weather at the same spot need almost nothing. A preview takes 5 to 30 seconds on four cores, a final 2 to 5 minutes.
+A new place downloads up to about 100 MB and takes one to two minutes. After that it is cached, and other lenses, hours and weather at the same spot need almost nothing. A preview takes 5 to 30 seconds on four cores, a final 2 to 8 minutes, longest with big storms.
 
 ## Choose the shot
 
@@ -35,6 +35,8 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 | `aod` | haze, optical depth at 550 nm. 0.05 is crisp, 0.4 is thick |
 | `snowfall`, `leafless`, `needle`, `tree_height` | fresh snow, bare branches and share of conifers from 0 to 1, height in m |
 | `grass`, `grass_height`, `stones`, `roughness`, `clearing` | amount and size of the modeled detail, and the free radius around the camera |
+| `massive` | 1 for thick sandstone or granite that breaks along tall upright joints, 0 for thin-bedded rock. If absent, 1 in bare dry land and 0.35 elsewhere |
+| `scrub`, `stone_share` | low shrubs on dry ground (0 to 2, from the leaf area in the weather record if absent) and share of the ground under stones (0 to 0.5) |
 | `stops`, `seed`, `width`, `height`, `spp`, `linear` | exposure, variation, size, samples, float output |
 
 ## Measured
@@ -81,6 +83,7 @@ Use [review.md](review.md), and check in addition:
 - Does the skyline match a photograph or a map of the place? Height data blunt sharp summits.
 - Is the season right? Look at `color.passes` in image.json for the dates of the satellite scenes used.
 - Do cloud shadows, sky and ground brightness fit together? Under full cloud there are no hard shadows.
+- Put the picture beside real photographs of the same place, and judge the whole before the parts: distance, light, haze, how crowded the ground is. For a butte, stand 2 to 5 km away so that its slope of debris is in the frame.
 - Is something famous missing because the toolkit has no buildings? Say so.
 
 ## Sources

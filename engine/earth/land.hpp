@@ -4,7 +4,7 @@
 #include "../weather/core.hpp"
 namespace land{
 enum{TREES=10,SHRUB=20,GRASS=30,CROP=40,BUILT=50,BARE=60,SNOW=70,WATER=80,WETLAND=90,MANGROVE=95,MOSS=100};
-struct Data{int n;float step;vector<float> z,rgb;vector<uint8_t> cover,trees;vector<float> low,high;float half()const{return step*(n/2);}};
+struct Data{int n;float step;vector<float> z,rgb;vector<uint8_t> cover,trees;vector<float> low,high,room,rise;float half()const{return step*(n/2);}};
 struct Mix{float water=0,forest=0,grass=0,bare=0,built=0,shrub=0,crop=0,wet=0,moss=0;}; // Shares of the cover classes.
 struct Level{int n;float step,half;vector<float> z;vector<vector<float>> top;vector<int> size;};
 struct Ground{
@@ -68,6 +68,11 @@ struct Ground{
  static constexpr float REACH=38;rock::Style stone;
  void bounds(Data &d)const{
    int r=std::lround(REACH/d.step);if(r<1)return;
+   {vector<float> z=d.z;auto g=[&](int j,int i){return z[size_t(std::clamp(j,0,d.n-1))*d.n+std::clamp(i,0,d.n-1)];}; // The spline rounds edges off. Undo that beforehand.
+    #pragma omp parallel for
+    for(int j=0;j<d.n;j++)for(int i=0;i<d.n;i++){float m=0;for(int q=-1;q<=1;q++)for(int p=-1;p<=1;p++)m+=g(j+q,i+p)*(q?1:6)*(p?1:6)/64.f;d.z[size_t(j)*d.n+i]+=g(j,i)-m;}}
+   d.rise.resize(d.z.size());
+   for(int j=0;j<d.n;j++)for(int i=0;i<d.n;i++){auto g=[&](int j,int i){return d.z[size_t(std::clamp(j,0,d.n-1))*d.n+std::clamp(i,0,d.n-1)];};d.rise[size_t(j)*d.n+i]=std::hypot(g(j,i+1)-g(j,i-1),g(j+1,i)-g(j-1,i))/(2*d.step);}
    d.low=d.z;d.high=d.z;vector<float> a(d.z.size()),b(d.z.size());
    for(int turn=0;turn<2;turn++){
      #pragma omp parallel for
@@ -76,18 +81,33 @@ struct Ground{
        a[size_t(j)*d.n+i]=lo;b[size_t(j)*d.n+i]=hi;}
      d.low.swap(a);d.high.swap(b);
    }
+   // Half the width of the rock that stands above the middle of its walls. A thin tower must not break through.
+   vector<float> &w=d.room;w.assign(d.z.size(),0);
+   for(size_t i=0;i<w.size();i++)w[i]=d.high[i]-d.low[i]<25||d.z[i]>.6f*d.low[i]+.4f*d.high[i]?1e4f:0;
+   auto pass=[&](int j,int i,int a,int b){size_t at=size_t(j)*d.n+i;auto g=[&](int q,int p){return q<0||p<0||q>=d.n||p>=d.n?1e4f:w[size_t(q)*d.n+p];};
+     w[at]=std::min({w[at],g(j,i+b)+d.step,g(j+a,i)+d.step,g(j+a,i-1)+1.414f*d.step,g(j+a,i+1)+1.414f*d.step});};
+   for(int j=0;j<d.n;j++)for(int i=0;i<d.n;i++)pass(j,i,-1,-1);
+   for(int j=d.n-1;j>=0;j--)for(int i=d.n-1;i>=0;i--)pass(j,i,1,1);
+   for(float &v:w)v=std::min(v,60.f);
+   for(int turn=0;turn<2;turn++){
+     #pragma omp parallel for
+     for(int j=0;j<d.n;j++)for(int i=0;i<d.n;i++){float hi=0;for(int k=-r;k<=r;k++){int p=turn?i:std::clamp(i+k,0,d.n-1),q=turn?std::clamp(j+k,0,d.n-1):j;hi=std::max(hi,w[size_t(q)*d.n+p]);}a[size_t(j)*d.n+i]=hi;}
+     w.swap(a);
+   }
  }
  float crisp(float x,float y)const{
    return pick(x,y,[&](const Data &d){
      float z=spline(d,x,y,[&](size_t i){return d.z[i];});if(d.low.empty())return z;
      float lo=spline(d,x,y,[&](size_t i){return d.low[i];}),hi=spline(d,x,y,[&](size_t i){return d.high[i];});
-     return rock::unsmear(z,lo,hi,2*REACH);});
+     float half=spline(d,x,y,[&](size_t i){return d.room[i];});float steep=rock::ease(1.1f,2.3f,spline(d,x,y,[&](size_t i){return d.rise[i];}))*(d.step<15?1.f:0.f)+(d.step<15?0.f:1.f); // Gentle ground above and below a wall is real where the data are fine enough.
+     return mix(z,rock::unsmear(z,lo,hi,2*REACH,mix(.27f,.5f,rock::ease(14,40,half))),steep);});
  }
  // Rock faces with joints, ledges and fallen blocks, see engine/rock. stony is 0 where soil covers the rock.
  float cliff(float x,float y,float z,float stony,float cell)const{
    auto at=[&](double a,double b){return crisp(float(a),float(b));};
    float e=std::max(5.f,2*cell),sx=(at(x+e,y)-at(x-e,y))/(2*e),sy=(at(x,y+e)-at(x,y-e))/(2*e),slope=std::hypot(sx,sy);
    float w=16,wx=at(x+w,y)-at(x-w,y),wy=at(x,y+w)-at(x,y-w),wide=std::max(1e-4f,std::hypot(wx,wy)),out=rock::ease(.7f,1.6f,wide/(2*w))*rock::buttress(x,y,cell,stone);
+   if(out!=0)out*=pick(x,y,[&](const Data &d){return d.room.empty()?1.f:(d.step<15?.22f:1.f)*sq(std::min(1.f,spline(d,x,y,[&](size_t i){return d.room[i];})/55));});
    float h=rock::beds(at(x+wx/wide*out,y+wy/wide*out),x,y,std::min(slope,.95f)*rock::ease(1.5f,1.f,slope),cell,stone);
    return mix(z,h,stony);
  }
@@ -147,16 +167,21 @@ struct Ground{
    return V{height(x-e,y)-height(x+e,y),height(x,y-e)-height(x,y+e),2*e}.unit();
  }
  // The broken face of a wall, see rock::carve. steep is 0 where the smooth ground is the surface.
- struct Wall{V out;float steep=0,lean=1,apron=0;bool plain()const{return steep<=0&&apron<=0;}};
+ struct Wall{V out;float steep=0,lean=1,apron=0,most=1e9f,rim=1e9f;bool plain()const{return steep<=0&&apron<=0;}};
  static constexpr float BURIED=2.4f; // Fallen blocks stand in a bed that lies this much below the measured slope.
  Wall wall(float x,float y)const{
    V n=normal(x,y,std::max(5.f,2*around(x,y).step));float slope=std::sqrt(1-n.z*n.z)/std::max(.02f,n.z);Wall w;
    w.lean=slope;w.out=V{n.x,n.y,0}.unit();if(rough<=0||slope<.2f)return w;
    Mix m=cover(x,y);float soil=sat(m.forest+.8f*m.grass+m.crop); // Soil and roots hold together what bare rock would not.
-   w.steep=rock::ease(.6f+.5f*soil,1.2f+.6f*soil,slope);w.apron=rock::ease(.20f,.42f,slope)*rock::ease(1.1f,.7f,slope)*step(.35f,.8f,m.bare+m.shrub+.5f*m.grass);return w;
+   w.steep=rock::ease(.6f+.5f*soil,1.2f+.6f*soil,slope);w.apron=rock::ease(.20f,.42f,slope)*rock::ease(1.1f,.7f,slope)*step(.35f,.8f,m.bare+m.shrub+.5f*m.grass);
+   if(w.apron>0){V b=normal(x,y,22);w.apron*=rock::ease(.20f,.36f,std::sqrt(1-b.z*b.z)/std::max(.02f,b.z));} // Debris lies on long slopes, not on every knoll.
+   if(w.steep>0)pick(x,y,[&](const Data &d){if(d.room.empty())return 0.f;w.most=.38f*spline(d,x,y,[&](size_t i){return d.room[i];});w.rim=spline(d,x,y,[&](size_t i){return d.high[i];});
+     if(d.step<15)w.steep*=rock::ease(.45f,.95f,spline(d,x,y,[&](size_t i){return d.rise[i];}));return 0.f;}); // Where fine data show no steep rock, there is no wall.
+   return w;
  }
- float carve(V p,float foot,const Wall &w)const{return w.steep*std::min(1.f,rough)*rock::carve(p.x,p.y,p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*R),foot,stone);}
- float sink(V p,float foot,const Wall &w)const{return w.apron<=0?0:w.apron*(BURIED-std::min(BURIED,rock::rubble(p.x,p.y,foot,stone.rubble,stone)));}
+ float carve(V p,float foot,const Wall &w)const{double z=p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*R);float c=rock::carve(p.x,p.y,z,foot,stone,std::max(0.f,w.rim-float(z)),w.out.x,w.out.y);
+   return w.steep*std::min(1.f,rough)*std::min(c*std::min(1.f,w.most/(.36f*stone.block)),w.most*1.4f);}
+ float sink(V p,float foot,const Wall &w)const{return w.apron<=0?0:w.apron*(BURIED-std::min(BURIED,std::max(rock::rubble(p.x,p.y,foot,stone.rubble,stone),rock::ledge(p.x,p.y,p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*R),foot,stone))));}
  V wallNormal(V p,float foot,const Wall &w)const{
    V n=normal(p.x,p.y,std::max(4.f,3*around(p.x,p.y).step));float e=std::max(.004f,.7f*foot);
    if(w.apron>0){float c=sink(p,foot,w);n=(n+V{sink(p+V{e,0,0},foot,w)-c,sink(p+V{0,e,0},foot,w)-c,0}*(n.z/e)).unit();}
@@ -175,13 +200,15 @@ struct Ground{
      V p=o+d*t;Wall w=wall(p.x,p.y);if(w.plain())return t;
      float f=foot+spread*t;if(f>4)return t;
      float before=t;bool left=false;
-     for(int i=0;i<90;i++){
+     for(int i=0;i<160;i++){
        p=o+d*t;w=wall(p.x,p.y);float over=p.z-height(p.x,p.y);if(over>0&&i){left=true;break;}
-       float cut;if(solid(p,f,w,cut)){ // Rock. Close in on its surface.
+       float cut;bool rock=solid(p,f,w,cut);
+       if(rock){ // Close in on its surface.
          float a=before,b=t;if(i)for(int s=0;s<5;s++){float m=.5f*(a+b);V q=o+d*m;float c;if(solid(q,f,wall(q.x,q.y),c))b=m;else a=m;}
          return i?a:t;
        }
-       before=t;t+=std::max(f*(1+.04f*i),.4f*(cut+over/std::max(.5f,w.lean)));if(t>far)return -1;
+       before=t;float go=.4f*(cut+over/std::max(.5f,w.lean));if(w.most<12||w.rim-p.z-(double(p.x)*p.x+double(p.y)*p.y)/(2*R)<30)go=std::min(go,1.2f); // A crest is thin. Do not step across it.
+         t+=std::max(f*(1+.04f*i),go);if(t>far)return -1;
      }
      if(!left)return t;
    }

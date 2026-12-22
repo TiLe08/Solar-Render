@@ -92,6 +92,20 @@ inline Mesh shrub(uint32_t seed,bool bare){
  }
  fit(m,1.5f,1);m.finish();return m;
 }
+// Low desert shrub: a cushion of small leaves on many thin twigs, in lobes. About 1 m wide and 0.6 m high.
+inline Mesh sage(uint32_t seed){
+ Rng r{seed};Mesh m;V bark{.15f,.12f,.095f};int lobes=9+int(6*r());
+ for(int k=0;k<lobes;k++){
+   float a=2.4f*k+r(),e=.36f*std::sqrt((k+.3f)/lobes),size=.13f+.09f*r(),up=(.30f+.16f*r())*(1-.9f*sq(e/.5f));V c{e*std::cos(a),e*std::sin(a),up};
+   for(int j=0;j<5;j++){V q=c+ball(r)*size*.8f;limb(m,{.05f*std::cos(a+j),.05f*std::sin(a+j),-.03f},q,.007f,.002f,3,bark);}
+   for(int i=0;i<420;i++){
+     V u=ball(r).unit();if(u.z<-.55f)continue;float deep=std::pow(r(),.45f);V p=c+u*(size*(.35f+.75f*deep))+V{0,0,.03f*r()};if(p.z<.01f)continue;
+     V along=(u+ball(r)*.8f+V{0,0,.55f}).unit(),flat=along.cross(ball(r)).unit();float tone=(.62f+.6f*r())*(r()<.05f?1.7f:1.f),low=sat(p.z/.35f);
+     leaf(m,p,along,flat,.022f+.022f*r(),.008f+.006f*r(),V{tone,tone,tone},(u*.7f+V{p.x,p.y,.25f}.unit()*.6f+ball(r)*.35f).unit(),(.18f+.82f*sq(deep))*(.35f+.65f*low));
+   }
+ }
+ m.finish();return m;
+}
 // A tuft of blades, 0.3 m high, 0.16 m in radius at the ground.
 inline Mesh tuft(uint32_t seed,int blades,float bend){
  Rng r{seed};Mesh m;

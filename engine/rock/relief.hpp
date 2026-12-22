@@ -15,6 +15,7 @@ struct Style{
  float bed=17;       // Thickness of the thickest beds in m.
  float dip=.03f;     // Tilt of the beds, rise over run.
  float rubble=1;     // Amount of fallen blocks.
+ float massive=0;    // 1 for thick sandstone or granite that breaks along tall upright joints, 0 for thin-bedded rock.
  uint32_t seed=7;
 };
 inline uint32_t mixed(uint32_t x){x^=x>>16;x*=0x7feb352d;x^=x>>15;x*=0x846ca68b;x^=x>>16;return x;}
@@ -48,14 +49,15 @@ inline Cell polygon(double x0,double y0,uint32_t s){
  c.edge=std::sqrt(b)-std::sqrt(a);return c;
 }
 // Steepen a smeared face. low and high are the lowest and highest ground within reach meters.
-inline float unsmear(float z,float low,float high,float reach){
+// pivot is the share of the height where the wall stands: low for a thin fin, whose top the data have worn down.
+inline float unsmear(float z,float low,float high,float reach,float pivot=.5f){
  float tall=high-low,steep=ease(.85f,1.7f,tall/reach);if(steep<=0||tall<=0)return z;
- float t=std::clamp((z-low)/tall,0.f,1.f),g=t<.5f?.5f*std::pow(2*t,2.6f):1-.5f*std::pow(2-2*t,2.6f);
+ float t=std::clamp((z-low)/tall,0.f,1.f),g=t<pivot?pivot*std::pow(t/pivot,2.6f):1-(1-pivot)*std::pow((1-t)/(1-pivot),2.6f);
  return z+(low+tall*g-z)*steep;
 }
 // Ledges. Each bed keeps its bottom and top, so the mean height stays. Hard beds are walls, soft ones slopes.
 inline float beds(float z,double x,double y,float slope,float cell,const Style &s){
- float h=z,lean=float(s.dip*(x-.6*y));float keep=s.beds*ease(.35f,.9f,slope);if(keep<=0)return z;
+ float h=z,lean=float(s.dip*(x-.6*y));float keep=s.beds*std::max(ease(.35f,.9f,slope),.8f*s.massive*ease(.22f,.42f,slope));if(keep<=0)return z;
  int k=0;
  for(float l=s.bed;l>cell*1.6f&&l>.35f;l*=.36f,k++){
    float a=(h+lean)/l+.55f*wave(x/(l*14),y/(l*14),s.seed+k)+.13f*wave(x/(l*2.3f),y/(l*2.3f),s.seed+k+40);
@@ -80,9 +82,11 @@ inline Tone tone(double x,double y,double z,float steep,float foot,const Style &
  double along=x*.8+y*.6+1.5*b,across=y*.8-x*.6;
  float run=wave(along/3.1,across/3.1,z/70,s.seed+350)+.6f*wave(along/9.7,across/9.7,z/160,s.seed+351)+.5f*std::clamp(1.2f/foot-.5f,0.f,1.f)*wave(along/.9,across/.9,z/24,s.seed+352);
  float stain=steep*ease(.15f,.95f,run+.7f*broad+.35f*a);
- float light=.98f+.42f*a+.30f*b+.42f*g+.42f*broad+steep*(.42f*bedding-.34f*seam)+.12f*(1-steep)*bedding;
- light*=1-.34f*stain;
- return {std::clamp(light,.22f,1.9f),std::clamp(.7f*a+.5f*broad+.35f*b+.5f*steep*bedding-.9f*stain,-1.f,1.f)};
+ float light=.98f+.42f*a+.30f*b+.42f*g+.42f*broad+steep*(1-.72f*s.massive)*(.42f*bedding-.34f*seam)+.12f*(1-steep)*bedding;
+ // Dark desert varnish coats whole panels of old faces. Fresh breaks are bright.
+ float coat=s.massive*steep*ease(-.25f,.55f,wave(along/21,across/21,z/48,s.seed+353)+.28f*run+.45f*a);
+ light*=(1-(.34f-.16f*s.massive)*stain)*(1-.52f*coat);
+ return {std::clamp(light,.22f,1.9f),std::clamp(.7f*a+.5f*broad+.35f*b+.5f*steep*bedding-.9f*stain-.5f*coat,-1.f,1.f)};
 }
 // Angular blocks lying on a slope, height in m to add.
 inline float rubble(double x,double y,float cell,float amount,const Style &s){
@@ -96,6 +100,16 @@ inline float rubble(double x,double y,float cell,float amount,const Style &s){
  }
  return h;
 }
+// Hard beds that look out of a slope of debris as low steps, in m to add. level: height above any fixed plane.
+inline float ledge(double x,double y,double level,float cell,const Style &s){
+ float h=0;level+=s.dip*(x-.6*y);int k=0;
+ for(float l=s.bed*.62f;l>cell*3&&k<3;l*=.42f,k++){
+   double a=level/l+.30*wave(x/75,y/75,s.seed+570+k)+.10*wave(x/13,y/13,s.seed+580+k)+.04*wave(x/3.7,y/3.7,s.seed+590+k),n=std::floor(a);float f=float(a-n),hard=chance(key(int(n),k,s.seed+595));
+   float some=std::clamp(1.5f*wave(x/(6*l),y/(6*l),n*3.7,s.seed+596)+1.5f*hard-.45f,0.f,1.f);
+   h=std::max(h,.36f*l*some*std::pow(1-f,1.4f)*ease(0,.05f,f));
+ }
+ return h;
+}
 // Buttresses and bays of a long wall, in m along its downhill direction. For the smooth face, before carve().
 inline float buttress(double x,double y,float cell,const Style &s){
  float push=0,l=s.block*2.2f;
@@ -106,8 +120,8 @@ inline float buttress(double x,double y,float cell,const Style &s){
 // This is a function of all three coordinates, so a wall gets true ledges, overhangs, columns and open joints
 // that no height field can hold. A renderer finds the smooth face first and walks on until the depth behind
 // it exceeds carve(). Outward normal: smooth normal plus the gradient of carve(). foot is the pixel size in m.
-inline constexpr float DEEPEST=.40f; // carve() stays below this share of block, times joints or beds, whichever is larger.
-inline float carve(double x,double y,double z,float foot,const Style &s){
+inline constexpr float DEEPEST=.75f; // carve() stays below this share of block, times joints or beds, whichever is larger.
+inline float layered(double x,double y,double z,float foot,const Style &s){
  double lean=z+s.dip*(x-.6*y);
  float bend=wave(x/70,y/70,z/90,s.seed+400),fine=wave(x/9,y/9,z/9,s.seed+401);
  double level=lean+3*bend+.35*fine,bx=x+5*bend+.5*fine,by=y+5*wave(x/60,y/60,s.seed+402)-.5*fine;
@@ -135,5 +149,40 @@ inline float carve(double x,double y,double z,float foot,const Style &s){
  }
  cut+=.05f+.05f*grain(x,y,z,1.1f,foot,6,s.seed+460,.62f);
  return std::max(0.f,cut);
+}
+// Thick rock without beds, such as the red cliffs of the Colorado Plateau. Upright joints cut it into columns that run
+// from the foot to the rim. Slabs break off along them and leave tall hollows with a rounded upper edge. below: m under the rim,
+// where thinner, harder beds step back like stairs. ox, oy: direction out of the wall. A column that has its middle in the open
+// has fallen, or only a splinter of it would be left.
+inline float upright(double x,double y,double z,float foot,const Style &s,float below,float ox,float oy){
+ const float S=s.block;double level=z+s.dip*(x-.6*y);
+ double sway=wave(x/90,y/90,z/260,s.seed+500),bx=x+.10*S*sway+.6*wave(x/11,y/11,z/19,s.seed+501),by=y+.10*S*wave(x/80,y/80,z/240,s.seed+502)+.6*wave(x/12,y/12,z/21,s.seed+503);
+ float cut=0,k0=std::clamp(.8f*S/(foot*2.5f)-1,0.f,1.f);
+ // Great columns.
+ {float l=.85f*S;Cell c=polygon(bx/l,by/l,s.seed+510);float a=chance(mixed(c.id+2)),b=chance(mixed(c.id+3)),r=ease(.42f,0,c.edge);
+  cut+=k0*l*s.joints*(.27f*a+.10f*r*r+.13f*(.25f+.75f*b)*ease(.09f,0,c.edge));}
+ // Slabs and pillars, each story broken at its own height.
+ float worn=ease(-.35f,.45f,wave(x/(1.4*S),y/(1.4*S),z/(1.8*S),s.seed+504));int k=0;
+ for(float l=.36f*S;l>foot*2.2f&&l>.15f&&k<6;l*=.42f,k++){
+   Cell c=polygon(bx/l+3.7*k,by/l,s.seed+520+k);float tall=l*(k?3.2f:5.5f),up=float(level/tall)+7*chance(mixed(c.id+9))+.5f*c.x*(chance(mixed(c.id+8))-.5f);
+   float n=std::floor(up),f=up-n;uint32_t id=mixed(c.id+uint32_t(int(n))*7919u);float a=chance(id),b=chance(mixed(id+3)),e=chance(mixed(c.id+4)),fade=std::clamp(l/(foot*2.2f)-1,0.f,1.f);
+   // The hollow behind a fallen slab ends in an arch.
+   float arch=ease(1,.86f,f+1.1f*(c.x*c.x+c.y*c.y)*.35f),gone=a>.55f?(a-.55f)/.45f*arch:0;
+   float strong=k==0?1.f:.25f+.75f*worn;
+   cut+=fade*strong*l*s.joints*(.34f*gone+.10f*b+.12f*((b-.5f)*c.x+(e-.5f)*c.y)+.06f+.20f*(.15f+.85f*e*e)*ease(.10f,0,c.edge));
+ }
+ // Few weak seams between thick beds.
+ {float l=.62f*S;double a=level/l+.10*wave(x/(3*l),y/(3*l),s.seed+530),n=std::floor(a);float f=float(a-n),some=std::clamp(-.15f+1.5f*wave(x/l,y/l,n*3.7,s.seed+531),0.f,1.f);
+  float w=std::max(.02f,1.3f*foot/l);cut+=some*(.7f*ease(w,0,std::min(f,1-f))+.5f*chance(key(int(n),3,s.seed+532)));}
+ // The rim: stairs of thinner beds, and corners rounded by weather.
+ float cap=.75f*S,step=.15f*S;
+ if(below<cap){double a=below/step+.30*wave(x/27,y/27,s.seed+540)+.10*wave(x/6,y/6,s.seed+542),n=std::floor(a);float f=float(a-n),r=std::clamp(1-float(n+.5f)*step/cap,0.f,1.f);
+  cut+=.25f*S*r*std::sqrt(r)*(.75f+.45f*wave(x/23,y/23,n*2.3,s.seed+541))*s.beds; // Each bed stands back from the one below it.
+  cut+=.05f*step*s.beds*ease(.55f,1,f)+(step>foot*5?.9f:0.f)*ease(.14f,0,f);} // Its soft foot is hollowed out.
+ return std::max(0.f,cut+.05f+.10f*grain(x,y,z,2.4f,foot,7,s.seed+460,.62f));
+}
+inline float carve(double x,double y,double z,float foot,const Style &s,float below=1e9f,float ox=0,float oy=0){
+ if(s.massive<=0)return layered(x,y,z,foot,s);
+ float u=upright(x,y,z,foot,s,below,ox,oy);return s.massive>=1?u:u*s.massive+(1-s.massive)*layered(x,y,z,foot,s);
 }
 }
