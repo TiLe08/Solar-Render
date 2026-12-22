@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <vector>
+#include <map>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -714,6 +715,9 @@ int main(int argc,char**argv){
  eye=stand(0,0,0)+sensorHeight;
  // Models arrive with z above the ground at their anchor point.
  if(!models.faces.empty()){
+#ifndef main
+   if(ground::style.on)ground::park(anchors);else
+#endif
    for(size_t i=0;i<anchors.size();i++)if(anchors[i].x<1e8)models.faces[i].a.z+=stand(anchors[i].x,anchors[i].y,.05);
    models.finish();
  }

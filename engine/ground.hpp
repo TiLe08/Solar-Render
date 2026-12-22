@@ -117,6 +117,36 @@ void raise(double az,double hfov,V key){
 struct Wall{V out;double steep=0,lean=1;};
 Wall wall(double x,double y);
 double facet(double x,double y,double e){return hypot(pyramid.height(x+e,y)-pyramid.height(x-e,y),pyramid.height(x,y+e)-pyramid.height(x,y-e))/(2*e);}
+// Set models on their feet: lean each one with the slope under it, then press the soil to its soles.
+void park(const vector<V> &anchors){
+ for(size_t a=0;a<anchors.size()&&anchors[a].x<1e8;){
+   size_t b=a;V at=anchors[a];while(b<anchors.size()&&anchors[b].x==at.x&&anchors[b].y==at.y)b++;
+   double low=1e9,wide=0;auto corners=[&](size_t i,auto use){auto &f=models.faces[i];use(f.a);use(f.a+f.e1);use(f.a+f.e2);};
+   for(size_t i=a;i<b;i++)corners(i,[&](V p){low=min(low,p.z);wide=max(wide,hypot(p.x-at.x,p.y-at.y));});
+   // One sole for every patch as wide as a hand. x, y from the anchor, z above the plain.
+   std::map<pair<int,int>,V> soles;
+   for(size_t i=a;i<b;i++)corners(i,[&](V p){if(p.z>low+.05)return;V q=p-V{at.x,at.y,0};auto k=make_pair(int(floor(q.x/.12)),int(floor(q.y/.12)));auto it=soles.find(k);if(it==soles.end()||q.z<it->second.z)soles[k]=q;});
+   double xx=1e-3,xy=0,yy=1e-3,xh=0,yh=0,mx=0,my=0,mh=0,n=soles.size();
+   auto lie=[&](V q){return pyramid.height(at.x+q.x,at.y+q.y);};
+   for(auto &[k,q]:soles){mx+=q.x/n;my+=q.y/n;mh+=lie(q)/n;}
+   for(auto &[k,q]:soles){double x=q.x-mx,y=q.y-my,h=lie(q)-mh;xx+=x*x;xy+=x*y;yy+=y*y;xh+=x*h;yh+=y*h;}
+   double det=xx*yy-xy*xy,gx=(xh*yy-yh*xy)/det,gy=(yh*xx-xh*xy)/det,g=hypot(gx,gy);if(g>.45){gx*=.45/g;gy*=.45/g;}
+   if(wide<.05||n<3)gx=gy=0;
+   V up=V{-gx,-gy,1}.unit(),axis=V{gy,-gx,0};double c=up.z,sn=sqrt(max(0.,1-c*c));if(sn>1e-9)axis=axis.unit();
+   auto turn=[&](V v){V w{axis.y*v.z-axis.z*v.y,axis.z*v.x-axis.x*v.z,axis.x*v.y-axis.y*v.x};return sn>1e-9?v*c+w*sn+axis*(axis.dot(v)*(1-c)):v;};
+   double lift=0;for(auto &[k,q]:soles){V t=turn(q);lift+=(lie(t)-t.z)/n;}
+   lift-=.012;
+   for(size_t i=a;i<b;i++){auto &f=models.faces[i];V p=turn(f.a-V{at.x,at.y,0});f.a=p+V{at.x,at.y,lift};f.e1=turn(f.e1);f.e2=turn(f.e2);
+     if(f.id>=0&&f.id<int(models.skins.size()))for(int k=0;k<3;k++){float *m=models.skins[f.id].normal+3*k;V q=turn(V{m[0],m[1],m[2]});m[0]=q.x;m[1]=q.y;m[2]=q.z;}}
+   for(auto &l:pyramid.levels)if(l.step<.13)for(auto &[k,q]:soles){
+     V t=turn(q);double x=at.x+t.x,y=at.y+t.y,z=t.z+lift+.012,far=.30;if(max(abs(x),abs(y))+far>=l.half)continue;
+     for(int j=ceil((y-far)/l.step)+l.n/2;j<=floor((y+far)/l.step)+l.n/2;j++)for(int i=ceil((x-far)/l.step)+l.n/2;i<=floor((x+far)/l.step)+l.n/2;i++){
+       float &h=l.z[size_t(j)*l.n+i];double d=hypot((i-l.n/2)*l.step-x,(j-l.n/2)*l.step-y);h=mix(h,z,ease(far,.09,d)*.6);}
+   }
+   a=b;
+ }
+ pyramid.index();
+}
 // Stones by size class, each as far out as it is larger than a pixel and a half. Only in view, plus a margin for shadows.
 void scatter(const function<bool(double,double,double)> &taken,double az,double hfov){
  if(style.share<=0&&boulders<=0)return;
@@ -293,18 +323,21 @@ V color(V d,V key,DiskCount *counts,unsigned long long &seenGround,V behind){
    if(hit.stone>=0){n=smoothN=widen(hit.normal);albedo=stoneColor(hit,p,foot,n);dark=.35;}
    else{
      if(walls)w=wall(p.x,p.y);
-     if(w.steep>.02&&foot<12){ // Bare rock wall.
+     auto plain=[&]{
+       V q{p.x,p.y,pyramid.height(p.x,p.y)},bump;n=widen(pyramid.normal(q.x,q.y,foot));smoothN=n;
+       albedo=soil(q.x,q.y,q.z,foot/sqrt(max(.04,min(1.,-n.dot(d)*1.4))),n,pyramid.rock(q.x,q.y),bump);n=(n+bump).unit();return q;};
+     if(w.steep>.02&&foot<12){ // Bare rock wall, which begins in patches where the slope grows steep.
+       plain();V soilN=n,ground=albedo;double part=ease(.02,.45,w.steep);
        rough0=max(.004,foot);n=smoothN=wallNormal(p,rough0,w);double X=p.x+offx,Y=p.y+offy,Z=p.z+zero;
        // Broken faces are rough at every size that carve() leaves out.
-       double hollow=0;{V t{};double l=2.6,k=.17;for(int q=0;q<9&&l>1.6*foot;q++,l*=.47,k=min(.42,k*1.32)){double g=k*ease(1.6,3,l/foot);
+       double hollow=0;{V t{};double l=max(2.6,12*foot),k=.17;for(int q=0;q<9&&l>1.6*foot;q++,l*=.47,k=min(.42,k*1.32)){double g=k*ease(1.6,3,l/foot);
          t=t+V{g*rock::wave(X/l,Y/l,Z/l,seed+500+q),g*rock::wave(X/l,Y/l,Z/l,seed+520+q),g*rock::wave(X/l,Y/l,Z/l,seed+540+q)};hollow+=.30*g*rock::wave(X/l,Y/l,Z/l,seed+560+q);}
          n=(n+t).unit();}
        rock::Tone tone=rock::tone(X,Y,Z,clip(w.steep*2),rough0,strata);V c=base*tint(p.x,p.y),bare=mix(c,white*c.dot({.3,.5,.2}),style.air?.22:0)*(style.air?.66:1.05)*(1+hollow);
        double much=style.air?1.25:.5,dirt=ease(.74,.95,smoothN.z+.4*hollow)*.85;bare=bare*(1+much*(tone.light-1))*V{1+.10*much*tone.warm,1,1-.10*much*tone.warm};
        albedo=mix(bare,c,max(dirt,1-clip(w.steep*2.5)));dark=.25;
-     }else{
-     p.z=pyramid.height(p.x,p.y);n=widen(pyramid.normal(p.x,p.y,foot));smoothN=n;V bump;
-     double rock=pyramid.rock(p.x,p.y);albedo=soil(p.x,p.y,p.z,foot/sqrt(max(.04,min(1.,-n.dot(d)*1.4))),n,rock,bump);n=(n+bump).unit();}
+       albedo=mix(ground,albedo,part);n=mix(soilN,n,part).unit();
+     }else p=plain();
    }
    if(material==0)dark*=.45; // Bright ice scatters many times.
    if(n.dot(d)>-.02)n=(n-d*(n.dot(d)+.02)).unit();
