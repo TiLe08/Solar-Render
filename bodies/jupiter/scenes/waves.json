@@ -1,0 +1,36 @@
+{
+ "flight": "jupiter",
+ "title": "Waves roll through the ammonia clouds of Jupiter",
+ "lat": 3,
+ "east": 30,
+ "utc": "2026-12-24T09:22Z",
+ "height_km": 85,
+ "camera": {
+  "az": 335,
+  "el": -9,
+  "hfov": 78
+ },
+ "weather": {
+  "jets_h": 20,
+  "clouds": [
+   {
+    "type": "ammonia-deck",
+    "cover": 0.62,
+    "bumps": 0.6,
+    "waves_m": 120000,
+    "crests": 1.4
+   },
+   {
+    "type": "hydrosulfide-deck"
+   },
+   {
+    "type": "jupiter-storm",
+    "shape": "storm-c",
+    "at": [
+     350,
+     520
+    ]
+   }
+  ]
+ }
+}

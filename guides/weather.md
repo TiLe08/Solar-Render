@@ -36,11 +36,13 @@ On Earth the recorded weather of the hour is the default. A preset replaces it, 
 | `wisps` | -1 leaves round billows, 0 lets the water of the cloud decide, 1 tears everything into combed threads |
 | `softness` | width of the thin rim, 0.2 to 4. 0.6 is crisp, 1 normal, 3 melts into the sky |
 | `swirl` | for sheets, 0 to 3: how far eddies have folded the pattern. 1.5 looks like the belts of Jupiter |
+| `shear` | for sheets, -6 to 6 in whole numbers: how far the wind has slid the north over the south. 2 already makes streets |
+| `waves_m`, `crests` | for sheets: length of waves that run along the wind, and their strength from 0 to 1.5. On Earth 1000 to 5000 m look like undulatus |
 | `color` | [red, green, blue] left after one scattering, for clouds of other matter. Light is scattered often, so [0.99, 0.94, 0.8] is already golden |
 | `base_bar` | inside giant planets, instead of `base_m`, see [flights.md](flights.md) |
 | `rain_mm_h`, `virga` | rain below the layer, snow below 1 °C, and the share that dries up on the way |
 | `halo` | for clouds of ice crystals, 0 to 1: the share of tidy six-sided crystals. 0.3 gives a faint ring, 1 a rich display |
-| `lightning` | `{"flashes": 3, "shutter_s": 6, "at": [78, 17]}`. Needs a cloud that rains. `at` is where the first flash comes down and may be left out, then it takes the heaviest rain in view. `energy_mj` is the light of one flash, 4 on Earth |
+| `lightning` | `{"flashes": 3, "shutter_s": 6, "at": [78, 17]}`. Needs a cloud that rains. `at` is where the first flash comes down and may be left out, then it takes the heaviest rain in view. `energy_mj` is the light of one flash, 4 on Earth. `open` is the share of flashes that leave the cloud through its side |
 | `fog` | visibility in m, depth in m, patchiness from 0 to 1 |
 | `dust_optical_depth` | dust in the air. 0.5 is a calm day on Mars, 3 a storm |
 | `wind_m_s`, `wind_from`, `temperature_c` | wind leans rain, stretches anvils and drives waves |

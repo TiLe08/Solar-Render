@@ -1,0 +1,34 @@
+{
+ "flight": "jupiter",
+ "title": "Measured winds pull the clouds of Jupiter into streets",
+ "lat": 12,
+ "east": 30,
+ "utc": "2026-12-24T09:24Z",
+ "height_km": 105,
+ "camera": {
+  "az": 292,
+  "el": -9,
+  "hfov": 78
+ },
+ "weather": {
+  "jets_h": 72,
+  "clouds": [
+   {
+    "type": "ammonia-deck",
+    "cover": 0.6,
+    "bumps": 0.75
+   },
+   {
+    "type": "hydrosulfide-deck"
+   },
+   {
+    "type": "jupiter-storm",
+    "shape": "storm-b",
+    "at": [
+     306,
+     620
+    ]
+   }
+  ]
+ }
+}

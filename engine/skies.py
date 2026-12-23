@@ -20,7 +20,7 @@ CLOUDS, WEATHER = ROOT/'library/clouds', ROOT/'library/weather'
 FORMS = ('heaps', 'sheet', 'ice', 'storm', 'lens')
 # What a scene may change about a cloud type.
 LIMITS = dict(cover=(.01, 1), base_m=(0, 5000000), base_bar=(1e-4, 100), thickness_m=(50, 300000), cell_m=(200, 3000000), optical_depth=(.01, 200), extinction_per_m=(1e-7, .5),
-              bumps=(0, 2), halo=(0, 1), rain_mm_h=(0, 200), virga=(0, 1), wisps=(-1, 1), softness=(.2, 4), swirl=(0, 3))
+              bumps=(0, 2), halo=(0, 1), rain_mm_h=(0, 200), virga=(0, 1), wisps=(-1, 1), softness=(.2, 4), swirl=(0, 3), shear=(-6, 6), waves_m=(200, 400000), crests=(0, 1.5))
 FOG = dict(visibility_m=(10, 20000), depth_m=(5, 3000), patchy=(0, 1))
 TITLES = dict(color=list, title=str, source=str, assumptions=list, form=str, height_to_width=list, rains=bool)
 
@@ -83,7 +83,7 @@ def check_fog(fog):
 
 def check_lightning(q):
     if not isinstance(q, dict) or set(q)-{*LIGHTNING, 'at'} or 'flashes' not in q:
-        raise ValueError('lightning has flashes, shutter_s, energy_mj and at')
+        raise ValueError('lightning has flashes, shutter_s, energy_mj, open and at')
     for k in set(q) & set(LIGHTNING):
         number(q[k], *LIGHTNING[k], k)
     if type(q['flashes']) is not int:
@@ -96,11 +96,11 @@ def check_lightning(q):
 
 
 def lightning(q):
-    """Flashes for the renderer: number, seconds the shutter is open, where the first one starts, and the light of each in J."""
+    """Flashes for the renderer: number, seconds the shutter is open, where the first one starts, the light of each in J, and the share that leaves the cloud."""
     if not q:
         return []
     a, r = q.get('at', (0, 0))
-    return [q['flashes'], q.get('shutter_s', 4.), 1000*r*sin(radians(a)), 1000*r*cos(radians(a)), 1e6*q.get('energy_mj', 4.)]
+    return [q['flashes'], q.get('shutter_s', 4.), 1000*r*sin(radians(a)), 1000*r*cos(radians(a)), 1e6*q.get('energy_mj', 4.), q.get('open', 0.)]
 
 
 def falling(rate, snow):
@@ -121,7 +121,7 @@ def layers(clouds, ground_m, celsius=15., rate=0.):
         ext = c['optical_depth']/thick if 'optical_depth' in c else c['extinction_per_m']
         x, y = (1000*c['at'][1]*f(radians(c['at'][0])) for f in (sin, cos)) if 'at' in c else (0., 0.)
         out.append([float(v) for v in (c.get('base_asl_m', ground_m+c['base_m']), thick, c['cover'], ext, c['cell_m'], FORMS.index(c['form']),
-                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y, c.get('halo', 0.), grown.shapes('storm').index(c['shape'])+1 if 'shape' in c else 0, c.get('wisps', 0.), c.get('softness', 1.), *c.get('color', (1, 1, 1)), c.get('swirl', 0.))])
+                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y, c.get('halo', 0.), grown.shapes('storm').index(c['shape'])+1 if 'shape' in c else 0, c.get('wisps', 0.), c.get('softness', 1.), *c.get('color', (1, 1, 1)), c.get('swirl', 0.), c.get('shear', 0.), c.get('waves_m', 0.), c.get('crests', .7) if c.get('waves_m') else 0.)])
     order = sorted(range(len(out)), key=lambda i: out[i][0])
     return [out[i] for i in order], [full[i] for i in order]
 
@@ -161,7 +161,7 @@ def check_type(name):
 AIR = dict(gas_optical_depth=(0, 5), gas_height_m=(1000, 1000000), dust_optical_depth=(0, 8), dust_height_m=(100, 2000000), ozone_du=(0, 2000),
            deepest_bar=(.001, 1000), top_m=(20000, 5000000), radius_m=(1e5, 3e8))
 WIND = dict(wind_m_s=(0, 3000), wind_from=(-360, 360), temperature_c=(-250, 500), rain_mm_h=(0, 200))
-LIGHTNING = dict(flashes=(1, 12), shutter_s=(.01, 120), energy_mj=(.01, 1e8))
+LIGHTNING = dict(flashes=(1, 12), shutter_s=(.01, 120), energy_mj=(.01, 1e8), open=(0, 1))
 DUST = dict(radius_um=(.02, 20), variance=(.01, .4), index=(1.01, 3))
 
 

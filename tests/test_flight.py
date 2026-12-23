@@ -100,6 +100,30 @@ class Flight(unittest.TestCase):
         self.assertAlmostEqual(lux['saturn'], 133000/9.4**2, delta=150)
         self.assertGreater(lux['hd-189733-b'], 1e7)
 
+    def test_jets_follow_the_measured_winds(self):
+        d = flight.world('jupiter')
+        self.assertAlmostEqual(flight.jets(d, 6., 10)[0], 103, delta=8)
+        self.assertLess(flight.jets(d, -18., 10)[0], -30)  # The strongest westward jet.
+        self.assertLess(flight.jets(d, 11., 72)[1], -1)
+        self.assertGreater(flight.jets(d, 19., 72)[1], 1)
+        w = flight.decks(d, dict(jets_h=72, clouds=[dict(type='ammonia-deck'), dict(type='jupiter-storm')]), 11.)
+        self.assertEqual((w['wind_from'], 'shear' in w['clouds'][1]), (270., False))
+        self.assertLess(w['clouds'][0]['shear'], 0)
+        with self.assertRaises(ValueError):
+            flight.decks(flight.world('neptune'), dict(jets_h=5, clouds=[]), 0.)
+
+    def test_clouds_are_free_of_grain(self):
+        """One ray per pixel has to agree with many. It did not while rays could jump into a cloud."""
+        d = flight.world('jupiter')
+        a, floor = flight.air(d)
+        w = flight.decks(d, dict(clouds=[dict(type='ammonia-deck', bumps=.6), dict(type='jupiter-storm', shape='storm-c', at=[350, 520])]))
+        def look(spp):
+            with tempfile.TemporaryDirectory() as t:
+                skies.compute(t, a, a['radius_m'], [((-.99, 0., .13), 1.)], dict(az=342, el=-15, hfov=14), 96, 54, a['abyss'], w, eye=floor+85000, spp=spp)
+                return skies.picture(t)[..., 1].copy()
+        one, many = look(1), look(8)
+        self.assertLess(np.abs(one-many).mean(), .05*many.mean())
+
     def test_rings(self):
         full = lambda k: dict(atlas.body(k), radius_m=atlas.body(k)['air']['radius_m'])
         d = full('saturn')
@@ -118,6 +142,8 @@ class Flight(unittest.TestCase):
         dark, _ = self.draw(weather=w, **scene)
         lit, _ = self.draw(weather=dict(w, lightning=dict(flashes=2, shutter_s=8, energy_mj=6000)), **scene)
         self.assertLess(lit['exposure'], .2*dark['exposure'])
+        bolt, _ = self.draw(weather=dict(w, lightning=dict(flashes=4, shutter_s=8, energy_mj=6000, open=1.)), **scene)
+        self.assertLess(bolt['exposure'], .2*dark['exposure'])
 
 
 if __name__ == '__main__':

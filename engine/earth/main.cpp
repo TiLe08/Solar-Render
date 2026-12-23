@@ -573,7 +573,7 @@ int main(int argc,char**argv){
  deck.read(conf["clouds"]);deck.open("grown");
  {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
  for(int k=0;k<weather::Dome::w*weather::Dome::h;k++)scattered+=space(weather::Dome::dir(k%weather::Dome::w,k/weather::Dome::w),false)*(.5f*(2*(k/weather::Dome::w)+1)/float(sq(weather::Dome::h))/weather::Dome::w);
- if(auto &q=conf["lightning"];q.size()==5)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{float(sin(az)),float(cos(az)),0},scramble(seed,71),[](float x,float y){return ground.height(x,y);},float(q[4]));};
+ if(auto &q=conf["lightning"];q.size()>=5)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{float(sin(az)),float(cos(az)),0},scramble(seed,71),[](float x,float y){return ground.height(x,y);},float(q[4]),q.size()>5?float(q[5]):0,eye.z);};
  V level;
  heaven.make(atmosphere,deck,damp,noise,scramble(uint32_t(num("cloud_seed",seed)),9),eye,sources,a.soil,[](V d){return space(d,false);},scattered);
  const bool weather=heaven.weather,falling=heaven.falling;const float gloom=heaven.gloom;
@@ -642,30 +642,10 @@ int main(int argc,char**argv){
      for(int b=max(0,cy-2);b<=min(H-1,cy+2);b++)for(int a=max(0,cx-2);a<=min(W-1,cx+2);a++){V c=seen[i]*(w(a,b)/all);size_t k=(size_t(b)*W+a)*3;out[k]+=c.x;out[k+1]+=c.y;out[k+2]+=c.z;}
    }
  }
- // Lightning channels: thin lines that outshine everything, with the glare that any lens adds.
- if(auto &all=heaven.storm.pieces;!all.empty()){
-   vector<V> add(size_t(W)*H);
-   vector<V> pass(all.size());
-   #pragma omp parallel for schedule(dynamic,16)
-   for(size_t i=0;i<all.size();i++){
-     V m=(all[i].a+all[i].b)*.5f-eye;float t=m.len();V d=m*(1/t);if(d.dot(F)<.05f)continue;
-     Seen s;if(ground.trace(eye,d,t*.998f)>0)continue;if(t<300&&look(eye,d,t,s,false))continue;
-     float k=deck.layers.empty()?1:deck.march(eye,d,t,.5f,1).through;if(falling)k*=damp.march(eye,d,t,.5f).through;if(k<1e-5f)continue;
-     float x=.5f*W+d.dot(right)/d.dot(F)/px,y=.5f*H-d.dot(up)/d.dot(F)/px;V L,T;veil.find(clamp(x,0.f,W-1.f),clamp(y,0.f,H-1.f),t,L,T);
-     pass[i]=T*heaven.storm.tint*(all[i].power*k/(4*t*t));} // Irradiance at the lens, with a white card in sunlight as 1.
-   int reach=W/14;vector<float> flare(size_t(reach+1)*(reach+1));double total=0;float core=W/2600.f; // Glare falls off with nearly the cube of the angle.
-   for(int b=0;b<=reach;b++)for(int a=0;a<=reach;a++){float q=hypot(float(a),float(b)),v=q<reach?pow(1+sq(q/core),-1.7f)-pow(1+sq(reach/core),-1.7f):0;flare[size_t(b)*(reach+1)+a]=v;total+=v*(a?2:1)*(b?2:1);}
-   for(size_t i=0;i<all.size();i++){
-     if(pass[i].top()<=0)continue;V a=all[i].a-eye,b=all[i].b-eye;float fa=a.dot(F),fb=b.dot(F);if(fa<1||fb<1)continue;
-     float xa=.5f*W+a.dot(right)/fa/px,ya=.5f*H-a.dot(up)/fa/px,xb=.5f*W+b.dot(right)/fb/px,yb=.5f*H-b.dot(up)/fb/px;int n=max(1,int(ceil(hypot(xb-xa,yb-ya)*2)));if(n>40000)continue;
-     float c=((a+b)*.5f).unit().dot(F);V each=pass[i]*(1/(px*px*c*c*c*n));
-     for(int k=0;k<n;k++){float x=mix(xa,xb,(k+.5f)/n)-.5f,y=mix(ya,yb,(k+.5f)/n)-.5f;int X=floor(x),Y=floor(y);float u=x-X,v=y-Y;
-       for(int q=0;q<4;q++){int p=X+(q&1),o=Y+(q>>1);if(p>=0&&o>=0&&p<W&&o<H)add[size_t(o)*W+p]+=each*((q&1?u:1-u)*(q&2?v:1-v));}}
-   }
-   vector<int> hot;for(size_t i=0;i<add.size();i++)if(add[i].top()>0)hot.push_back(i);
-   #pragma omp parallel for schedule(dynamic,8)
-   for(int y=0;y<H;y++)for(int i:hot){int b=abs(i/W-y);if(b>reach)continue;int x=i%W;V e=add[i];for(int p=max(0,x-reach);p<=min(W-1,x+reach);p++){float w=float(flare[size_t(b)*(reach+1)+abs(p-x)]/total);size_t k=(size_t(y)*W+p)*3;out[k]+=e.x*w;out[k+1]+=e.y*w;out[k+2]+=e.z*w;}}
- }
+ heaven.storm.draw(out,3,W,H,eye,F,right,up,px,[&](V d,float t,float x,float y){
+   Seen s;if(ground.trace(eye,d,t*.998f)>0)return V{};if(t<300&&look(eye,d,t,s,false))return V{};
+   float k=deck.layers.empty()?1:deck.march(eye,d,t,.5f,1).through;if(falling)k*=damp.march(eye,d,t,.5f).through;if(k<1e-5f)return V{};
+   V L,T;veil.find(x,y,t,L,T);return T*k;});
  // Drops and flakes near the lens. Each one is a streak as long as it falls in 1/125 s.
  {
    auto &q=conf["drops"]; // Rate in mm/h, 1 for snow.
