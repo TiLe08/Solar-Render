@@ -1,0 +1,31 @@
+{
+ "flight": "saturn",
+ "title": "The Sun breaks into a golden hall between the clouds of Saturn",
+ "lat": -28,
+ "east": 30,
+ "utc": "2026-12-24T01:06Z",
+ "height_km": 12,
+ "camera": {
+  "az": 245,
+  "el": 5,
+  "hfov": 80
+ },
+ "weather": {
+  "wind_m_s": 60,
+  "wind_from": 141,
+  "clouds": [
+   {
+    "type": "saturn-haze",
+    "cover": 0.8
+   },
+   {
+    "type": "saturn-deck"
+   },
+   {
+    "type": "saturn-billows",
+    "cover": 0.15
+   }
+  ]
+ },
+ "seed": 11
+}

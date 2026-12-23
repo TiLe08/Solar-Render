@@ -63,6 +63,43 @@ class Flight(unittest.TestCase):
         self.assertGreater(r, 1.05*b)
         self.assertGreater(meta['cloud_in_view'], .6)
 
+    def test_colors_from_above_match_the_measured_disks(self):
+        """Blue over red and green over red in linear light, from the albedo spectra of Karkoschka (1998)."""
+        for name, blue, green in (('jupiter', .83, 1.), ('saturn', .59, .87), ('uranus', 1.70, 1.56), ('neptune', 2.24, 1.79)):
+            d = flight.world(name)
+            a, _ = flight.air(d)
+            q = flight.resolve(dict(flight=name, light=[45, 90], camera=dict(az=0, el=-80, hfov=60)))
+            with tempfile.TemporaryDirectory() as t:
+                skies.compute(t, a, a['radius_m'], [(q['sun']['direction'], 1.)], q['camera'], 64, 48, a['abyss'], q['weather'], eye=a['top_m']*.95, spp=2)
+                r, g, b = skies.picture(t)[..., :3].mean((0, 1))
+            self.assertLess(abs(np.log(b/r/blue)), np.log(1.4), name)
+            self.assertLess(abs(np.log(g/r/green)), np.log(1.4), name)
+
+    def test_saturn_is_golden_under_its_haze_and_blue_above(self):
+        view = dict(flight='saturn', weather=dict(clouds=[dict(type='saturn-haze')]), light=[30, 90], camera=dict(az=180, el=40, hfov=40))  # Away from the rings.
+        _, under = self.draw(height_km=0, **view)
+        _, over = self.draw(height_km=200, **view)
+        self.assertGreater(under[..., 0].mean(), 1.1*under[..., 2].mean())
+        self.assertGreater(over[..., 2].mean(), over[..., 0].mean())
+
+    def test_real_light(self):
+        lux = {}
+        for name in ('saturn', 'hd-189733-b'):
+            with tempfile.TemporaryDirectory() as d:
+                far = dict(utc='2026-12-24T01:06Z') if name == 'saturn' else {}
+                q = flight.resolve(dict(flight=name, lat=-28, east=30, real_light=True, width=96, height=54, spp=1, **far))
+                m = flight.draw(q, Path(d)/'image.png')
+                lux[name] = m['real_light']['sunlight_lux']
+                auto, camera, eye = (np.asarray(Image.open(Path(d)/(k+'.png')), float).mean() for k in ('image', 'camera', 'eye'))
+            if name == 'saturn':
+                self.assertLess(camera, .3*auto)
+                self.assertLess(camera, eye)
+                self.assertLess(eye, auto)
+            else:
+                self.assertGreater(camera, auto)
+        self.assertAlmostEqual(lux['saturn'], 133000/9.4**2, delta=150)
+        self.assertGreater(lux['hd-189733-b'], 1e7)
+
     def test_rings(self):
         full = lambda k: dict(atlas.body(k), radius_m=atlas.body(k)['air']['radius_m'])
         d = full('saturn')

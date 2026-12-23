@@ -27,28 +27,61 @@ int main(int argc,char**argv){
  heaven.make(air,deck,damp,noise,scramble(seed,9),eye,sources,a.soil,[](V){return V{};},{});
  V F{sin(az)*cos(el),cos(az)*cos(el),sin(el)},right{cos(az),-sin(az),0},up=right.cross(F);
  auto aim=[&](float x,float y){return (F+right*((x-.5f*W)*px)+up*((.5f*H-y)*px)).unit();};
- heaven.frame(air,eye,sources,W,H,aim);
+ heaven.far=abyss;heaven.frame(air,eye,sources,W,H,aim);
+ // Inside a giant planet the air on the way lies partly in the shadow of clouds: shafts of light. The stops of the veil cut
+ // the way into pieces, and each gets the light that reaches it. The shafts are soft, so the coarse grid of the veil serves.
+ bool shafts=abyss&&!deck.layers.empty();
+ if(shafts){weather::Veil &v=heaven.veil;
+   #pragma omp parallel for schedule(dynamic,2)
+   for(int j=0;j<v.gh;j++)for(int i=0;i<v.gw;i++){
+     Rng r{scramble(j*v.gw+i,seed+3)};V sofar{},last{};
+     for(int k=0;k<v.n;k++){
+       V &here=v.light[(size_t(j)*v.gw+i)*v.n+k],more=here-last;last=here;
+       float from=k?v.stops[k-1]:0,to=v.stops[k];V see{};int m=to>8000?8:to>1500?3:1;
+       for(int c=0;c<m;c++){
+         V p=eye+aim((i+r()-.5f)*8,(j+r()-.5f)*8)*min(4e6f,from+(to-from)*(c+r())/m);float tau=sources.empty()?0:deck.shade(p,0),a,b,g=exp(-tau);V stain;deck.lids(p,a,b,stain);
+         see+=stain*((g+(1-g)*.55f/(1+.11f*min(tau,2.4f*a)))/m);}
+       sofar+=more*see;here=sofar;}
+   }
+ }
  // The picture: light added by air and clouds in front of the open sky, and the share of light from beyond that gets through.
  vector<float> sky(size_t(W)*H*6);double cloudy=0;
- #pragma omp parallel for schedule(dynamic,2) reduction(+:cloudy)
- for(int j=0;j<H;j++)for(int i=0;i<W;i++){
+ auto trace=[&](int i,int j){
    V sum{},gate{};Rng r{scramble(j*W+i,seed)};int n=heaven.weather?max(1,min(8,spp)):1;
    float one=0,two=0,hidden=0;int done=0; // Mean and spread of brightness: a pixel that is smooth already gets no more rays.
    for(int q=0;q<n;q++){
      float u=n>1?r():.5f,v=n>1?r():.5f;V d=aim(i+u,j+v),L,T;heaven.veil.find(i+u,j+v,1e7f,L,T);
      // Inside a giant planet the view down ends in the glow of deeper air, which lies in the shade of the clouds too.
-     float low=0;bool down=abyss&&d.z<0&&deck.ring(eye.z,d,0,low);float dim=abyss&&d.z<0?heaven.gloom:1;if(down){L+=T*heaven.dome.under;T={};}
+     float low=0;bool down=abyss&&d.z<0&&deck.ring(eye.z,d,0,low);float dim=1;if(down){L+=T*heaven.dome.under;T={};}
      auto in=[&](const clouds::Result &c){ // Something at c.far that lets part of the light through.
-       if(c.through>=.9999f)return;V l,k;heaven.veil.find(i+u,j+v,c.far,l,k);float g=mix(heaven.gloom,dim,c.through);
+       if(c.through>=.9999f)return;V l,k;heaven.veil.find(i+u,j+v,c.far,l,k);float g=shafts?1:mix(heaven.gloom,dim,c.through);
        V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*(c.through*dim);dim=1;T=T*c.through;hidden+=1-c.through;};
      if(!deck.layers.empty())in(deck.march(eye,d,1e9,r(),2));
      if(heaven.falling)in(damp.march(eye,d,1e9,r()));
      V got=L*dim;sum+=got;done++;float y=got.dot({.2126f,.7152f,.0722f});one+=y;two+=y*y;gate+=T*air.tint; // The disk of the star, drawn white by the renderer, gets its color here.
      if(done>=3&&done<n){float mean=one/done,error=sqrt(max(0.f,two/done-mean*mean)/(done-1));if(error<.012f*mean)break;}
    }
-   cloudy+=hidden/done;
    float *o=&sky[(size_t(j)*W+i)*6];o[0]=sum.x/done;o[1]=sum.y/done;o[2]=sum.z/done;o[3]=gate.x/done;o[4]=gate.y/done;o[5]=gate.z/done;
+   return hidden/done;
+ };
+ // Large pictures of soft clouds: every fourth pixel first. Where its neighbors agree, the pixels between them need no rays.
+ int gap=abyss&&W>=1000?2:1;vector<float> seen(size_t(W)*H,0);
+ #pragma omp parallel for schedule(dynamic,2)
+ for(int j=0;j<H;j+=gap)for(int i=0;i<W;i+=gap)seen[size_t(j)*W+i]=trace(i,j);
+ if(gap>1){
+   #pragma omp parallel for schedule(dynamic,2)
+   for(int j=0;j<H;j++)for(int i=0;i<W;i++){
+     if(i%2==0&&j%2==0)continue;
+     int a=i-i%2,b=i%2?a+2:a,c=j-j%2,d=j%2?c+2:c;size_t at=size_t(j)*W+i;
+     if(b>=W||d>=H){seen[at]=trace(i,j);continue;}
+     size_t from[4]={size_t(c)*W+a,size_t(c)*W+b,size_t(d)*W+a,size_t(d)*W+b};bool same=true;
+     for(int k=0;k<6&&same;k++){float lo=1e30f,hi=0;for(size_t q:from){lo=min(lo,sky[q*6+k]);hi=max(hi,sky[q*6+k]);}same=hi-lo<=.03f*hi+(k<3?0:.002f);}
+     if(!same){seen[at]=trace(i,j);continue;}
+     for(int k=0;k<6;k++){float m=0;for(size_t q:from)m+=.25f*sky[q*6+k];sky[at*6+k]=m;}
+     for(size_t q:from)seen[at]+=.25f*seen[q];
+   }
  }
+ for(float q:seen)cloudy+=q;
  // Shade of the clouds on the ground, for the first source.
  constexpr int S=192;const float side=num("shade_m",12000);vector<float> shade(S*S,1);
  if(heaven.weather&&!sources.empty()){

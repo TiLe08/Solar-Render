@@ -40,7 +40,7 @@ struct Veil{
 };
 struct Heaven{
  bolt::Storm storm;std::function<void()> strike; // Called once the clouds stand.
- Dome dome;Veil veil;float gloom=1;bool weather=false,falling=false;
+ Dome dome;Veil veil;float gloom=1;bool weather=false,falling=false,far=false;
  // beyond: light from outside the air by direction. scattered: its mean, sent down again by the air.
  template<class F> void make(const air::Air &a,clouds::Sky &deck,low::Air &damp,const Noise &noise,uint32_t seed,V eye,const vector<air::Source> &src,V soil,F beyond,V scattered){
    weather=!deck.layers.empty()||damp.fog.ext>0;constexpr int w=Dome::w,h=Dome::h;
@@ -69,7 +69,7 @@ struct Heaven{
  }
  // Haze in front of everything. aim(x,y) is the direction of a place in the picture.
  template<class F> void frame(const air::Air &a,V eye,const vector<air::Source> &src,int W,int H,F aim){
-   veil.gw=W/8+2;veil.gh=H/8+2;for(double t=40;t<6e5;t*=1.30)veil.stops.push_back(t);veil.stops.push_back(1e7);veil.n=veil.stops.size();
+   veil.gw=W/8+2;veil.gh=H/8+2;for(double t=40;t<(far?5e6:6e5);t*=1.30)veil.stops.push_back(t);veil.stops.push_back(1e7);veil.n=veil.stops.size();
    veil.light.resize(size_t(veil.gw)*veil.gh*veil.n);veil.pass.resize(veil.light.size());
    #pragma omp parallel for schedule(dynamic,2)
    for(int j=0;j<veil.gh;j++)for(int i=0;i<veil.gw;i++)
