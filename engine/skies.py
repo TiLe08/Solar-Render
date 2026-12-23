@@ -19,10 +19,10 @@ from engine.bundle import ROOT
 CLOUDS, WEATHER = ROOT/'library/clouds', ROOT/'library/weather'
 FORMS = ('heaps', 'sheet', 'ice', 'storm', 'lens')
 # What a scene may change about a cloud type.
-LIMITS = dict(cover=(.01, 1), base_m=(0, 90000), thickness_m=(50, 40000), cell_m=(200, 100000), optical_depth=(.01, 200), extinction_per_m=(1e-5, .5),
-              bumps=(0, 2), halo=(0, 1), rain_mm_h=(0, 200), virga=(0, 1))
+LIMITS = dict(cover=(.01, 1), base_m=(0, 5000000), base_bar=(1e-4, 100), thickness_m=(50, 300000), cell_m=(200, 3000000), optical_depth=(.01, 200), extinction_per_m=(1e-7, .5),
+              bumps=(0, 2), halo=(0, 1), rain_mm_h=(0, 200), virga=(0, 1), wisps=(-1, 1), softness=(.2, 4), swirl=(0, 3))
 FOG = dict(visibility_m=(10, 20000), depth_m=(5, 3000), patchy=(0, 1))
-TITLES = dict(title=str, source=str, assumptions=list, form=str, height_to_width=list, rains=bool)
+TITLES = dict(color=list, title=str, source=str, assumptions=list, form=str, height_to_width=list, rains=bool)
 
 
 def number(v, lo, hi, name):
@@ -49,13 +49,19 @@ def preset(name):
     return {k: v for k, v in q.items() if k not in ('title', 'source', 'assumptions')}
 
 
+def check_color(c):
+    if 'color' in c and (not isinstance(c['color'], list) or len(c['color']) != 3 or any(type(x) not in (int, float) or not .3 <= x <= 1 for x in c['color'])):
+        raise ValueError('color is the share of red, green and blue light left after one scattering, three numbers from 0.3 to 1. Even .95 is a strong tint')
+
+
 def check_clouds(clouds):
     if not isinstance(clouds, list) or len(clouds) > 6:
         raise ValueError('clouds is a list of up to six layers')
     for c in clouds:
-        if not isinstance(c, dict) or 'type' not in c or set(c)-{'type', 'at', 'shape', *LIMITS}:
+        if not isinstance(c, dict) or 'type' not in c or set(c)-{'type', 'at', 'shape', 'color', *LIMITS}:
             raise ValueError(f"a cloud layer needs a type and may set at, shape, {', '.join(LIMITS)}")
         kind(c['type'])
+        check_color(c)
         for k, v in c.items():
             if k in LIMITS:
                 number(v, *LIMITS[k], k)
@@ -65,7 +71,7 @@ def check_clouds(clouds):
             if not isinstance(c['at'], list) or len(c['at']) != 2:
                 raise ValueError('at is [azimuth in degrees, distance in km]')
             number(c['at'][0], -360, 360, 'azimuth')
-            number(c['at'][1], .5, 300, 'distance')
+            number(c['at'][1], .5, 3000, 'distance')
 
 
 def check_fog(fog):
@@ -77,7 +83,7 @@ def check_fog(fog):
 
 def check_lightning(q):
     if not isinstance(q, dict) or set(q)-{*LIGHTNING, 'at'} or 'flashes' not in q:
-        raise ValueError('lightning has flashes, shutter_s and at')
+        raise ValueError('lightning has flashes, shutter_s, energy_mj and at')
     for k in set(q) & set(LIGHTNING):
         number(q[k], *LIGHTNING[k], k)
     if type(q['flashes']) is not int:
@@ -86,15 +92,15 @@ def check_lightning(q):
         if not isinstance(q['at'], list) or len(q['at']) != 2:
             raise ValueError('at is [azimuth in degrees, distance in km]')
         number(q['at'][0], -360, 360, 'azimuth')
-        number(q['at'][1], .3, 200, 'distance')
+        number(q['at'][1], .3, 3000, 'distance')
 
 
 def lightning(q):
-    """Flashes for the renderer: number, seconds the shutter is open, and where the first one starts."""
+    """Flashes for the renderer: number, seconds the shutter is open, where the first one starts, and the light of each in J."""
     if not q:
         return []
     a, r = q.get('at', (0, 0))
-    return [q['flashes'], q.get('shutter_s', 4.), 1000*r*sin(radians(a)), 1000*r*cos(radians(a))]
+    return [q['flashes'], q.get('shutter_s', 4.), 1000*r*sin(radians(a)), 1000*r*cos(radians(a)), 1e6*q.get('energy_mj', 4.)]
 
 
 def falling(rate, snow):
@@ -115,7 +121,7 @@ def layers(clouds, ground_m, celsius=15., rate=0.):
         ext = c['optical_depth']/thick if 'optical_depth' in c else c['extinction_per_m']
         x, y = (1000*c['at'][1]*f(radians(c['at'][0])) for f in (sin, cos)) if 'at' in c else (0., 0.)
         out.append([float(v) for v in (c.get('base_asl_m', ground_m+c['base_m']), thick, c['cover'], ext, c['cell_m'], FORMS.index(c['form']),
-                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y, c.get('halo', 0.), grown.shapes('storm').index(c['shape'])+1 if 'shape' in c else 0)])
+                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y, c.get('halo', 0.), grown.shapes('storm').index(c['shape'])+1 if 'shape' in c else 0, c.get('wisps', 0.), c.get('softness', 1.), *c.get('color', (1, 1, 1)), c.get('swirl', 0.))])
     order = sorted(range(len(out)), key=lambda i: out[i][0])
     return [out[i] for i in order], [full[i] for i in order]
 
@@ -137,31 +143,37 @@ def check_type(name):
         raise ValueError('form is one of '+', '.join(FORMS))
     if ('optical_depth' in c) == ('extinction_per_m' in c):
         raise ValueError('set optical_depth or extinction_per_m, not both')
-    for k in ('cover', 'base_m', 'thickness_m', 'cell_m'):
+    for k in ('cover', 'thickness_m', 'cell_m'):
         if k not in c:
             raise ValueError('fill in '+k)
+    if ('base_m' in c) == ('base_bar' in c):
+        raise ValueError('set base_m, or base_bar inside a giant planet, not both')
+    check_color(c)
     for k in set(c) & set(LIMITS):
         number(c[k], *LIMITS[k], k)
     if not all(isinstance(c.get(k), str) and 'TODO' not in c[k] for k in ('title', 'source')) or not c.get('assumptions'):
         raise ValueError('fill in title, source and assumptions')
     tau = c.get('optical_depth') or c['extinction_per_m']*c['thickness_m']
-    return f"{c['form']}, base {c['base_m']} m, {c['thickness_m']} m thick, optical depth about {tau:.3g}"
+    return f"{c['form']}, base {c['base_m'] if 'base_m' in c else c['base_bar']} {'m' if 'base_m' in c else 'bar'}, {c['thickness_m']} m thick, optical depth about {tau:.3g}"
 
 
 # The air of a world, as "atmosphere" in its body.json or in a scene.
-AIR = dict(gas_optical_depth=(0, 5), gas_height_m=(1000, 200000), dust_optical_depth=(0, 8), dust_height_m=(100, 100000), ozone_du=(0, 2000))
-WIND = dict(wind_m_s=(0, 80), wind_from=(-360, 360), temperature_c=(-250, 500), rain_mm_h=(0, 200))
-LIGHTNING = dict(flashes=(1, 12), shutter_s=(.01, 120))
+AIR = dict(gas_optical_depth=(0, 5), gas_height_m=(1000, 1000000), dust_optical_depth=(0, 8), dust_height_m=(100, 2000000), ozone_du=(0, 2000),
+           deepest_bar=(.001, 1000), top_m=(20000, 5000000), radius_m=(1e5, 3e8))
+WIND = dict(wind_m_s=(0, 3000), wind_from=(-360, 360), temperature_c=(-250, 500), rain_mm_h=(0, 200))
+LIGHTNING = dict(flashes=(1, 12), shutter_s=(.01, 120), energy_mj=(.01, 1e8))
 DUST = dict(radius_um=(.02, 20), variance=(.01, .4), index=(1.01, 3))
 
 
 def check_air(a):
-    if not isinstance(a, dict) or set(a)-{*AIR, 'dust', 'source', 'assumptions'} or 'gas_optical_depth' not in a or 'gas_height_m' not in a:
+    if not isinstance(a, dict) or set(a)-{*AIR, 'dust', 'absorber', 'abyss', 'source', 'assumptions'} or 'gas_optical_depth' not in a or 'gas_height_m' not in a:
         raise ValueError(f"atmosphere needs gas_optical_depth and gas_height_m, and may set {', '.join([*AIR, 'dust'])}")
     for k in set(a) & set(AIR):
         number(a[k], *AIR[k], k)
     if a.get('dust_optical_depth') and 'dust' not in a:
         raise ValueError('atmosphere with dust_optical_depth needs dust')
+    if 'absorber' in a:
+        absorber(a)
     if 'dust' in a:
         d = a['dust']
         if not isinstance(d, dict) or set(d) != {*DUST, 'absorption'}:
@@ -170,6 +182,20 @@ def check_air(a):
             number(d[k], *DUST[k], k)
         if not isinstance(d['absorption'], list) or not d['absorption'] or any(not isinstance(p, list) or len(p) != 2 or not 100 < p[0] < 3000 or not 0 <= p[1] < 3 for p in d['absorption']):
             raise ValueError('absorption lists [wavelength in nm, imaginary refractive index]')
+
+
+def absorber(a):
+    """Optical depth of an absorbing gas above the deepest level by wavelength, the height where it freezes out, and the share left above."""
+    q = a.get('absorber')
+    if not q:
+        return [], 1e9, 1.
+    f = ROOT/'library/gases'/(q.get('gas', '')+'.json')
+    if not f.exists() or set(q)-{'gas', 'km_amagat', 'condenses_bar', 'above'}:
+        raise ValueError('absorber has gas (a file in library/gases), km_amagat, condenses_bar and above')
+    number(q['km_amagat'], 0, 1e5, 'km_amagat')
+    lam, k = np.array(json.loads(f.read_text())['absorption_per_km_amagat']).T
+    cold = a['gas_height_m']*np.log(a['deepest_bar']/q['condenses_bar']) if 'condenses_bar' in q else 1e9
+    return q['km_amagat']*np.interp(390+30*np.arange(12), lam, k), cold, q.get('above', 1.)
 
 
 def check_weather(w):
@@ -217,6 +243,9 @@ def compute(folder, air, radius_m, sources, camera, width, height, soil, weather
                  dust=air.get('dust_optical_depth', 0), dust_height=air.get('dust_height_m', 1500), ozone=air.get('ozone_du', 0), star=star_k, soil=soil,
                  sources=[x for d, p in sources for x in (*d, p)], clouds=[x for c in layer for x in c], fog=fog(weather.get('fog'), 0.), lightning=lightning(weather.get('lightning')),
                  wind=weather.get('wind_m_s', 4.), wind_from=weather.get('wind_from', 270.))
+    if 'absorber' in air:
+        lines['absorber'], lines['cold'], lines['above'] = absorber(air)
+    lines['top'], lines['abyss'] = air.get('top_m', 100000), 'deepest_bar' in air
     if air.get('dust_optical_depth'):
         d = air['dust']
         ext, albedo, phase = aerosol.table(d['radius_um'], d['variance'], d['index'], tuple(map(tuple, d['absorption'])))

@@ -1,0 +1,36 @@
+{
+ "flight": "jupiter",
+ "title": "Between the ammonia deck and the brown clouds of Jupiter",
+ "lat": 8,
+ "east": 30,
+ "utc": "2026-12-24T08:54Z",
+ "height_km": -4,
+ "camera": {
+  "az": 216,
+  "el": 6,
+  "hfov": 70
+ },
+ "weather": {
+  "wind_m_s": 60,
+  "wind_from": 316,
+  "clouds": [
+   {
+    "type": "ammonia-deck",
+    "cover": 0.6
+   },
+   {
+    "type": "hydrosulfide-deck",
+    "cover": 0.7
+   },
+   {
+    "type": "jupiter-storm",
+    "shape": "storm-b",
+    "at": [
+     211,
+     170
+    ],
+    "thickness_m": 74000
+   }
+  ]
+ }
+}

@@ -13,7 +13,7 @@ On Earth the recorded weather of the hour is the default. A preset replaces it, 
 
 ## Presets
 
-`library/weather/` holds them, one short file each: `fair`, `showers`, `thunderstorm`, `overcast`, `steady-rain`, `snowfall`, `valley-fog`, `mackerel-sky`, `lens-clouds`, `dust-storm`, `mars-ice-clouds`, `lightning`, `ring-around-the-sun`. Use a name as `--weather NAME` or as `"weather": "NAME"` in a scene file.
+`library/weather/` holds them, one short file each: `fair`, `showers`, `thunderstorm`, `overcast`, `steady-rain`, `snowfall`, `valley-fog`, `mackerel-sky`, `lens-clouds`, `dust-storm`, `mars-ice-clouds`, `lightning`, `ring-around-the-sun`, `layered-sky`, `torn-clouds`. Use a name as `--weather NAME` or as `"weather": "NAME"` in a scene file.
 
 ## Your own weather
 
@@ -32,16 +32,39 @@ On Earth the recorded weather of the hour is the default. A preset replaces it, 
 | `at` | [azimuth in degrees, distance in km] of the first cloud of the layer. A storm with a place stands alone. 30 to 45 km away it fits into the frame with its anvil. Let `wind_from` cross the view, then the anvil spreads to one side and young towers step down on the other |
 | `base_m`, `thickness_m`, `cell_m` | height above the ground, depth, width of one cloud or cell |
 | `optical_depth` or `extinction_per_m` | how thick the cloud is for light |
-| `bumps` | 0 is smooth, 1 normal, 2 ragged |
+| `bumps` | how much the noise eats away: 0 is smooth, 1 normal, 2 ragged |
+| `wisps` | -1 leaves round billows, 0 lets the water of the cloud decide, 1 tears everything into combed threads |
+| `softness` | width of the thin rim, 0.2 to 4. 0.6 is crisp, 1 normal, 3 melts into the sky |
+| `swirl` | for sheets, 0 to 3: how far eddies have folded the pattern. 1.5 looks like the belts of Jupiter |
+| `color` | [red, green, blue] left after one scattering, for clouds of other matter. Light is scattered often, so [0.99, 0.94, 0.8] is already golden |
+| `base_bar` | inside giant planets, instead of `base_m`, see [flights.md](flights.md) |
 | `rain_mm_h`, `virga` | rain below the layer, snow below 1 °C, and the share that dries up on the way |
 | `halo` | for clouds of ice crystals, 0 to 1: the share of tidy six-sided crystals. 0.3 gives a faint ring, 1 a rich display |
-| `lightning` | `{"flashes": 3, "shutter_s": 6, "at": [78, 17]}`. Needs a cloud that rains. `at` is where the first flash comes down and may be left out, then it takes the heaviest rain in view |
+| `lightning` | `{"flashes": 3, "shutter_s": 6, "at": [78, 17]}`. Needs a cloud that rains. `at` is where the first flash comes down and may be left out, then it takes the heaviest rain in view. `energy_mj` is the light of one flash, 4 on Earth |
 | `fog` | visibility in m, depth in m, patchiness from 0 to 1 |
 | `dust_optical_depth` | dust in the air. 0.5 is a calm day on Mars, 3 a storm |
 | `wind_m_s`, `wind_from`, `temperature_c` | wind leans rain, stretches anvils and drives waves |
 | On Earth also | `humidity`, `snow_depth_m`, `cloud_low` and the other values of the record, see [earth.md](earth.md) |
 
 Cloud types: `cumulus`, `towering-cumulus`, `cumulonimbus`, `stratocumulus`, `stratus`, `nimbostratus`, `altocumulus`, `altostratus`, `cirrus`, `cirrostratus`, `lenticular`, `mars-water-ice`. The seed of the scene moves the clouds.
+
+## From a look to numbers
+
+Clouds are volumes of drops, not bodies with a skin. A layer has a plan, and noise eats into it from the rim, where dry air mixes in. Layers may stand at the same height: they blend and shade each other, so mix two or three instead of tuning one.
+
+| You want | Try |
+|---|---|
+| Crisp cauliflower | `cumulus` or `towering-cumulus`, `"wisps": -0.4, "softness": 0.6` |
+| Torn shreds after a front | `"wisps": 0.7, "softness": 1.8, "bumps": 1.4` |
+| Tendrils under a deck | a `stratus` with `"cover": 0.3, "wisps": 0.9` just below the base of the other layer |
+| Many levels | the preset `layered-sky`, then change one layer after the other |
+| Clouds that melt into mist | `"softness": 3, "bumps": 0.6`, and a second layer of the same type with half the optical depth |
+| Large and small side by side | the same type twice, once with `cell_m` three times as large and little `cover` |
+| Swirls and bands | a sheet with `"swirl": 1.5`, `cell_m` near the size of the eddies |
+| A wall of clouds in the distance | `towering-cumulus` with `cover` 0.05 and the camera at a low place |
+| Drama | the Sun 5 to 15 degrees high, 60 to 120 degrees beside the camera. Straight behind you clouds look flat |
+
+Noise at the rim is finer than a pixel in previews. Judge grain only in a final.
 
 **A new type** is a JSON file: `python solar.py new cloud NAME`, fill it in, `python solar.py check NAME`. `form` picks the shape: `heaps` and `storm` are grown clouds (below), `sheet` is a layer of cells, `ice` a streaky veil, `lens` a stack of smooth plates. `python solar.py new weather NAME` starts a preset.
 

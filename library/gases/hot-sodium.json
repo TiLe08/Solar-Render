@@ -1,0 +1,57 @@
+{
+ "title": "Hot hydrogen with sodium and potassium vapor, as in hot Jupiters",
+ "absorption_per_km_amagat": [
+  [
+   390,
+   0.0011
+  ],
+  [
+   420,
+   0.0022
+  ],
+  [
+   450,
+   0.0067
+  ],
+  [
+   480,
+   0.0222
+  ],
+  [
+   510,
+   0.0556
+  ],
+  [
+   540,
+   0.1333
+  ],
+  [
+   570,
+   0.4444
+  ],
+  [
+   600,
+   0.4444
+  ],
+  [
+   630,
+   0.1333
+  ],
+  [
+   660,
+   0.0556
+  ],
+  [
+   690,
+   0.0333
+  ],
+  [
+   720,
+   0.0444
+  ]
+ ],
+ "source": "Sodium darkens HD 189733 b beyond 450 nm: Evans et al. 2013, https://www.arxiv.org/abs/1307.3239",
+ "assumptions": [
+  "Only the shape is known: weak in violet, strong around the sodium line at 589 nm. The numbers are chosen so that clouds a few tenths of a bar deep are dark beyond 450 nm"
+ ]
+}

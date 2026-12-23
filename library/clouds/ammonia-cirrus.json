@@ -1,0 +1,19 @@
+{
+ "title": "Thin veils of ammonia ice",
+ "form": "ice",
+ "cover": 0.4,
+ "base_bar": 0.22,
+ "thickness_m": 3000,
+ "cell_m": 160000,
+ "optical_depth": 0.25,
+ "color": [
+  1,
+  0.98,
+  0.94
+ ],
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Texture is assumed"
+ ],
+ "source": "High hazes in the models collected in https://arxiv.org/pdf/2012.06740"
+}

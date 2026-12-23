@@ -1,0 +1,92 @@
+{
+ "title": "HD 189733",
+ "place": {
+  "ra": 300.1821,
+  "dec": 22.7109,
+  "distance_pc": 19.78
+ },
+ "star": {
+  "radius_sun": 0.805,
+  "teff_k": 4875
+ },
+ "planets": {
+  "b": {
+   "radius_earth": 12.76,
+   "period_d": 2.2185752,
+   "a_au": 0.031,
+   "t0_bjd": 2459870.24696,
+   "color": [
+    0.08,
+    0.14,
+    0.36
+   ],
+   "flight": {
+    "air": {
+     "gas_optical_depth": 0.1,
+     "gas_height_m": 200000,
+     "deepest_bar": 1,
+     "top_m": 2400000,
+     "radius_m": 81300000,
+     "abyss": [
+      0.01,
+      0.015,
+      0.03
+     ],
+     "dust_optical_depth": 0.25,
+     "dust_height_m": 300000,
+     "dust": {
+      "radius_um": 0.03,
+      "variance": 0.2,
+      "index": 1.45,
+      "absorption": [
+       [
+        400,
+        0.002
+       ],
+       [
+        700,
+        0.002
+       ]
+      ]
+     },
+     "absorber": {
+      "gas": "hot-sodium",
+      "km_amagat": 45
+     },
+     "source": "Blue light comes back, light beyond 450 nm does not: Evans et al. 2013, https://www.arxiv.org/abs/1307.3239. Gas: hydrogen and helium at 1200 K and 21.5 m/s2",
+     "assumptions": [
+      "One temperature of 1200 K serves for all depths",
+      "The haze is a guess between fits to its transits",
+      "The glow of the hot gas is left out. By day it is thousands of times weaker than the star light"
+     ]
+    },
+    "weather": {
+     "lat": 15,
+     "east": -50,
+     "height_km": 980,
+     "wind_m_s": 2400,
+     "wind_from": 270,
+     "clouds": [
+      {
+       "type": "quartz-deck"
+      },
+      {
+       "type": "quartz-towers"
+      },
+      {
+       "type": "quartz-veil"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "source": "https://arxiv.org/abs/2409.11395",
+ "credit": "Inglis et al. 2024 for period and eclipse times. Star and sizes from the values collected at https://en.wikipedia.org/wiki/HD_189733",
+ "license": "Facts from the cited papers",
+ "assumptions": [
+  "Tidally locked rotation: the star stands still above longitude 0",
+  "Circular orbit",
+  "No image of the planet exists. Its clouds are modeled"
+ ]
+}

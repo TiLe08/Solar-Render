@@ -63,6 +63,13 @@ class Weather(unittest.TestCase):
         self.assertLess(a[..., 3].min(), .05)
         self.assertTrue(np.isfinite(a).all())
 
+    def test_matter_colors_a_cloud(self):
+        gray = dict(type='stratus', cover=1, thickness_m=600)
+        white, a = self.view(40, dict(clouds=[gray]), air=EARTH, look=30)
+        gold, b = self.view(40, dict(clouds=[dict(gray, color=[.99, .94, .8])]), air=EARTH, look=30)
+        ratio = lambda p: p[..., 0].mean()/p[..., 2].mean()
+        self.assertGreater(ratio(b), 1.2*ratio(a))
+
     def test_library(self):
         for name in skies.names():
             skies.check_type(name)
@@ -87,8 +94,9 @@ class Weather(unittest.TestCase):
         self.assertEqual(kinds, set(grown.KINDS))
         for i, name in enumerate(grown.shapes('storm')):
             row = skies.layers([dict(type='cumulonimbus', shape=name)], 0.)[0][0]
-            self.assertEqual(row[-1], i+1)
-        self.assertEqual(skies.layers([dict(type='cumulonimbus')], 0.)[0][0][-1], 0)
+            self.assertEqual(len(row), 22)
+            self.assertEqual(row[15], i+1)
+        self.assertEqual(skies.layers([dict(type='cumulonimbus')], 0.)[0][0][15], 0)
 
     def test_cut_out_a_cloud(self):
         x, y, z = np.meshgrid(*[np.arange(n)*50. for n in (64, 64, 60)], indexing='ij')

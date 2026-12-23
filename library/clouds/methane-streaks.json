@@ -1,0 +1,17 @@
+{
+ "title": "White streaks of methane ice high over Neptune",
+ "form": "sheet",
+ "cover": 0.22,
+ "base_bar": 0.35,
+ "thickness_m": 9000,
+ "cell_m": 70000,
+ "optical_depth": 1.3,
+ "wisps": 1.0,
+ "swirl": 0.3,
+ "softness": 1.6,
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Optical depth and texture are assumed"
+ ],
+ "source": "Methane ice near 0.2 bar: Irwin et al. 2022, https://pmc.ncbi.nlm.nih.gov/articles/PMC9286428/. Voyager 2 saw streaks 50 to 200 km wide that cast shadows on the deck about 50 km below, https://www.jpl.nasa.gov/images/pia00058-neptune-clouds-showing-vertical-relief"
+}

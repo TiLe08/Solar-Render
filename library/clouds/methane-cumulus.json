@@ -1,0 +1,18 @@
+{
+ "title": "Heaps of methane ice on Uranus and Neptune",
+ "form": "heaps",
+ "cover": 0.1,
+ "base_bar": 1.2,
+ "thickness_m": 24000,
+ "cell_m": 52000,
+ "height_to_width": [
+  0.75,
+  1.0
+ ],
+ "extinction_per_m": 0.003,
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Height, width and optical depth are assumed"
+ ],
+ "source": "Methane condenses near 1.3 to 1.5 bar: Irwin et al. 2022, https://pmc.ncbi.nlm.nih.gov/articles/PMC9286428/"
+}

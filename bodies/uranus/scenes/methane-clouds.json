@@ -1,0 +1,13 @@
+{
+ "flight": "uranus",
+ "title": "Heaps of methane ice on Uranus",
+ "lat": 40,
+ "east": 30,
+ "utc": "2026-12-23T13:53Z",
+ "height_km": 16,
+ "camera": {
+  "az": 75,
+  "el": 0,
+  "hfov": 65
+ }
+}

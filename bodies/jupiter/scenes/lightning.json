@@ -1,0 +1,42 @@
+{
+ "flight": "jupiter",
+ "title": "Lightning inside a storm of Jupiter after sunset",
+ "lat": 8,
+ "east": 30,
+ "utc": "2026-12-24T09:46Z",
+ "height_km": 36,
+ "camera": {
+  "az": 281,
+  "el": 4,
+  "hfov": 60
+ },
+ "weather": {
+  "wind_m_s": 60,
+  "wind_from": 191,
+  "clouds": [
+   {
+    "type": "ammonia-deck",
+    "cover": 0.45
+   },
+   {
+    "type": "hydrosulfide-deck"
+   },
+   {
+    "type": "jupiter-storm",
+    "shape": "storm-c",
+    "at": [
+     281,
+     200
+    ]
+   },
+   {
+    "type": "ammonia-cirrus"
+   }
+  ],
+  "lightning": {
+   "flashes": 3,
+   "shutter_s": 10,
+   "energy_mj": 6000
+  }
+ }
+}

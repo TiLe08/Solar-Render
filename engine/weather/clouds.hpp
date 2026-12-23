@@ -17,25 +17,59 @@
 #include <functional>
 #include <string>
 namespace clouds{
-struct Volume{ // Tiled noise, 8 cells wide. Bumps are round with sharp creases between them, like cauliflower.
- static constexpr int T=128,C=8;vector<float> bump,soft;
+struct Volume{ // Tiled noise. A volume is 8 cells wide and holds finer octaves too, so that one look brings several.
+ static constexpr int T=128,C=8;
+ vector<float> bump,soft;         // One octave each: round bumps with sharp creases, and smooth hills.
+ vector<uint8_t> puff,wisp;       // Three octaves each, spread evenly from 0 to 1. puff is 0 in the middle of a lobe and 1 in the creases, wisp is 0 along thin combed threads.
+ vector<V> flow;                  // Swirls without sources: carries things along as moving air does.
+ static size_t place(int i,int j,int k){return (size_t(k&(T-1))*T+(j&(T-1)))*T+(i&(T-1));}
+ static float worley(V p,int m,uint32_t seed){ // Squared distance to the nearest of the scattered points, m cells to a tile.
+   int a=std::floor(p.x),b=std::floor(p.y),c=std::floor(p.z);float best=9;auto id=[&](int i,int j,int k){return uint32_t((i&(m-1))+m*((j&(m-1))+m*(k&(m-1))));};
+   for(int r=-1;r<=1;r++)for(int q=-1;q<=1;q++)for(int o=-1;o<=1;o++){
+     uint32_t h=scramble(id(a+o,b+q,c+r),seed);float u=a+o+unit(h)-p.x,v=b+q+unit(scramble(h))-p.y,w=c+r+unit(scramble(h+77))-p.z;best=std::min(best,u*u+v*v+w*w);}
+   return best;
+ }
+ static float hills(V p,int m,uint32_t seed){
+   float X=std::floor(p.x),Y=std::floor(p.y),Z=std::floor(p.z);int a=X,b=Y,c=Z;float u=smooth(p.x-X),v=smooth(p.y-Y),w=smooth(p.z-Z);
+   auto g=[&](int i,int j,int k){return unit(scramble(uint32_t(((a+i)&(m-1))+m*(((b+j)&(m-1))+m*((c+k)&(m-1)))),seed));};
+   return mix(mix(mix(g(0,0,0),g(1,0,0),u),mix(g(0,1,0),g(1,1,0),u),v),mix(mix(g(0,0,1),g(1,0,1),u),mix(g(0,1,1),g(1,1,1),u),v),w);
+ }
+ static vector<uint8_t> level(const vector<float> &a){ // Every value gets the share of the volume that lies below it.
+   vector<float> some;for(size_t i=0;i<a.size();i+=37)some.push_back(a[i]);std::sort(some.begin(),some.end());vector<uint8_t> out(a.size());
+   #pragma omp parallel for
+   for(size_t i=0;i<a.size();i++)out[i]=255.f*(std::lower_bound(some.begin(),some.end(),a[i])-some.begin())/some.size();
+   return out;
+ }
  void make(uint32_t seed){
-   bump.resize(size_t(T)*T*T);soft.resize(bump.size());auto id=[](int i,int j,int k){return uint32_t((i&7)+8*((j&7)+8*(k&7)));};
+   size_t n=size_t(T)*T*T;bump.resize(n);soft.resize(n);flow.resize(n);vector<float> a(n),b(n),pot[3];for(auto &q:pot)q.resize(n);
    #pragma omp parallel for schedule(dynamic)
    for(int k=0;k<T;k++)for(int j=0;j<T;j++)for(int i=0;i<T;i++){
-     float x=(i+.5f)*C/T,y=(j+.5f)*C/T,z=(k+.5f)*C/T;int a=x,b=y,c=z;float best=9;
-     for(int r=-1;r<=1;r++)for(int q=-1;q<=1;q++)for(int p=-1;p<=1;p++){
-       uint32_t h=scramble(id(a+p,b+q,c+r),seed);float u=a+p+unit(h)-x,v=b+q+unit(scramble(h))-y,w=c+r+unit(scramble(h+77))-z;best=std::min(best,u*u+v*v+w*w);}
-     float u=smooth(x-a),v=smooth(y-b),w=smooth(z-c);auto g=[&](int p,int q,int r){return unit(scramble(id(a+p,b+q,c+r),seed+9));};
-     size_t n=(size_t(k)*T+j)*T+i;bump[n]=1-std::min(1.2f,best);
-     soft[n]=mix(mix(mix(g(0,0,0),g(1,0,0),u),mix(g(0,1,0),g(1,1,0),u),v),mix(mix(g(0,0,1),g(1,0,1),u),mix(g(0,1,1),g(1,1,1),u),v),w);
+     V p=V{i+.5f,j+.5f,k+.5f}*(float(C)/T);size_t q=place(i,j,k);float w=worley(p,8,seed);bump[q]=1-std::min(1.2f,w);soft[q]=hills(p,8,seed+9);
+     a[q]=.56f*std::sqrt(w)+.28f*std::sqrt(worley(p*2,16,seed+1))+.16f*std::sqrt(worley(p*4,32,seed+2));
+     for(int c=0;c<3;c++)pot[c][q]=hills(p,8,seed+20+c)+.42f*hills(p*2,16,seed+30+c);
    }
+   #pragma omp parallel for
+   for(int k=0;k<T;k++)for(int j=0;j<T;j++)for(int i=0;i<T;i++){ // The curl of a random field has no divergence.
+     auto d=[&](int c,int x,int y,int z){return (pot[c][place(i+x,j+y,k+z)]-pot[c][place(i-x,j-y,k-z)])*(.5f*T/C);};
+     flow[place(i,j,k)]=V{d(2,0,1,0)-d(1,0,0,1),d(0,0,0,1)-d(2,1,0,0),d(1,1,0,0)-d(0,0,1,0)};
+   }
+   #pragma omp parallel for schedule(dynamic)
+   for(int k=0;k<T;k++)for(int j=0;j<T;j++)for(int i=0;i<T;i++){ // Drawn out by the flow for a while, smooth lumps become threads.
+     V p=V{i+.5f,j+.5f,k+.5f}*(float(C)/T);for(int t=0;t<5;t++)p+=swirl(p)*.13f;
+     auto ridge=[](float h){return std::abs(2*h-1);};
+     b[place(i,j,k)]=.55f*ridge(hills(p,8,seed+40))+.29f*ridge(hills(p*2,16,seed+41))+.16f*ridge(hills(p*4,32,seed+42));
+   }
+   puff=level(a);wisp=level(b);
  }
- float at(const vector<float> &a,V p)const{ // p counts cells.
+ template<class A> static auto look(const vector<A> &a,V p){ // p counts cells.
    p=p*(float(T)/C);float x=std::floor(p.x),y=std::floor(p.y),z=std::floor(p.z);int i=int(x)&(T-1),j=int(y)&(T-1),k=int(z)&(T-1);
-   float u=p.x-x,v=p.y-y,w=p.z-z;int I=(i+1)&(T-1),J=(j+1)&(T-1),K=(k+1)&(T-1);auto g=[&](int p,int q,int r){return a[(size_t(r)*T+q)*T+p];};
+   float u=p.x-x,v=p.y-y,w=p.z-z;int I=(i+1)&(T-1),J=(j+1)&(T-1),K=(k+1)&(T-1);
+   using B=std::conditional_t<std::is_same_v<A,V>,V,float>;auto g=[&](int p,int q,int r){return B(a[(size_t(r)*T+q)*T+p]);};
    return mix(mix(mix(g(i,j,k),g(I,j,k),u),mix(g(i,J,k),g(I,J,k),u),v),mix(mix(g(i,j,K),g(I,j,K),u),mix(g(i,J,K),g(I,J,K),u),v),w);
  }
+ float at(const vector<float> &a,V p)const{return look(a,p);}
+ float at(const vector<uint8_t> &a,V p)const{return look(a,p)*(1/255.f);}
+ V swirl(V p)const{return look(flow,p);}
 };
 // ext: extinction inside a heap, or the mean optical depth of a sheet over its thickness.
 // cell: widest heap or tower, width of one cell of a sheet, or length of the streaks.
@@ -57,15 +91,18 @@ struct Place{int what;float x,y,c,s,size,flip,high;}; // Where one stands on the
 struct Layer{float base,thick,cover,ext,cell;int kind;
  float low=.3f,high=.72f; // Height of a heap over its width.
  int shape=0;             // Which grown storm, counted from 1. 0 lets the seed choose.
- float lobe=2.2f;         // Largest bump that is added, in cells of the grown cloud.
- float lumpy=1;           // Size of the bumps. 0 is smooth.
+ float lumpy=1;           // How much the noise eats away. 0 is smooth.
+ float fluff=1,skin=100;  // Width in m over which a cloud thins out toward its rim, and a factor for it.
+ float swirl=0;           // Sheets: how long eddies have folded it. 1 gives the curls between the belts of Jupiter.
+ float wispy=0;           // Above 0 more combed threads, below 0 more round billows.
+ V tint{1,1,1};           // Color left after one scattering. White for water and clean ice. Light that is scattered often takes more of it.
  float rain=0;            // Extinction per m of what falls out of it.
  float snow=0,virga=0;    // 1 if it falls as snow. Share that dries up on the way down.
  float x=0,y=0;           // Where the first storm or lens stands, in m from the camera. 0 0 leaves it to chance.
  float halo=0;            // Ice: share of clear crystals, which make rings and sundogs.
  float cut=0,span=.45f;
  int n=0,nz=0;float found=-1,dx=50,dz=40,grain=100;vector<Place> stand;vector<vector<uint16_t>> near;vector<float> water;static constexpr int TILES=48;
- vector<float> dist,up,down,wet;vector<vector<float>> sun;};
+ vector<float> dist,up,down,wet,matter,open;vector<vector<float>> sun;};
 using Glow=std::function<V(V)>; // Light of lightning around a place.
 struct Result{V light;float through=1,far=0;};
 struct Sky{
@@ -97,10 +134,9 @@ struct Sky{
  }
  // A storm with a given place stands alone. The tiles of its grid do not repeat.
  static bool absent(const Layer &l,V p){float reach=.48f*l.n*l.dx;return l.kind==STORM&&(l.x!=0||l.y!=0)&&(std::abs(p.x-l.x)>reach||std::abs(p.y-l.y)>reach);}
- // Rough distance in m to the edge, positive inside. p is the true place, q the place on the grid.
+ // Rough distance in m to the edge of the plan of a cloud, positive inside. p is the true place, q the place on the grid.
  float inside(const Layer &l,V p,V q,float foot,float *water=nullptr)const{
-   if(absent(l,p))return -600;
-   float d=grid(l,l.dist,q);if(l.kind==HEAPS||l.kind==STORM)return billow(l,p,q,foot,d,water);
+   float d=grid(l,l.dist,q);if(l.kind==HEAPS||l.kind==STORM)return carried(l,p,q,foot,d,water);
    float big=l.kind==LENS?300:l.cell*.30f,reach=std::min(.9f*l.lumpy*big,4*l.dx);if(d<-reach)return d+.6f*reach;
    float sum=0,w=big;V o{p.x,p.y,q.z};
    for(int i=0;i<9&&w>foot*1.6f;i++,w*=.52f){V c=o*(1/w)+V{i*1.7f,i*2.9f,i*.7f};sum+=w*(.55f*(noise.at(noise.soft,c)-.5f)+.30f*(noise.at(noise.bump,c)-.68f));}
@@ -111,37 +147,37 @@ struct Sky{
    }
    return d;
  }
- static float join(float a,float b,float k){float h=std::max(0.f,k-std::abs(a-b))/k;return std::max(a,b)+h*h*k*.25f;} // The larger one, with a soft seam.
- // Grown clouds. Their cells are 15 to 100 m wide. Eddies below that are noise: the place is pushed about like smoke, and round bumps swell where the cloud is young and thick.
- float billow(const Layer &l,V p,V q,float foot,float d,float *water)const{
-   float grain=l.grain,lobe=l.lobe*grain,far=1.8f*l.dx+grain+.7f*lobe*l.lumpy;if(d<-far)return d+.5f*far;
-   V o{p.x,p.y,q.z},shift{};float w=3.2f*grain;
-   for(int i=0;i<3&&w>foot*1.5f;i++,w*=.45f){V c=o*(1/w)+V{i*2.3f,i*5.1f,i*1.7f};shift+=V{noise.at(noise.soft,c)-.5f,noise.at(noise.soft,c+V{3.3f,1.7f,5.2f})-.5f,.7f*(noise.at(noise.soft,c+V{6.1f,4.9f,2.4f})-.5f)}*(.55f*w*l.lumpy);}
-   float wet=0;d=grown(l,{q.x+shift.x,q.y+shift.y,std::max(0.f,q.z+shift.z*std::min(1.f,q.z/(2*grain)))},&wet);if(water)*water=wet;
-   if(d<-1.5f*grain-(l.lobe>3?.6f*lobe*l.lumpy:0))return d+(l.lobe>3?.6f*lobe*l.lumpy:0);
-   float ice=l.kind==STORM?step(.60f,.80f,q.z/l.thick):0,firm=mix(.35f,1.f,sat(wet/.5f))*(1-.75f*ice),sum=0;w=lobe;
-   if(l.lobe>3){ // Towers boil: round lobes sit on lobes, each generation about half as large, with sharp creases where they meet.
-     float k=1-firm,fade=1;{float knob=smooth(1.7f*noise.at(noise.soft,o*(1/(4.5f*lobe)))-.35f);firm*=.35f+.80f*knob;d-=(.03f+.09f*knob)*lobe*l.lumpy;} // Knobbly here, smooth there.
-     for(int i=0;i<8&&w>foot*2.5f;i++,w*=.52f){
-       float seen=sat(w/(3*foot)-.8f);V c=o*(1/w)+shift*(.35f/w)+V{i*1.7f,i*2.9f,i*.7f};
-       float ball=(.66f-std::sqrt(std::max(0.f,1-noise.at(noise.bump,c))))*w,rise=(.34f*firm*l.lumpy*seen*fade)*w;fade*=.70f; // Distance into the nearest ball, and how far balls may stand out.
-       d=join(d,-join(-ball,-(d+rise),.42f*w),.05f*w);
-       if(k>.02f)sum+=k*w*seen*.32f*(noise.at(noise.soft,c)-.5f);
-     }
-   }else
-   for(int i=0;i<10&&w>foot*2.f;i++,w*=.47f){V c=o*(1/w)+shift*(.6f/w)+V{i*1.7f,i*2.9f,i*.7f};sum+=w*sat(w/(3*foot)-.6f)*std::pow(l.lobe>3?.84f:.95f,float(i))*(firm*.62f*(noise.at(noise.bump,c)-.68f)+(1-firm)*.9f*(noise.at(noise.soft,c)-.5f));}
-   d+=sum*l.lumpy;
-   if(ice>0){float u=p.x*wind.x+p.y*wind.y,v=p.y*wind.x-p.x*wind.y;d+=ice*(150*flat->fractal(u/7000,v/1500+q.z/2500,5,.55f)-40);} // Falling ice crystals are combed out by the wind.
-   float low=8+14*flat->fractal(p.x/700+3,p.y/700,2)+(foot<40?16*(noise.at(noise.soft,o*(1/85.f))-.5f)+10*(noise.at(noise.soft,o*(1/33.f))-.5f):0);
-   return std::min(d,(q.z-low)*.8f); // One level where the vapor condenses, not cut with a knife.
+ // Grown clouds. Eddies smaller than their cells of 15 to 100 m push the air about like smoke.
+ float carried(const Layer &l,V p,V q,float foot,float d,float *water)const{
+   float grain=l.grain,far=1.8f*l.dx+grain+l.skin;if(d<-far)return d+.5f*far;
+   if(foot>.12f*l.dx){if(water)*water=grid(l,l.water,q);return d;} // Seen from far away, the coarse copy will do.
+   V o{p.x,p.y,q.z},shift{};float w=9*grain;
+   for(int i=0;i<2&&w>foot*2;i++,w*=.33f)shift+=noise.swirl(o*(1/w)+V{i*2.3f,i*5.1f,i*1.7f})*(.10f*w*l.lumpy);
+   return grown(l,{q.x+shift.x,q.y+shift.y,std::max(0.f,q.z+shift.z*std::min(1.f,q.z/(2*grain)))},water);
  }
- // Extinction per m. In grown clouds it follows their water, and the anvil is thin ice.
- float thickness(const Layer &l,float z,float d,float water)const{
-   if(d<=0)return 0;
-   if(l.kind==LENS)return l.ext*sat(d/(.10f*l.thick));
-   if(l.kind==SHEET){float e=sat(d/(.50f*l.thick));return l.ext*1.7f*e*std::sqrt(e);}
-   float ice=l.kind==STORM?step(.60f,.80f,z/l.thick):0,soft=mix(.45f*l.grain,.12f*l.grain,sat(water/.6f));
-   return l.ext*std::min(2.f,.12f+1.5f*water)*mix(1.f,.45f,ice)*sat(d/std::max(3.f,mix(soft,140.f,ice)));
+ struct Bit{float ext=0,core=0,away=0;}; // Extinction per m, how deep inside the plan of the cloud (0 to 1), and a distance that is surely clear.
+ // The matter itself. The plan thins out toward its rim over the width of the skin. Noise eats into it from there: where the cloud
+ // is thick and wet it leaves round billows, where it is mixed with dry air only combed threads are left. After the up-res step of
+ // Nubis (Schneider, SIGGRAPH 2017 and 2023, "Advances in Real-Time Rendering"), fed with the water of the grown clouds.
+ Bit matter(const Layer &l,V p,V q,float foot)const{
+   Bit b;float wet=.5f,d=inside(l,p,q,foot,&wet),skin=l.skin;if(d<-.25f*skin){b.away=(-d-.23f*skin)*.7f;return b;}
+   V o{p.x,p.y,q.z};bool heap=l.kind==HEAPS||l.kind==STORM;float h=q.z/l.thick;
+   float loose=noise.at(noise.soft,o*(1/(7*skin))+V{.3f,.8f,.1f}),plan=sat((d+.25f*skin)/(skin*(.55f+1.1f*loose)));if(plan<=0){b.away=.1f*skin;return b;}
+   float ice=l.kind==STORM?step(.62f,.85f,h):0,round=heap?sat(.10f+1.5f*wet)*mix(1.f,.25f,ice):.5f;round=sat(round+1.2f*(loose-.5f)-l.wispy);
+   // Three looks bring nine octaves. The threads are drawn out along the wind and lean with it.
+   float w=l.kind==SHEET?std::min(1.5f*skin,.5f*l.cell):2.4f*skin,sum=0,all=0,gain=1;V along{wind.x,wind.y,0};float reach=o.dot(along);V s=o+along*(-.55f*reach*(.4f+.6f*ice)+.5f*q.z);
+   for(int i=0;i<3;i++,w*=.19f,gain*=.36f){
+     float seen=sat(w/(2.2f*foot)-.5f);all+=gain;if(seen<=0){sum+=.5f*gain;continue;}
+     V c{i*1.7f,i*2.9f,i*.7f};float n=0;
+     if(round>.02f)n+=round*noise.at(noise.puff,o*(1/w)+c);
+     if(round<.98f)n+=(1-round)*noise.at(noise.wisp,s*(1/(1.25f*w))+c);
+     sum+=gain*mix(.5f,n,seen);
+   }
+   float eat=sat(1.25f*(sum/all)-.125f)*l.lumpy*.93f;eat=std::min(eat,.96f);
+   float left=sat((plan-eat)/(1-eat)),mist=.03f*plan*plan*(1-eat); // Between the shreds hangs a little mist.
+   float full=heap?std::min(2.6f,.16f+3.2f*wet)*mix(1.f,.35f,ice):1;
+   if(heap){float low=(.02f+.05f*loose)*std::min(l.thick,2500.f);full*=step(-.2f*low,low,q.z-low*(.6f*eat));} // One level where the vapor condenses, but not cut with a knife.
+   b.ext=l.ext*full*(std::pow(left,mix(1.7f,1.15f,round))+mist);b.core=plan;return b;
  }
  float streaks(const Layer &l,V p)const{
    float u=(p.x*wind.x+p.y*wind.y)/l.cell,v=(p.y*wind.x-p.x*wind.y)/l.cell,w=flat->fractal(u*.6f+3,v*.6f+ox,3);
@@ -151,23 +187,23 @@ struct Sky{
    float tau=sat((streaks(l,p)-l.cut)/l.span*.8f)*l.ext*l.thick,u=p.x*wind.x+p.y*wind.y,v=p.y*wind.x-p.x*wind.y; // Even a full veil has threads and folds.
    return tau*std::max(.15f,1+.55f*flat->fractal(u/21000+ox,v/2600+.9f*flat->fractal(u/9000,v/9000+4,3),6,.62f)+.5f*flat->fractal(u/40000+3,v/26000,3));
  }
- // Share of the sky with cloud straight overhead, fine edges included.
+ // Share of the sky with cloud straight overhead.
  float covered(const Layer &l)const{
    constexpr int m=96;int hit=0;
    #pragma omp parallel for reduction(+:hit)
    for(int k=0;k<m*m;k++){V p{(k%m+.5f)*l.n*l.dx/m,(k/m+.5f)*l.n*l.dx/m,0};float tau=0;
-     for(int z=0;z<l.nz&&tau<.3f;z++){p.z=(z+.5f)*l.dz;float w=0,d=inside(l,p,p,15,&w);tau+=thickness(l,p.z,d,w)*l.dz*.05f/l.ext;}hit+=tau>=.3f;}
+     for(int z=0;z<l.nz&&tau<.3f;z++){p.z=(z+.5f)*l.dz;tau+=matter(l,p,p,.5f*l.dx).ext*l.dz;}hit+=tau>=.3f;}
    return float(hit)/(m*m);
  }
  // Heaps and storms: choose grown clouds and stand them on the grid.
  void heaps(Layer &l,Rng r,float share){
-   bool storm=l.kind==STORM;l.dx=storm?200:50;l.dz=storm?150:40;l.n=storm?448:640;l.nz=std::ceil(l.thick/l.dz)+1;int n=l.n;float size=n*l.dx;
+   bool storm=l.kind==STORM;l.dx=storm?std::max(200.f,l.thick/55):std::max(50.f,l.cell/60);l.dz=storm?std::max(150.f,l.thick/80):std::max(40.f,l.thick/90);l.n=storm?448:640;l.nz=std::ceil(l.thick/l.dz)+1;int n=l.n;float size=n*l.dx;
    l.stand.clear();l.near.assign(l.TILES*l.TILES,{});vector<char> mask(size_t(n)*n);size_t covered=0,want=share*mask.size();vector<int> fit;double grains=0;
    bool towers=!storm&&.5f*(l.low+l.high)>.85f;for(size_t i=0;i<library.size();i++)if(library[i].kind==(storm?2:towers?1:0))fit.push_back(i);
    if(storm&&l.shape>0&&l.shape<=int(fit.size()))fit={fit[l.shape-1]};
    if(fit.empty()){l.dist.assign(size_t(n)*n*l.nz,-l.dx*6);l.water.assign(l.dist.size(),0);return;}
    // Many small clouds, few large ones. New ones prefer the neighborhood of old ones.
-   float small=std::min(350.f,.7f*l.cell),large=std::max(400.f,l.cell),blown=std::atan2(wind.y,wind.x);vector<int> deck;
+   float small=std::max(.20f*l.cell,std::min(450.f,.7f*l.cell)),large=std::max(400.f,l.cell),blown=std::atan2(wind.y,wind.x);vector<int> deck;
    for(int tries=0;covered<want&&tries<20000&&l.stand.size()<60000;tries++){
      float D=small*std::pow(large/small,std::pow(r(),1.25f));
      V c{r()*size,r()*size,0};if(!l.stand.empty()&&r()<.55f){const Place &o=l.stand[size_t(r()*l.stand.size())%l.stand.size()];float g=6.2832f*r(),e=(.9f+1.6f*r())*(D+900);c={o.x+e*std::cos(g),o.y+e*std::sin(g),0};}
@@ -186,7 +222,7 @@ struct Sky{
        for(float z=.5f*l.dz;z<l.thick;z+=l.dz)if(g.at({(x*p.c+y*p.s)/s,(y*p.c-x*p.s)*p.flip/s,z/(s*p.high)})>0){mask[at]=1;more++;break;}}
      covered+=more;if(storm&&(l.x!=0||l.y!=0))break;
    }
-   l.lobe=storm?8.f:towers?5.f:2.2f;l.grain=grains/std::max<size_t>(1,l.stand.size());l.dist.resize(size_t(n)*n*l.nz);l.water.resize(l.dist.size());
+   l.grain=grains/std::max<size_t>(1,l.stand.size());l.skin=l.fluff*(storm?4.5f:towers?4.5f:5.f)*l.grain;l.dist.resize(size_t(n)*n*l.nz);l.water.resize(l.dist.size());
    #pragma omp parallel for schedule(dynamic,4)
    for(int j=0;j<n;j++)for(int i=0;i<n;i++)for(int k=0;k<l.nz;k++){size_t at=(size_t(k)*n+j)*n+i;l.dist[at]=std::max(-l.dx*6,grown(l,{i*l.dx,j*l.dx,(k+.5f)*l.dz},&l.water[at]));}
  }
@@ -217,10 +253,12 @@ struct Sky{
      float fx=i/float(n),fy=j/float(n);
      auto low=[&](float f,float z){return noise.at(noise.soft,V{fx*8*f,fy*8*f,z});}; // Whole tiles, so it wraps.
      float x=fx*cells+3.5f*(low(1,.3f)-.5f)+1.6f*(low(3,2.3f)-.5f),y=fy*cells+3.5f*(low(1,4.3f)-.5f)+1.6f*(low(3,6.3f)-.5f);
+     if(l.swirl>0)for(int t=0;t<24;t++){V at{x*8/cells,y*8/cells,.7f},v=noise.swirl(at)+noise.swirl(V{at.x*3,at.y*3,3.1f})*.35f;x+=v.x*.02f*cells/8*l.swirl;y+=v.y*.02f*cells/8*l.swirl;} // Whole tiles again.
      int a=std::floor(x),b=std::floor(y);float best=9,next=9;
      for(int q=-1;q<=1;q++)for(int p=-1;p<=1;p++){uint32_t h=scramble(uint32_t(((a+p)%cells+cells)%cells+cells*(((b+q)%cells+cells)%cells)),seed);
        float e=sq(a+p+.15f+.7f*unit(h)-x)+sq(b+q+.15f+.7f*unit(scramble(h))-y);if(e<best){next=best;best=e;}else next=std::min(next,e);}
      float seam=std::sqrt(next)-std::sqrt(best);
+     if(l.swirl>0){fx=x/cells;fy=y/cells;}
      v[size_t(j)*n+i]=.30f*std::min(1.f,seam*1.5f)+.75f*low(1,1.4f)+.5f*low(2,5.6f)+.30f*low(5,3.7f)+.2f*low(9,.7f);
    }
    vector<float> order=v;std::sort(order.begin(),order.end());
@@ -231,6 +269,13 @@ struct Sky{
      float e=v[q]-l.cut,half=.5f*l.thick*std::pow(sat(e/.65f),.7f),z=(k+.5f)*l.dz-.4f*l.thick;
      l.dist[size_t(k)*n*n+q]=std::max(-l.dx*6,std::min(e*l.cell*.55f,(z>0?half*1.1f-z:half*.85f+z)*.8f));
    }
+ }
+ // Distance to the nearest column with cloud, for long steps through clear air.
+ static void clearing(Layer &l,const vector<float> &ext){
+   int n=l.n;size_t floor=size_t(n)*n;l.matter=ext;l.open.assign(floor,1e9f);for(size_t i=0;i<ext.size();i++)if(ext[i]>0||l.dist[i]>-.5f*l.skin)l.open[i%floor]=0;
+   auto pass=[&](int i,int j,int s){float &o=l.open[size_t(j)*n+i];auto g=[&](int a,int b){return l.open[size_t((j+s*b+n)%n)*n+(i+s*a+n)%n];};
+     o=std::min({o,g(-1,0)+l.dx,g(0,-1)+l.dx,g(-1,-1)+1.41f*l.dx,g(1,-1)+1.41f*l.dx});};
+   for(int turn=0;turn<2;turn++){for(int j=0;j<n;j++)for(int i=0;i<n;i++)pass(i,j,1);for(int j=n-1;j>=0;j--)for(int i=n-1;i>=0;i--)pass(i,j,-1);}
  }
  // Optical depth from every grid point out of the layer along one direction.
  vector<float> sweep(const Layer &l,const vector<float> &ext,V s)const{
@@ -249,10 +294,10 @@ struct Sky{
    }
    return out;
  }
- // Fifteen numbers per layer, in the order of the struct.
+ // 22 numbers per layer, in the order of the struct.
  void read(const vector<double> &q){
-   for(size_t i=0;i+15<q.size();i+=16){Layer l;l.base=q[i];l.thick=q[i+1];l.cover=q[i+2];l.ext=q[i+3];l.cell=q[i+4];l.kind=q[i+5];l.low=q[i+6];l.high=q[i+7];l.lumpy=q[i+8];
-     l.rain=q[i+9];l.snow=q[i+10];l.virga=q[i+11];l.x=q[i+12];l.y=q[i+13];l.halo=q[i+14];l.shape=q[i+15];layers.push_back(std::move(l));}
+   for(size_t i=0;i+21<q.size();i+=22){Layer l;l.base=q[i];l.thick=q[i+1];l.cover=q[i+2];l.ext=q[i+3];l.cell=q[i+4];l.kind=q[i+5];l.low=q[i+6];l.high=q[i+7];l.lumpy=q[i+8];
+     l.rain=q[i+9];l.snow=q[i+10];l.virga=q[i+11];l.x=q[i+12];l.y=q[i+13];l.halo=q[i+14];l.shape=q[i+15];l.wispy=q[i+16];l.fluff=q[i+17];l.tint={float(q[i+18]),float(q[i+19]),float(q[i+20])};l.swirl=q[i+21];l.skin=l.fluff*(l.kind==LENS?.15f:.55f)*l.thick;layers.push_back(std::move(l));}
  }
  void init(const Noise &f,uint32_t seed){
    flat=&f;noise.make(seed);float clear=0;for(auto &l:layers)if(l.kind==ICE)clear=std::max(clear,l.halo);
@@ -267,15 +312,15 @@ struct Sky{
      }
      // Fine bumps add and take away cloud at the edges. Aim again until the count is right.
      float share=l.cover;Rng dice{scramble(seed+21+uint32_t(&l-&layers[0]))};
-     for(int turn=0;turn<5;turn++){
+     for(int turn=0;turn<(l.kind==HEAPS?3:5);turn++){
        if(l.kind==SHEET)sheet(l,seed+31,share);else if(l.kind==LENS)lenses(l,dice,share);else heaps(l,dice,share);
        l.found=covered(l);if(l.cover>.97f||l.kind>=STORM)break; // Storms and lenses come in whole numbers.
-       float miss=l.cover-l.found;if(std::abs(miss)<.015f||turn==4)break;
+       float miss=l.cover-l.found;if(std::abs(miss)<.02f+.1f*l.cover||turn==4||(l.kind==HEAPS&&turn==2))break;
        share=std::clamp(share+miss,.005f,.995f);
      }
      vector<float> ext(l.dist.size());size_t floor=size_t(l.n)*l.n;
-     #pragma omp parallel for
-     for(size_t i=0;i<ext.size();i++){float z=(i/floor+.5f)*l.dz;ext[i]=thickness(l,z,l.dist[i],l.water.empty()?0:l.water[i]);}
+     #pragma omp parallel for schedule(dynamic,4)
+     for(int j=0;j<l.n;j++)for(int k=0;k<l.nz;k++)for(int i=0;i<l.n;i++){V q{i*l.dx,j*l.dx,(k+.5f)*l.dz};ext[(size_t(k)*l.n+j)*l.n+i]=matter(l,q,q,.5f*l.dx).ext;}
      if(l.kind==SHEET){ // Bring the mean optical depth under the cloudy part to the value from the record.
        double sum=0,open=0;
        #pragma omp parallel for reduction(+:sum,open)
@@ -293,7 +338,7 @@ struct Sky{
          for(int j=0;j<n;j++)for(int i=0;i<n;i++){float sum=0;for(int k=-w;k<=w;k++)sum+=turn&1?l.wet[size_t((j+k+n)%n)*n+i]:l.wet[size_t(j)*n+(i+k+n)%n];soft[size_t(j)*n+i]=sum/(2*w+1);}
          l.wet.swap(soft);}
      }
-     l.up=sweep(l,ext,{0,0,1});l.down=sweep(l,ext,{0,0,-1});
+     clearing(l,ext);l.up=sweep(l,ext,{0,0,1});l.down=sweep(l,ext,{0,0,-1});
      for(size_t s=0;s<src.size()&&s<4;s++)l.sun.push_back(sweep(l,ext,src[s].dir));
    }
  }
@@ -321,70 +366,84 @@ struct Sky{
    if(A<1e-12){if(std::abs(B)<1e-9)return false;t=-C/B;return t>0;}
    double q=B*B-4*A*C;if(q<0)return false;q=std::sqrt(q);double a=(-B-q)/(2*A),b=(-B+q)/(2*A);t=a>0?a:b;return t>0;
  }
- // detail: 2 for the picture, 1 behind scenery, 0 for the sky dome.
+ // Extinction of all layers together at a place, their mean color, and how far it is to the next cloud at least.
+ struct Mix{float ext=0,core=0,away=1e9f,fine=1e9f;V tint{1,1,1};};
+ Mix all(V p,float slope,float foot)const{
+   Mix m;float z=heightOf(p);V color{};
+   for(auto &l:layers){
+     if(l.kind==ICE)continue;float gap=z<l.base?l.base-z:z>l.base+l.thick?z-l.base-l.thick:-1;
+     if(gap>=0){if((z<l.base)==(slope>0)||gap<200)m.away=std::min(m.away,std::max(5.f,gap)/std::max(.02f,std::abs(slope)));else m.away=std::min(m.away,std::max(gap,3000.f));continue;}
+     if(absent(l,p)){m.away=std::min(m.away,l.dx*2);continue;}
+     V q=place(p);q.z=z-l.base;
+     int i=int(std::floor(q.x/l.dx))%l.n,j=int(std::floor(q.y/l.dx))%l.n;if(i<0)i+=l.n;if(j<0)j+=l.n;float free=l.open[size_t(j)*l.n+i]-2*l.dx;
+     if(free>0){m.away=std::min(m.away,.8f*free+l.dx*.5f);continue;}
+     Bit b=matter(l,p,q,foot);if(b.ext<=0){m.away=std::min(m.away,b.away);continue;}
+     m.ext+=b.ext;m.core=std::max(m.core,b.core);if(b.ext>.02f*l.ext)m.fine=std::min(m.fine,.05f*l.skin);color+=l.tint*b.ext;
+   }
+   if(m.fine>1e8f)m.fine=0;if(m.ext>0)m.tint=color*(1/m.ext);return m;
+ }
+ // Optical depth straight up and down through the layers around a place.
+ void lids(V p,float &above,float &under)const{
+   above=under=0;float z=heightOf(p);
+   for(auto &l:layers){if(l.kind==ICE||absent(l,p))continue;V q=place(p);
+     if(z<l.base+l.thick){q.z=std::max(.5f*l.dz,z-l.base);above+=grid(l,l.up,q);}
+     if(z>l.base){q.z=std::min(l.thick,z-l.base);under+=grid(l,l.down,q);}}
+ }
+ // detail: 2 for the picture, 1 behind scenery, 0 for the sky dome. All layers are walked through together, so they may cut into each other.
  Result march(V o,V d,float limit,float jitter,int detail)const{
-   Result out;V sum{};float T=1,far=0,weight=0;
-   vector<int> order(layers.size());for(size_t i=0;i<order.size();i++)order[i]=i;
-   std::sort(order.begin(),order.end(),[&](int a,int b){return std::abs(layers[a].base-o.z)<std::abs(layers[b].base-o.z);});
-   for(int k:order){
-     const Layer &l=layers[k];float a=0,b=0;bool in=o.z>l.base&&o.z<l.base+l.thick;
-     if(o.z<=l.base){if(!ring(o.z,d,l.base,a)||!ring(o.z,d,l.base+l.thick,b))continue;}
-     else if(in){float p=1e9,q=1e9;ring(o.z,d,l.base,p);ring(o.z,d,l.base+l.thick,q);if(p<=0)p=1e9;if(q<=0)q=1e9;b=std::min(p,q);}
-     else{if(d.z>=0||!ring(o.z,d,l.base+l.thick,a))continue;if(!ring(o.z,d,l.base,b))b=a+60000;}
-     if(a>(l.kind==ICE?600000:260000))continue; // A veil goes on to the horizon.
-     b=std::min({b,a+(l.kind==STORM?200000:90000),limit});if(b<=a)continue;
-     V m=o+d*(.5f*(a+b)),beam[4],low[4],mid[4],high[4];float turn[4],one[4],two[4];int lights=std::min<size_t>(4,src.size());
-     for(int s=0;s<lights;s++){
-       beam[s]=this->a->beam(l.base+.6*l.thick,src[s].dir,src[s].power,m.x,m.y);mid[s]=beam[s];if(l.kind==STORM){low[s]=this->a->beam(l.base+100,src[s].dir,src[s].power,m.x,m.y);high[s]=this->a->beam(l.base+l.thick,src[s].dir,src[s].power,m.x,m.y);} // A low Sun is red at the foot of a tower and white at its top.
-       float c=turn[s]=d.dot(src[s].dir);
-       one[s]=l.kind==ICE?.75f*lobe(.80f,c)+.25f*lobe(-.1f,c):drops(18,c);two[s]=.7f*lobe(.55f,c)+.3f*lobe(-.2f,c);
-     }
-     if(l.kind==ICE){
-       float t=.5f*(a+b);V p=o+d*t;float tau=veil(l,p)/std::max(.08f,std::abs(d.z)+.0002f*std::sqrt(t));if(tau<1e-5f)continue;
-       V J=ambient*.6f+floor*.3f;for(int s=0;s<lights;s++){V p=V{1,1,1}*one[s];if(l.halo>0&&s<int(halos.size())&&!halos[s].map.empty())p=mix(p,halos[s].at(d)*.55f+V{1,1,1}*(.45f*one[s]),l.halo);J+=beam[s]*(p*PI+V{.08f,.08f,.08f});}
-       float e=std::exp(-tau);sum+=J*(T*(1-e));far+=t*T*(1-e);weight+=T*(1-e);T*=e;continue;
-     }
-     float reachUp=l.lobe>3?std::clamp(l.lobe*l.grain/160,1.f,3.5f):1; // Light has to find its way out between larger lumps there.
-     float wide=detail==2?1.f:detail?2.f:8.f,t=a;int most=detail==2?900:detail?500:160;
-     uint32_t dice=scramble(uint32_t(jitter*16777216.f)+k*7919u);auto roll=[&]{dice=scramble(dice+0x9e3779b9u);return unit(dice);};
-     float wet=0;auto look=[&](float t,V &p,V &q,float foot){p=o+d*t;q=place(p);q.z=heightOf(p)-l.base;return inside(l,p,q,foot,&wet);};
-     bool clear=true;float last=a;
-     for(int i=0;i<most&&t<b&&T>.006f;i++){
-       float foot=std::max(3.f,t*pixel)*wide,least=std::max((detail?7.f:35.f)*(l.kind==STORM?3.f:1.f),foot*1.2f);V p,q;
-       if(!i)t+=jitter*least;
-       float e=look(t,p,q,foot);
-       if(e<=0){clear=true;last=t;t+=std::max(least,-e*.6f)*(.7f+.6f*roll());continue;}
-       if(clear&&detail){ // Find the edge itself, so that no steps show along it.
-         float lo=last,hi=t;for(int c=0;c<5;c++){float m=.5f*(lo+hi);if(look(m,p,q,foot)>0)hi=m;else lo=m;}
-         t=hi+least*.5f*roll();e=std::max(.5f,look(t,p,q,foot));
-       }
-       clear=false;
-       float ext=thickness(l,q.z,e,wet),dt=std::clamp(.45f/std::max(ext,1e-5f),least,std::max(least,l.kind==SHEET?.08f*l.thick/std::max(.1f,std::abs(d.z)):l.kind==STORM?120.f:28.f));
-       dt*=.75f+.5f*roll();t+=dt;float tau=ext*dt,now=t-.5f*dt;if(tau<=1e-5f)continue;
-       // Light that was scattered many times: sky from above, ground from below. A wall also gets light from the side.
-       float deep=e*l.ext,above=grid(l,l.up,q),under=grid(l,l.down,q);
-       above=std::min(above,2.5f*deep+.45f*above);under=std::min(under,2.5f*deep+.45f*under);
-       // Hollows between nearby lumps see less of the sky and of the ground. This is what gives a shaded base its shape.
-       float lidA=1,lidB=1;
-       if(detail==2&&l.kind!=LENS){float r=std::max(45.f*reachUp,foot*4);V tilt=d*(-.8f*r);
-         auto lid=[&](float z){V h=q+tilt+V{0,0,z};if(h.z<=0||h.z>=l.thick)return 1.f;V g=p+tilt+V{0,0,z};return .45f+.55f*std::exp(-.045f*std::max(0.f,inside(l,g,h,foot*2)));};lidA=lid(r);lidB=lid(-r);}
-       V J=ambient*(.55f*lidA/(1+.11f*above))+floor*(.45f*lidB/(1+.11f*under));
-       if(flash)J+=flash(p)*(.25f*(.35f+.65f*sat(deep*.5f))*(.4f+.3f*(lidA+lidB)));
-       float full=1-.5f*std::exp(-1.2f*deep-.25f*std::min(above,under)); // Thin edges have less light bouncing around in them.
+   Result out;V sum{};float T=1,far=0,weight=0,bottom=1e9f,top=-1e9f,thin=1e9f;int lights=std::min<size_t>(4,src.size());
+   struct Sheet{float t;const Layer *l;};vector<Sheet> veils;
+   for(auto &l:layers){
+     if(l.kind!=ICE){bottom=std::min(bottom,l.base);top=std::max(top,l.base+l.thick);thin=std::min(thin,l.thick);continue;}
+     float a=0;if((o.z<l.base||d.z<0)&&ring(o.z,d,l.base+.5f*l.thick,a)&&a<600000&&a<limit)veils.push_back({a,&l}); // A veil goes on to the horizon.
+   }
+   std::sort(veils.begin(),veils.end(),[](const Sheet &a,const Sheet &b){return a.t<b.t;});size_t next=0;
+   float turn[4],one[4],two[4],three[4];for(int s=0;s<lights;s++){float c=turn[s]=d.dot(src[s].dir);one[s]=drops(18,c);two[s]=.75f*lobe(.55f,c)+.25f*lobe(-.25f,c);three[s]=.8f*lobe(.25f,c)+.2f*lobe(-.2f,c);}
+   auto veiled=[&](const Sheet &v){
+     const Layer &l=*v.l;V p=o+d*v.t;float tau=veil(l,p)/std::max(.08f,std::abs(d.z)+.0002f*std::sqrt(v.t));if(tau<1e-5f)return;
+     V J=ambient*.6f+floor*.3f;
+     for(int s=0;s<lights;s++){float w=.75f*lobe(.80f,turn[s])+.25f*lobe(-.1f,turn[s]);V k=V{1,1,1}*w;if(l.halo>0&&s<int(halos.size())&&!halos[s].map.empty())k=mix(k,halos[s].at(d)*.55f+V{1,1,1}*(.45f*w),l.halo);
+       J+=a->beam(l.base,src[s].dir,src[s].power,p.x,p.y)*(k*PI+V{.08f,.08f,.08f});}
+     float e=std::exp(-tau);sum+=J*l.tint*(T*(1-e));far+=v.t*T*(1-e);weight+=T*(1-e);T*=e;
+   };
+   float t=0,end=0;
+   if(top>bottom){
+     float reach=std::max(260000.f,float(2.2*std::sqrt(2*R*(top-bottom)))),lo=0,hi=0; // Where the ray is between the lowest base and the highest top.
+     if(o.z<bottom){if(ring(o.z,d,bottom,lo)&&lo<reach){t=lo;end=ring(o.z,d,top,hi)?hi:reach;}}
+     else if(o.z>top){if(d.z<0&&ring(o.z,d,top,lo)&&lo<reach){t=lo;end=ring(o.z,d,bottom,hi)&&hi>lo?hi:reach;}}
+     else{end=reach;if(ring(o.z,d,top,hi)&&hi>0)end=std::min(end,hi);if(d.z<0&&ring(o.z,d,bottom,hi)&&hi>0)end=std::min(end,hi);}
+     end=std::min({end,limit,t+reach});
+   }
+   float down=0;if(d.z<0&&ring(o.z,d,0,down))end=std::min(end,down); // Nothing is seen through the ground.
+   if(end>t){
+     constexpr int F=6;V beam[4][F],mid=o+d*(t+.3f*std::min(end-t,60000.f)); // A low Sun is red at the foot of a tower and white at its top.
+     for(int s=0;s<lights;s++)for(int k=0;k<F;k++)beam[s][k]=a->beam(bottom+(top-bottom)*k/(F-1),src[s].dir,src[s].power,mid.x,mid.y);
+     float wide=detail==2?1.f:detail?2.f:6.f,grit=std::clamp(thin/300,2.f,400.f);int most=detail==2?1400:detail?600:160;
+     uint32_t dice=scramble(uint32_t(jitter*16777216.f)+7919u);auto roll=[&]{dice=scramble(dice+0x9e3779b9u);return unit(dice);};
+     float first=t,lidA=0,lidB=0,again=-1;t+=jitter*grit;
+     for(int i=0;i<most&&t<end&&T>.006f;i++){
+       while(next<veils.size()&&veils[next].t<t)veiled(veils[next++]);
+       float foot=std::max(.4f,t*pixel)*wide,least=std::max({detail?grit:grit*6,foot*1.1f,.0012f*(t-first)+.006f*std::max(0.f,t-first-std::max(150000.f,2*(top-bottom)))});V p=o+d*t;Mix m=all(p,d.z+t/float(R),foot);
+       if(m.ext<=0){t+=std::max(least,m.away)*(.75f+.5f*roll());continue;}
+       float dt=std::clamp(.30f/m.ext,least,std::max({least,10*grit,m.fine}))*(.9f+.2f*roll()),tau=m.ext*dt,now=t+.5f*dt;t+=dt;if(tau<1e-5f)continue;
+       float z=heightOf(p);if(now>again){lids(p,lidA,lidB);again=now+std::max(grit*3,.004f*now);}
+       // Light that was scattered many times: sky from above, ground from below, and both from the side near a rim.
+       float rim=1-.75f*m.core;V J=ambient*(.60f*mix(1/(1+.12f*lidA),1.f,.26f*rim))+floor*(.40f*mix(1/(1+.12f*lidB),1.f,.26f*rim));
+       if(flash)J+=flash(p)*(.25f*(.35f+.65f*m.core));
+       float where=std::clamp((z-bottom)/(top-bottom),0.f,.9999f)*(F-1);int k=where;V color=m.tint,deep=color*color*color;
        for(int s=0;s<lights;s++){
-         if(l.kind==STORM){float h=sat(q.z/l.thick)/.6f;beam[s]=h<1?mix(low[s],mid[s],h):mix(mid[s],high[s],(h-1)*1.5f);}
-         if(beam[s].top()<=0)continue;
-         V dir=src[s].dir;float gone=0,reach=0;
-         if(detail){float from=0;for(float step:{12.f,34.f,78.f,170.f}){float next=step*reachUp; // The nearest lumps one by one, the rest from the grid.
-           float at=.5f*(from+next);V g=p+dir*at,h=q+dir*at;if(h.z<0||h.z>l.thick)break;float w=0,e=inside(l,g,h,std::max(foot*1.2f,at*.12f),&w);gone+=thickness(l,h.z,e,w)*(next-from);from=reach=next;}}
-         V h=q+dir*reach;if(h.z>0&&h.z<l.thick)gone+=grid(l,l.sun[s],h);
-         float other=layers.size()>1?shade(p,s,&l):0,pass=other>0?std::exp(-other)+.45f*(1-std::exp(-other))/(1+.11f*other):1;
-         float many=.80f*std::pow(1+.13f*gone,-1.35f);
-         J+=beam[s]*(pass*(PI*one[s]*std::exp(-gone)+PI*.8f*two[s]*std::exp(-.32f*gone)+many*mix(1.f,full,std::exp(-.12f*gone))*(.5f+.25f*(lidA+lidB))));
+         V light=mix(beam[s][k],beam[s][k+1],where-k);if(light.top()<=0)continue;
+         V dir=src[s].dir;float gone=0,from=0;
+         if(detail)for(float step:{5.f,20.f,62.f,170.f}){float to=step*grit*1.4f,at=.5f*(from+to);gone+=all(p+dir*at,1,std::max(foot*1.2f,at*.10f)).ext*(to-from);from=to;if(gone>30||(detail<2&&step>14))break;}
+         gone+=shade(p+dir*from,s);
+         // Orders of scattering: each generation sees the cloud thinner and forgets more of the direction (Wrenninge et al. 2013). The last term is diffusion.
+         float many=.66f*std::pow(1+.16f*gone,-1.30f)*(1-.55f*std::exp(-.9f*gone-.10f*std::min(lidA,lidB)))*(.55f+.45f*sat(m.core*1.6f));
+         J+=light*(color*(PI*(one[s]*std::exp(-gone)+.70f*two[s]*std::exp(-.36f*gone)))+deep*(PI*.45f*three[s]*std::exp(-.12f*gone)+many));
        }
        float f=std::exp(-tau);sum+=J*(T*(1-f));far+=now*T*(1-f);weight+=T*(1-f);T*=f;
      }
    }
+   while(next<veils.size()&&T>.006f)veiled(veils[next++]);
    out.light=sum;out.through=T<.008f?0:T;out.far=weight>0?far/weight:1e6f;return out;
  }
 };

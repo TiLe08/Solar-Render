@@ -10,6 +10,7 @@ Reusable things that are not bodies of the solar system.
 - `exomoons/` holds invented moons like Earth with their star and planet, and `exomoons/scenes/` pictures of them, see [guides/exomoons.md](../guides/exomoons.md).
 - `clouds/` holds types of cloud, `clouds/grown/` shapes that a weather model grew, and `weather/` ready mixtures of them. Use `--weather NAME`, see [guides/weather.md](../guides/weather.md).
 - `comets/`, `auroras/` and `plumes/` hold lights and eruptions for the sky, see [guides/spectacles.md](../guides/spectacles.md). `black-holes/` belongs to [black_holes/README.md](../black_holes/README.md).
+- `gases/` holds gases that swallow colors, for the air of giant planets, see [guides/flights.md](../guides/flights.md).
 - `nebulas/` holds glowing clouds with measured place, size and brightness. Aim at one with `--look orion`.
 - [WANTED.md](WANTED.md) lists what would help most next.
 

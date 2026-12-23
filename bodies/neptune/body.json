@@ -6,5 +6,54 @@
   "color": [0.345, 0.552, 0.652],
   "rings": [41000, 63000, 0.003],
   "atmosphere_limb": 1
+ },
+ "air": {
+  "gas_optical_depth": 1.99,
+  "gas_height_m": 25000,
+  "deepest_bar": 10,
+  "top_m": 220000,
+  "radius_m": 24622000,
+  "abyss": [0.07, 0.12, 0.17],
+  "dust_optical_depth": 0.06,
+  "dust_height_m": 50000,
+  "dust": {
+   "radius_um": 0.05,
+   "variance": 0.2,
+   "index": 1.45,
+   "absorption": [
+    [400, 0.03],
+    [550, 0.03],
+    [700, 0.036]
+   ]
+  },
+  "absorber": {
+   "gas": "methane",
+   "km_amagat": 37,
+   "condenses_bar": 1.5,
+   "above": 0.003
+  },
+  "source": "Haze and cloud layers, methane: Irwin et al. 2022, https://pmc.ncbi.nlm.nih.gov/articles/PMC9286428/. Gas: column at 11.2 m/s2",
+  "assumptions": [
+   "One scale height serves for all depths, so heights are right to about a fifth",
+   "Haze particles scatter like spheres"
+  ]
+ },
+ "weather": {
+  "height_km": 14,
+  "lat": -28,
+  "wind_m_s": 300,
+  "wind_from": 90,
+  "clouds": [
+   {
+    "type": "neptune-deck"
+   },
+   {
+    "type": "methane-streaks"
+   },
+   {
+    "type": "methane-cumulus",
+    "cover": 0.08
+   }
+  ]
  }
 }

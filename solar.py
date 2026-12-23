@@ -204,6 +204,9 @@ def plan(args):
     model=read(args.file) if args.file else None
     if isinstance(model,dict) and 'landscape' in model or name=='earth' and not args.file:
         return landscape_plan(args,model)
+    from engine import flight
+    if isinstance(model,dict) and 'flight' in model or not args.file and flight.flies(name):
+        return flight_plan(args,model)
     if args.file and not isinstance(model,dict):
         raise ValueError('Expected one JSON object. Use run.py for batches.')
     placing=any((args.at,args.aurora,args.plume,args.utc,args.look,args.lens,args.model,args.also,args.stops is not None,camera_settings(args)))
@@ -261,7 +264,39 @@ def plan(args):
     return surface_plan(p,args.online)
 
 
+def flight_plan(args,model):
+    """A camera inside the air of a world without ground."""
+    from engine import flight
+    if any((args.look,args.also,args.model,args.aurora,args.plume,args.view,args.target,args.strict,args.linear,camera_settings(args))):
+        raise ValueError('A flight takes --at, --utc, --altitude, --lens, --weather, --stops and --size. See guides/flights.md')
+    p=dict(model or dict(flight=args.name))
+    if args.at:
+        if len(args.at)!=2:
+            raise ValueError('Use --at LAT EAST')
+        p['lat'],p['east']=map(float,args.at)
+    if args.utc:
+        p['utc']=args.utc
+        p.pop('light',None)
+    if args.altitude is not None:
+        p['height_km']=args.altitude
+    if args.lens:
+        p['camera']=dict(zip(('az','el','hfov'),args.lens))
+    if args.weather:
+        p['weather']=args.weather
+    if args.stops is not None:
+        p['stops']=args.stops
+    if args.size:
+        p['width'],p['height']=args.size
+    p.setdefault('width',1920 if args.quality=='final' else 960)
+    p.setdefault('height',round(p['width']*9/16))
+    p['quality']=args.quality
+    return dict(flight=flight.resolve(p,args.online),asked=p)
+
+
 def summary(p):
+    if 'flight' in p:
+        from engine import flight
+        return flight.summary(p['flight'])
     if 'landscape' in p:
         from engine import landscape
         return landscape.summary(p)
@@ -395,6 +430,10 @@ def run_job(args,p):
                         from engine import landscape
                         meta=landscape.draw(p,stage/'image.png',args.online)
                         write(stage/'image.json',meta)
+                    elif 'flight' in p:
+                        from engine import flight
+                        meta=flight.draw(p['flight'],stage/'image.png',p['flight']['quality'],args.online)
+                        write(stage/'image.json',meta)
                     elif 'observer' in p:
                         from engine import flyby
                         meta=flyby.render(p['spec'],p['observer'],p['width'],args.quality=='final',stage)
@@ -419,6 +458,10 @@ def run_job(args,p):
                 from engine import guide
                 text=guide.notes(p,meta,report,args.repeat) if 'scene' in p else guide.earth_notes(meta,report,args.repeat)
                 (stage/'notes.md').write_text(text,encoding='utf-8')
+                report['files']['notes.md']=digest(stage/'notes.md')
+            if 'flight' in p:
+                from engine import flight
+                (stage/'notes.md').write_text(flight.notes(p['flight'],meta,report,args.repeat),encoding='utf-8')
                 report['files']['notes.md']=digest(stage/'notes.md')
             write(stage/'report.json',report)
             verify(stage,key)
@@ -454,6 +497,7 @@ def parser():
     q.add_argument('--weather',metavar='NAME',help='real, clear, or a file from library/weather such as thunderstorm')
     q.add_argument('--aurora',metavar='NAME[,KP]',help='Earth: aurora from library/auroras, such as curtains or substorm,6')
     q.add_argument('--plume',action='append',metavar='NAME',help='Io, Enceladus: a plume from library/plumes, such as prometheus')
+    q.add_argument('--altitude',type=float,metavar='KM',help='flights inside giant planets: height above the level of 1 bar, negative below it')
     q.add_argument('--stops',type=float,help='expose longer (+) or shorter (-) than automatic, in factors of two')
     q.add_argument('--shutter',type=float,metavar='SECONDS',help='how long the shutter stays open. Stars leave trails as the ground turns')
     q.add_argument('--fstop',type=float,help='aperture, 2.8 if left out')
@@ -602,7 +646,7 @@ def main(words=None):
         a.quality='final'
     p=plan(a)
     if a.save:
-        write(a.save,p['landscape'] if 'landscape' in p else p['scene'])
+        write(a.save,p['landscape'] if 'landscape' in p else p['asked'] if 'flight' in p else p['scene'])
     if a.plan:
         print(json.dumps(p,separators=(',',':')) if a.json else summary(p))
         return 0

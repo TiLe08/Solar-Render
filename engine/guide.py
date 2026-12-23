@@ -17,7 +17,7 @@ def shots():
 
 def index():
     """Everything with a name: kind, name, words to search, one line about it, command."""
-    from engine import models
+    from engine import flight, models
     from observations import atlas, galaxy, worlds
     known = atlas.bodies()
     for s in shots():
@@ -28,11 +28,13 @@ def index():
             yield 'body', d['key'], words+(' landscape' if d['key'] == 'earth' else ''), f"stand on {d['name']}", f"python solar.py {d['key']} --online"
             for k, v in d.get('places', {}).items():
                 yield 'place', k, f"{d['key']} {words}", f"{d['name']}, {v[0]:g} {v[1]:g}", f"python solar.py {d['key']} --at {k} --online"
+        elif flight.flies(d['key']):
+            yield 'body', d['key'], words+' fly flight inside clouds air giant planet', f"fly among the clouds of {d['name']}", f"python solar.py {d['key']} --altitude {d['weather']['height_km']:g} --online"
         else:
             yield 'body', d['key'], words, f"{d['name']}, only in the sky", f"python solar.py BODY --look {d['key']} --online"
     for k, s in worlds.systems().items():
         for q in s['planets']:
-            yield 'world', f'{k}-{q}', s['title']+' exoplanet planet star', ('invented planet, ' if s.get('invented') else 'planet around another star, ')+s['title'], f'python solar.py {k}-{q}'
+            yield 'world', f'{k}-{q}', s['title']+' exoplanet planet star'+(' hot jupiter fly flight inside clouds air' if 'flight' in s['planets'][q] else ''), ('fly among the clouds, ' if 'flight' in s['planets'][q] else 'invented planet, ' if s.get('invented') else 'planet around another star, ')+s['title'], f'python solar.py {k}-{q}'
     for p in sorted((ROOT/'library/exomoons').glob('*.json')):
         m = json.loads(p.read_text(encoding='utf-8'))
         yield 'exomoon', p.stem, m['title']+' exomoon habitable alien', m['title'], f'"world": {{"name": "{p.stem}"}} in a scene, see guides/exomoons.md'

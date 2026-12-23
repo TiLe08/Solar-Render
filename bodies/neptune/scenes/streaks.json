@@ -1,0 +1,13 @@
+{
+ "flight": "neptune",
+ "title": "White streaks over the blue haze of Neptune",
+ "lat": -28,
+ "east": 30,
+ "utc": "2026-12-23T14:51Z",
+ "height_km": 2,
+ "camera": {
+  "az": 200,
+  "el": 8,
+  "hfov": 70
+ }
+}

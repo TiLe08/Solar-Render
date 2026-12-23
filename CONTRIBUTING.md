@@ -15,6 +15,8 @@ Not building it yourself? [Open a request](https://github.com/TiLe08/Solar-Rende
 | A plant of another world | `engine/earth/flora.hpp`, `PLANTS` in `engine/landscape.py` | copy a neighbor | It stands in a scene through `plants` and shows no flat facets at full size |
 | A type of cloud | `library/clouds/NAME.json` | `python solar.py new cloud NAME` | `--weather` with it looks right near and far, see [guides/weather.md](guides/weather.md) |
 | Ready weather | `library/weather/NAME.json` | `python solar.py new weather NAME` | `--weather NAME` renders |
+| A gas that colors the air | `library/gases/NAME.json` | copy `methane.json` | The sky or the clouds below it take the color seen from space |
+| A planet to fly in | `air` with `deepest_bar` and `weather` in `body.json`, or `flight` in `library/worlds/NAME.json` | [guides/flights.md](guides/flights.md) | `python solar.py NAME` shows clouds, not even gray |
 | The air of a world | `air` in its `body.json` | [guides/weather.md](guides/weather.md) | Its sky has the color seen by a lander |
 | A nebula | `library/nebulas/NAME.json` | `python solar.py new nebula NAME` | A planet near it shows its shape, and the checker finds its published magnitude |
 | A galaxy | `galaxies/NAME/galaxy.json` | `python solar.py new galaxy NAME` | `check` compares its light with published photometry. Look at it from above, tilted and edge-on |

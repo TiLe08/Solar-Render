@@ -135,6 +135,9 @@ bodies/io/scenes/default.json
 bodies/io/scenes/tvashtar.json
 bodies/itokawa/body.json
 bodies/jupiter/body.json
+bodies/jupiter/scenes/between-decks.json
+bodies/jupiter/scenes/lightning.json
+bodies/jupiter/scenes/storm.json
 bodies/mars/body.json
 bodies/mars/scenes/blue-sunset.json
 bodies/mars/scenes/default.json
@@ -147,6 +150,7 @@ bodies/moon/scenes/apollo-survey.json
 bodies/moon/scenes/artemis.json
 bodies/neptune/body.json
 bodies/neptune/scenes/from-triton.json
+bodies/neptune/scenes/streaks.json
 bodies/oberon/body.json
 bodies/phobos/body.json
 bodies/pluto/body.json
@@ -154,6 +158,8 @@ bodies/pluto/scenes/default.json
 bodies/rhea/body.json
 bodies/ryugu/body.json
 bodies/saturn/body.json
+bodies/saturn/scenes/billows.json
+bodies/saturn/scenes/under-the-rings.json
 bodies/starter.json
 bodies/sun/arcade.hpp
 bodies/sun/body.json
@@ -166,6 +172,7 @@ bodies/triton/scenes/hili-neptune.json
 bodies/triton/scenes/voyager.json
 bodies/umbriel/body.json
 bodies/uranus/body.json
+bodies/uranus/scenes/methane-clouds.json
 bodies/venus/body.json
 bodies/vesta/body.json
 data/apollo17.npz
@@ -317,6 +324,7 @@ engine/earth/plants.hpp
 engine/earth/soil.hpp
 engine/earth/stones.hpp
 engine/exomoon.py
+engine/flight.py
 engine/flyby.py
 engine/fragments.hpp
 engine/framing.py
@@ -414,6 +422,7 @@ galaxies/sky/galaxy.cpp
 gallery/footprint-results.txt
 guides/earth.md
 guides/exomoons.md
+guides/flights.md
 guides/ground-scenes.md
 guides/review.md
 guides/science.md
@@ -432,6 +441,9 @@ library/black-holes/m87.json
 library/black-holes/sgr-a.json
 library/clouds/altocumulus.json
 library/clouds/altostratus.json
+library/clouds/ammonia-cirrus.json
+library/clouds/ammonia-deck.json
+library/clouds/ammonia-towers.json
 library/clouds/cirrostratus.json
 library/clouds/cirrus.json
 library/clouds/cumulonimbus.json
@@ -448,12 +460,24 @@ library/clouds/grown/storm-c.cloud
 library/clouds/grown/tower-a.cloud
 library/clouds/grown/tower-b.cloud
 library/clouds/grown/tower-c.cloud
+library/clouds/hydrosulfide-deck.json
+library/clouds/jupiter-storm.json
 library/clouds/lenticular.json
 library/clouds/mars-water-ice.json
+library/clouds/methane-cumulus.json
+library/clouds/methane-streaks.json
+library/clouds/neptune-deck.json
 library/clouds/nimbostratus.json
+library/clouds/quartz-deck.json
+library/clouds/quartz-towers.json
+library/clouds/quartz-veil.json
+library/clouds/saturn-billows.json
+library/clouds/saturn-deck.json
+library/clouds/saturn-haze.json
 library/clouds/stratocumulus.json
 library/clouds/stratus.json
 library/clouds/towering-cumulus.json
+library/clouds/uranus-deck.json
 library/comets/hale-bopp.json
 library/comets/halley.json
 library/comets/hyakutake.json
@@ -467,6 +491,8 @@ library/exomoons/scenes/ember-eclipse.json
 library/exomoons/scenes/ember-night.json
 library/exomoons/scenes/ember-sunrise.json
 library/exomoons/scenes/ember-sunset.json
+library/gases/hot-sodium.json
+library/gases/methane.json
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json
@@ -537,6 +563,7 @@ library/plumes/tvashtar.json
 library/shots.json
 library/weather/dust-storm.json
 library/weather/fair.json
+library/weather/layered-sky.json
 library/weather/lens-clouds.json
 library/weather/lightning.json
 library/weather/mackerel-sky.json
@@ -547,11 +574,13 @@ library/weather/showers.json
 library/weather/snowfall.json
 library/weather/steady-rain.json
 library/weather/thunderstorm.json
+library/weather/torn-clouds.json
 library/weather/valley-fog.json
 library/worlds/55-cancri.json
 library/worlds/above-the-disk.json
 library/worlds/andromeda-disk.json
 library/worlds/galactic-halo.json
+library/worlds/hd-189733.json
 library/worlds/lhs-1140.json
 library/worlds/orion-neighbor.json
 library/worlds/proxima.json
@@ -586,6 +615,7 @@ tests/test_closeup.py
 tests/test_cluster_lens.py
 tests/test_devonian.py
 tests/test_exomoon.py
+tests/test_flight.py
 tests/test_fragments.py
 tests/test_framing.py
 tests/test_ground.py
