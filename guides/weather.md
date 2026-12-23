@@ -47,7 +47,7 @@ Cloud types: `cumulus`, `towering-cumulus`, `cumulonimbus`, `stratocumulus`, `st
 
 ## Grown clouds
 
-Heaped clouds and storms are not drawn. A small weather model, `engine/weather/grow.cpp`, let warm, moist air rise, condense, mix and rain, and `library/clouds/grown/` keeps the clouds that came out. A scene only places them, turned, mirrored and scaled, so they cost no more than any other cloud. Detail finer than the model's cells is noise that follows the cloud.
+Heaped clouds and storms are not drawn. A small weather model, `engine/weather/grow.cpp`, let warm, moist air rise, condense, mix and rain, and `library/clouds/grown/` keeps the clouds that came out. A scene only places them, turned, mirrored and scaled, so they cost no more than any other cloud. Detail finer than the model's cells is added: noise on fair clouds, and on towers and storms round lobes that carry smaller lobes, as on a cauliflower.
 
 You need this only to add shapes. Growing takes 20 minutes to an hour on four cores:
 
@@ -57,7 +57,7 @@ pip install scipy                                                         # only
 python -m engine.grown pack /tmp/a-018.f32 256 256 128 16 fair fair-c      # cuts out each cloud and stores it
 ```
 
-Kinds are `fair`, `congestus` and `storm`. Every file in the folder is used at once: the seed of the scene decides which cloud stands where. Take snapshots while the clouds are young and sharp. Old ones are ragged and thin.
+Kinds are `fair`, `congestus`, `storm` and `calm-storm`, a storm in weak wind that stands upright. Pack both storms as `storm`. Every file in the folder is used at once: the seed of the scene decides which cloud stands where. Set `"shape": "storm-b"` in a storm layer to choose the storm yourself, so that new files never change your picture. Take snapshots while the clouds are young and sharp. Old ones are ragged and thin.
 
 ## Lightning and halos
 

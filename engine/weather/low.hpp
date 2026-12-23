@@ -7,7 +7,9 @@ struct Fog{float ext=0,top=0,soft=60,patchy=.5f;};
 struct Air{
  Fog fog;const clouds::Sky *sky=nullptr;V blow{1,0,0};
  bool any()const{if(fog.ext>0)return true;for(auto &l:sky->layers)if(l.rain>0)return true;return false;}
- float ceiling()const{float h=fog.ext>0?fog.top+.8f*fog.soft:-1e9f;for(auto &l:sky->layers)if(l.rain>0)h=std::max(h,l.base+120);return h;}
+ float ceiling()const{float h=fog.ext>0?fog.top+.8f*fog.soft:-1e9f;for(auto &l:sky->layers)if(l.rain>0)h=std::max(h,l.base+rise(l));return h;}
+ // Rain begins inside a tower, but right at the base of a sheet.
+ static float rise(const clouds::Layer &l){return l.kind==clouds::SHEET?120:550;}
  float mist(V p,float z)const{
    if(fog.ext<=0||z>fog.top+.8f*fog.soft)return 0;
    auto &n=sky->noise;V q=p;q.z=z;
@@ -18,15 +20,18 @@ struct Air{
  void fall(V p,float z,float &rain,float &snow)const{
    rain=snow=0;
    for(auto &l:sky->layers){
-     if(l.rain<=0||z>l.base+120)continue;
+     if(l.rain<=0||z>l.base+rise(l))continue;
      float depth=std::max(0.f,l.base-z),lean=std::min(2500.f,depth*sky->speed/(l.snow>.5f?1.2f:7.f)); // Wind carries it along while it falls.
-     if(clouds::Sky::absent(l,p-blow*lean))continue;
-     V q=sky->place(p-blow*lean);float x=q.x/l.dx,y=q.y/l.dx,X=std::floor(x),Y=std::floor(y);auto f=[&](float a){int i=int(a)%l.n;return i<0?i+l.n:i;};
+     auto &n=sky->noise;V g=p-blow*lean;g.z=z*.10f; // Small drops drift further than large ones and gusts tear at the curtain, so its edge frays.
+     lean*=.75f+.6f*n.at(n.soft,g*(1/2300.f));V gust{n.at(n.soft,g*(1/3100.f))-.5f,n.at(n.soft,g*(1/3100.f)+V{.37f,.61f,.13f})-.5f,0};
+     V from=p-blow*lean+gust*(l.kind==clouds::SHEET?0:std::min(2200.f,900+depth));
+     if(clouds::Sky::absent(l,from))continue;
+     V q=sky->place(from);float x=q.x/l.dx,y=q.y/l.dx,X=std::floor(x),Y=std::floor(y);auto f=[&](float a){int i=int(a)%l.n;return i<0?i+l.n:i;};
      int i=f(X),j=f(Y),I=f(X+1),J=f(Y+1);float w=mix(mix(l.wet[size_t(j)*l.n+i],l.wet[size_t(j)*l.n+I],x-X),mix(l.wet[size_t(J)*l.n+i],l.wet[size_t(J)*l.n+I],x-X),y-Y);
      if(w<=0)continue;
-     auto &n=sky->noise;V s=p-blow*lean;s.z=z*.12f; // Shafts: long upright streaks.
-     w*=.35f+1.3f*smooth(1.6f*n.at(n.soft,s*(1/700.f))-.3f)*(.55f+.9f*n.at(n.soft,s*(1/190.f)));
-     w*=l.rain*(1-l.virga*sat(depth/std::max(300.f,.8f*l.base)))*step(l.base+120,l.base-60,z);
+     V s=p-blow*lean;s.z=z*.12f; // Shafts: long upright streaks.
+     w*=.15f+1.5f*smooth(1.6f*n.at(n.soft,s*(1/700.f))-.3f)*(.55f+.9f*n.at(n.soft,s*(1/190.f)));
+     w*=l.rain*(1-l.virga*sat(depth/std::max(300.f,.8f*l.base)))*step(l.base+rise(l),l.base+.5f*rise(l)-120,z);
      (l.snow>.5f?snow:rain)+=w;
    }
  }
@@ -69,7 +74,7 @@ struct Air{
      }
      float above=e>0?fog.ext*std::max(0.f,fog.top-z):0,under=fog.ext>0?e*60:0;
      V J=(sky->ambient*(.55f/(1+.11f*above))+sky->floor*(.45f/(1+.11f*under)))*covered;
-     if(sky->flash)J+=sky->flash(p)*.25f;
+     if(sky->flash)J+=sky->flash(p)*(.25f*(e+.30f*r+.5f*s)/all); // Large drops send most light onwards, a bolt seen from the side gets little of it.
      for(int k=0;k<lights;k++){
        if(beam[k].top()<=0)continue;float gone=above/std::max(.05f,src[k].dir.z),direct=before[k].x,spread=before[k].y;
        V one=V{1,1,1}*(e*(mist1[k]*std::exp(-gone)+.8f*mist2[k]*std::exp(-.32f*gone))+r*wet1[k]+s*ice1[k])+arc[k]*r;

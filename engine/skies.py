@@ -53,12 +53,14 @@ def check_clouds(clouds):
     if not isinstance(clouds, list) or len(clouds) > 6:
         raise ValueError('clouds is a list of up to six layers')
     for c in clouds:
-        if not isinstance(c, dict) or 'type' not in c or set(c)-{'type', 'at', *LIMITS}:
-            raise ValueError(f"a cloud layer needs a type and may set at, {', '.join(LIMITS)}")
+        if not isinstance(c, dict) or 'type' not in c or set(c)-{'type', 'at', 'shape', *LIMITS}:
+            raise ValueError(f"a cloud layer needs a type and may set at, shape, {', '.join(LIMITS)}")
         kind(c['type'])
         for k, v in c.items():
             if k in LIMITS:
                 number(v, *LIMITS[k], k)
+        if 'shape' in c and (kind(c['type'])['form'] != 'storm' or c['shape'] not in grown.shapes('storm')):
+            raise ValueError(f"shape names a grown storm: {', '.join(grown.shapes('storm'))}. Only storm clouds have it")
         if 'at' in c:
             if not isinstance(c['at'], list) or len(c['at']) != 2:
                 raise ValueError('at is [azimuth in degrees, distance in km]')
@@ -113,7 +115,7 @@ def layers(clouds, ground_m, celsius=15., rate=0.):
         ext = c['optical_depth']/thick if 'optical_depth' in c else c['extinction_per_m']
         x, y = (1000*c['at'][1]*f(radians(c['at'][0])) for f in (sin, cos)) if 'at' in c else (0., 0.)
         out.append([float(v) for v in (c.get('base_asl_m', ground_m+c['base_m']), thick, c['cover'], ext, c['cell_m'], FORMS.index(c['form']),
-                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y, c.get('halo', 0.))])
+                                       *c.get('height_to_width', (.3, .72)), c.get('bumps', 1.), falling(c.get('rain_mm_h', 0.), snow), snow, c.get('virga', 0.), x, y, c.get('halo', 0.), grown.shapes('storm').index(c['shape'])+1 if 'shape' in c else 0)])
     order = sorted(range(len(out)), key=lambda i: out[i][0])
     return [out[i] for i in order], [full[i] for i in order]
 

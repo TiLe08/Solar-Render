@@ -58,6 +58,8 @@ def cut(water, dx, kind, rain=None, least=320):
         for axis, n in ((1, y1-y0), (2, x1-x0)):  # Loose shreds that reach the side end there, but not flat.
             i = np.arange(n)
             d = np.minimum(d, np.minimum(i, n-1-i).reshape([-1 if k == axis else 1 for k in range(3)])-1.)
+        if kind != 'fair':  # Boiling towers are as dense at their edge as inside, and the renderer lets lobes grow out of it.
+            q = nd.gaussian_filter(nd.grey_dilation(q, size=(5, 7, 7)), 1.)
         yield d*dx, q*1.15*np.exp(-z[start:top]/9500)[:, None, None], None if rain is None else fallen(rain, start, kind, dx)[y0:y1, x0:x1], start
 
 
@@ -75,7 +77,7 @@ def pack(name, kind, d, q, rain, dx, about=''):
     head = dict(kind=kind, nx=nx, ny=ny, nz=nz, cell_m=dx, about=about)
     a = np.clip(np.rint(d/dx*8+128), 0, 255).astype('u1')
     b = np.clip(np.rint(255*np.sqrt(q/8)), 0, 255).astype('u1')
-    b = np.where(d < -2*dx, 0, b)
+    b = np.where(d < -(2 if kind == 'fair' else 5)*dx, 0, b)
     c = np.zeros((ny, nx), 'u1') if rain is None else np.clip(np.rint(255*rain/max(1e-6, np.percentile(rain, 99.5))), 0, 255).astype('u1')
     data = np.concatenate([np.diff(v, axis=-1, prepend=np.uint8(0)).ravel() for v in (a, b, c)]).tobytes()
     f = GROWN/(name+'.cloud')
@@ -92,6 +94,16 @@ def read(path):
     if len(v) != n*(2*h['nz']+1):
         raise ValueError(f'{path} is damaged')
     return h, np.cumsum(v.reshape(-1, h['nx']), axis=1, dtype='u1')
+
+
+def shapes(kind):
+    """Names of the grown clouds of one kind, in the order in which write() stores them."""
+    out = []
+    for f in sorted(GROWN.glob('*.cloud')):
+        with open(f, 'rb') as g:
+            if json.loads(g.readline())['kind'] == kind:
+                out.append(f.stem)
+    return out
 
 
 def write(folder, forms):

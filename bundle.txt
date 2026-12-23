@@ -63,6 +63,7 @@ bodies/earth/hadean/orbit.py
 bodies/earth/hadean/summit.cpp
 bodies/earth/hadean/summit.hpp
 bodies/earth/scenes/alpine-lake.json
+bodies/earth/scenes/anvil-storm.json
 bodies/earth/scenes/desert-thunderstorm.json
 bodies/earth/scenes/lightning-dusk.json
 bodies/earth/scenes/merrick-butte.json
@@ -442,6 +443,8 @@ library/clouds/grown/fair-b-1.cloud
 library/clouds/grown/fair-b-2.cloud
 library/clouds/grown/fair-c-1.cloud
 library/clouds/grown/storm-a.cloud
+library/clouds/grown/storm-b.cloud
+library/clouds/grown/storm-c.cloud
 library/clouds/grown/tower-a.cloud
 library/clouds/grown/tower-b.cloud
 library/clouds/grown/tower-c.cloud

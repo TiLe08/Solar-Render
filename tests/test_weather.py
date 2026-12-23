@@ -68,7 +68,7 @@ class Weather(unittest.TestCase):
             skies.check_type(name)
         for name in skies.names(skies.WEATHER):
             library.check_weather(name)
-        for bad in ({'clouds': [{'type': 'nothing'}]}, {'clouds': [{'type': 'cumulus', 'cover': 3}]}, {'fog': {}}, {'lightning': {}}, {'lightning': {'flashes': 2.5}}, {'lightning': {'flashes': 1, 'at': [3]}}, {'clouds': [{'type': 'cirrostratus', 'halo': 2}]}, {'dust_optical_depth': 99}, {'color': 'red'}, 'no-such-weather'):
+        for bad in ({'clouds': [{'type': 'nothing'}]}, {'clouds': [{'type': 'cumulus', 'cover': 3}]}, {'clouds': [{'type': 'cumulus', 'shape': 'storm-a'}]}, {'clouds': [{'type': 'cumulonimbus', 'shape': 'none'}]}, {'fog': {}}, {'lightning': {}}, {'lightning': {'flashes': 2.5}}, {'lightning': {'flashes': 1, 'at': [3]}}, {'clouds': [{'type': 'cirrostratus', 'halo': 2}]}, {'dust_optical_depth': 99}, {'color': 'red'}, 'no-such-weather'):
             with self.assertRaises(ValueError):
                 skies.check_weather(bad)
         with self.assertRaises(ValueError):
@@ -81,10 +81,14 @@ class Weather(unittest.TestCase):
             kinds.add(h['kind'])
             d, q = v[:h['nz']*h['ny']], v[h['nz']*h['ny']:-h['ny']]
             self.assertGreater((d > 128).mean(), .02, f.name)
-            self.assertEqual(int(q[d < 100].max(initial=0)), 0, f.name)  # No water far outside.
+            self.assertEqual(int(q[d < (100 if h['kind'] == 'fair' else 87)].max(initial=0)), 0, f.name)  # Water ends two cells outside, five where lobes are added.
             for side in (d.reshape(h['nz'], h['ny'], h['nx'])[:, [0, -1]], d[:, [0, -1]]):
                 self.assertLess(side.max(), 130, f.name+' is cut off')
         self.assertEqual(kinds, set(grown.KINDS))
+        for i, name in enumerate(grown.shapes('storm')):
+            row = skies.layers([dict(type='cumulonimbus', shape=name)], 0.)[0][0]
+            self.assertEqual(row[-1], i+1)
+        self.assertEqual(skies.layers([dict(type='cumulonimbus')], 0.)[0][0][-1], 0)
 
     def test_cut_out_a_cloud(self):
         x, y, z = np.meshgrid(*[np.arange(n)*50. for n in (64, 64, 60)], indexing='ij')
@@ -116,7 +120,7 @@ for(float r:{17.f,21.6f,22.6f,30.f}){V sum{};for(int i=0;i<360;i++){float a=i*PI
 
     def test_lightning_brings_its_light(self):
         """The lamps hold the light of the flashes, and the cloud glows near them."""
-        storm = dict(clouds=[dict(type='cumulonimbus', at=[270, 15], cover=.02, rain_mm_h=40)])
+        storm = dict(clouds=[dict(type='cumulonimbus', shape='storm-a', at=[270, 15], cover=.02, rain_mm_h=40)])
         dark, a = self.view(-14, storm, air=EARTH, look=15)
         lit, b = self.view(-14, dict(storm, lightning=dict(flashes=2, shutter_s=4, at=[270, 14])), air=EARTH, look=15)
         cloud = b[..., 3] < .3
