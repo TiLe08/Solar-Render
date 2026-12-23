@@ -1,0 +1,13 @@
+{
+ "flight": "saturn",
+ "title": "Clouds of Saturn under its rings",
+ "lat": 28,
+ "east": 30,
+ "utc": "2026-12-23T03:06Z",
+ "height_km": 38,
+ "camera": {
+  "az": 200,
+  "el": 10,
+  "hfov": 75
+ }
+}

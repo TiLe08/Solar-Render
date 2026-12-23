@@ -17,13 +17,13 @@ int main(int argc,char**argv){
  float az=num("az",0)*PI/180,el=num("el",0)*PI/180,px=2*tan(num("hfov",60)*PI/360)/W;
  Noise noise;noise.make(scramble(seed,1));air::Air air;clouds::Sky deck;low::Air damp;weather::Heaven heaven;V eye{0,0,float(num("eye",2))};
  air::Setup a;a.radius=num("radius",6371000);a.aod=num("dust",0);a.haze=num("dust_height",1500);a.scale=num("gas_height",8400);a.rayleigh=max(1e-12,num("gas",0));
- a.ozone=num("ozone",0);a.star=num("star",0);a.soil=vec("soil");a.extinction=floats("extinction");a.albedo=floats("albedo");a.phase=floats("phase");a.angles=floats("angles");
+ a.ozone=num("ozone",0);a.top=num("top",100000);a.absorber=floats("absorber");a.cold=num("cold",1e9);a.above=num("above",1);a.star=num("star",0);a.soil=vec("soil");a.extinction=floats("extinction");a.albedo=floats("albedo");a.phase=floats("phase");a.angles=floats("angles");
  air.init(a);
- vector<air::Source> sources;{auto &q=conf["sources"];for(size_t i=0;i+3<q.size();i+=4)sources.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),float(q[i+3])});}
+ const bool abyss=num("abyss",0)>0;vector<air::Source> sources;{auto &q=conf["sources"];for(size_t i=0;i+3<q.size();i+=4)sources.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),float(q[i+3])});}
  float wind=num("wind",4),from=num("wind_from",270)*PI/180;V blow{-sin(from),-cos(from),0};
  deck.R=a.radius;deck.src=sources;deck.a=&air;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;deck.read(conf["clouds"]);deck.open(string(argv[1])+"/grown");
  {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
- if(auto &q=conf["lightning"];q.size()==4)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{sin(az),cos(az),0},scramble(seed,71),[](float,float){return 0.f;});};
+ if(auto &q=conf["lightning"];q.size()==5)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{sin(az),cos(az),0},scramble(seed,71),[](float,float){return 0.f;},float(q[4]));};
  heaven.make(air,deck,damp,noise,scramble(seed,9),eye,sources,a.soil,[](V){return V{};},{});
  V F{sin(az)*cos(el),cos(az)*cos(el),sin(el)},right{cos(az),-sin(az),0},up=right.cross(F);
  auto aim=[&](float x,float y){return (F+right*((x-.5f*W)*px)+up*((.5f*H-y)*px)).unit();};
@@ -33,16 +33,21 @@ int main(int argc,char**argv){
  #pragma omp parallel for schedule(dynamic,2) reduction(+:cloudy)
  for(int j=0;j<H;j++)for(int i=0;i<W;i++){
    V sum{},gate{};Rng r{scramble(j*W+i,seed)};int n=heaven.weather?max(1,min(8,spp)):1;
+   float one=0,two=0,hidden=0;int done=0; // Mean and spread of brightness: a pixel that is smooth already gets no more rays.
    for(int q=0;q<n;q++){
      float u=n>1?r():.5f,v=n>1?r():.5f;V d=aim(i+u,j+v),L,T;heaven.veil.find(i+u,j+v,1e7f,L,T);
+     // Inside a giant planet the view down ends in the glow of deeper air, which lies in the shade of the clouds too.
+     float low=0;bool down=abyss&&d.z<0&&deck.ring(eye.z,d,0,low);float dim=abyss&&d.z<0?heaven.gloom:1;if(down){L+=T*heaven.dome.under;T={};}
      auto in=[&](const clouds::Result &c){ // Something at c.far that lets part of the light through.
-       if(c.through>=.9999f)return;V l,k;heaven.veil.find(i+u,j+v,c.far,l,k);float g=mix(heaven.gloom,1.f,c.through);
-       V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*c.through;T=T*c.through;cloudy+=(1-c.through)/n;};
+       if(c.through>=.9999f)return;V l,k;heaven.veil.find(i+u,j+v,c.far,l,k);float g=mix(heaven.gloom,dim,c.through);
+       V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*(c.through*dim);dim=1;T=T*c.through;hidden+=1-c.through;};
      if(!deck.layers.empty())in(deck.march(eye,d,1e9,r(),2));
      if(heaven.falling)in(damp.march(eye,d,1e9,r()));
-     sum+=L;gate+=T*air.tint; // The disk of the star, drawn white by the renderer, gets its color here.
+     V got=L*dim;sum+=got;done++;float y=got.dot({.2126f,.7152f,.0722f});one+=y;two+=y*y;gate+=T*air.tint; // The disk of the star, drawn white by the renderer, gets its color here.
+     if(done>=3&&done<n){float mean=one/done,error=sqrt(max(0.f,two/done-mean*mean)/(done-1));if(error<.012f*mean)break;}
    }
-   float *o=&sky[(size_t(j)*W+i)*6];o[0]=sum.x/n;o[1]=sum.y/n;o[2]=sum.z/n;o[3]=gate.x/n;o[4]=gate.y/n;o[5]=gate.z/n;
+   cloudy+=hidden/done;
+   float *o=&sky[(size_t(j)*W+i)*6];o[0]=sum.x/done;o[1]=sum.y/done;o[2]=sum.z/done;o[3]=gate.x/done;o[4]=gate.y/done;o[5]=gate.z/done;
  }
  // Shade of the clouds on the ground, for the first source.
  constexpr int S=192;const float side=num("shade_m",12000);vector<float> shade(S*S,1);

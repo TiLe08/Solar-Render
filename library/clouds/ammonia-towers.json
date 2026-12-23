@@ -1,0 +1,23 @@
+{
+ "title": "Bright heaps of ammonia ice that rise over the deck of Jupiter",
+ "form": "heaps",
+ "cover": 0.14,
+ "base_bar": 0.8,
+ "thickness_m": 30000,
+ "cell_m": 52000,
+ "height_to_width": [
+  0.75,
+  1.05
+ ],
+ "extinction_per_m": 0.0022,
+ "color": [
+  0.998,
+  0.985,
+  0.955
+ ],
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Height and width are assumed, about 25 km and 20 to 60 km"
+ ],
+ "source": "Small bright clouds above the deck seen by Juno: https://www.jpl.nasa.gov/images/pia24303-jupiters-pop-up-clouds/"
+}

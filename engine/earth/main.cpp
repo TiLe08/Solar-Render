@@ -573,7 +573,7 @@ int main(int argc,char**argv){
  deck.read(conf["clouds"]);deck.open("grown");
  {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
  for(int k=0;k<weather::Dome::w*weather::Dome::h;k++)scattered+=space(weather::Dome::dir(k%weather::Dome::w,k/weather::Dome::w),false)*(.5f*(2*(k/weather::Dome::w)+1)/float(sq(weather::Dome::h))/weather::Dome::w);
- if(auto &q=conf["lightning"];q.size()==4)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{float(sin(az)),float(cos(az)),0},scramble(seed,71),[](float x,float y){return ground.height(x,y);});};
+ if(auto &q=conf["lightning"];q.size()==5)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{float(sin(az)),float(cos(az)),0},scramble(seed,71),[](float x,float y){return ground.height(x,y);},float(q[4]));};
  V level;
  heaven.make(atmosphere,deck,damp,noise,scramble(uint32_t(num("cloud_seed",seed)),9),eye,sources,a.soil,[](V d){return space(d,false);},scattered);
  const bool weather=heaven.weather,falling=heaven.falling;const float gloom=heaven.gloom;

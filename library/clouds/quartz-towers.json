@@ -1,0 +1,24 @@
+{
+ "title": "Towers of rock dust on a hot Jupiter",
+ "form": "heaps",
+ "cover": 0.12,
+ "base_bar": 0.025,
+ "thickness_m": 300000,
+ "cell_m": 560000,
+ "height_to_width": [
+  0.8,
+  1.1
+ ],
+ "extinction_per_m": 0.00022,
+ "color": [
+  0.985,
+  0.98,
+  0.97
+ ],
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Thickness, height and width are assumed. The data give one mean over the whole day side",
+  "Scatters like larger grains. The measured grains are near 0.01 micrometers"
+ ],
+ "source": "Quartz clouds from about 1 mbar upward, seen by JWST: Inglis et al. 2024, https://arxiv.org/abs/2409.11395"
+}

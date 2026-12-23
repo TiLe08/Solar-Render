@@ -1,0 +1,13 @@
+{
+ "flight": "saturn",
+ "title": "Billows of ammonia ice on Saturn",
+ "lat": 40,
+ "east": 30,
+ "utc": "2026-12-23T10:30Z",
+ "height_km": 30,
+ "camera": {
+  "az": 60,
+  "el": -4,
+  "hfov": 60
+ }
+}

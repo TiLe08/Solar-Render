@@ -1,0 +1,8 @@
+{
+ "title": "Torn, ragged clouds after a front has passed",
+ "clouds": [{"type": "cumulus", "cover": 0.3, "wisps": 0.7, "softness": 1.8, "bumps": 1.4}, {"type": "stratocumulus", "cover": 0.35, "wisps": 0.5, "swirl": 0.5}, {"type": "cirrus", "cover": 0.3}],
+ "wind_m_s": 14,
+ "wind_from": 290,
+ "temperature_c": 12,
+ "humidity": 0.6
+}

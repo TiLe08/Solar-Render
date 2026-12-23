@@ -7,7 +7,6 @@
 namespace air{
 constexpr int NL=12;
 using S=std::array<float,NL>;
-constexpr double TOP=100000;
 inline double wave(int i){return 390+30*i;}
 // Bruneton's reference tables, every 10 nm from 360 nm. Solar spectrum ASTM G173, W/m2/nm.
 inline const double SOLAR[]={1.11776,1.14259,1.01249,1.14716,1.72765,1.73054,1.6887,1.61253,1.91198,2.03474,2.02042,2.02212,1.93377,1.95809,
@@ -18,6 +17,9 @@ inline const double OZONE[]={.0118,.002182,.002818,.006636,.01527,.02763,.0552,.
 struct Source{V dir;float power;float size=0;V paint{1,1,1};}; // Sun and Moon. Power is relative to full sunlight. size is its radius in the sky if it is not that of the star.
 struct Setup{double aod=.1,angstrom=1.3,ozone=300,pressure=1,absorb=.06,blue=0,g=.76,ground=0,haze=1500;double radius=6371000;V soil{.2f,.2f,.2f};
  double scale=8400,rayleigh=0;       // Height in which the gas thins to 1/e, and its scattering per m at 550 nm. 0 is Earth's air.
+ double top=100000;                  // Where the air ends for the renderer, in m.
+ vector<float> absorber;             // Optical depth of an absorbing gas such as methane above height 0, by wavelength, if it were mixed evenly.
+ double cold=1e9,above=1;            // It condenses at this height. Share of it that is left above.
  double star=0;                      // Temperature in K of the star. 0 is the Sun.
  double disk=.0093;                  // Diameter of the star in the sky, radians.
  vector<float> extinction,albedo,phase,angles; // Aerosol from engine/aerosol.py by wavelength, instead of the Earth's haze.
@@ -26,11 +28,11 @@ struct Air{
  Setup s;S ray{},mie{},mieAbs{},oz{},soil{};
  double W[3][NL];           // Spectrum to linear sRGB.
  float ref[NL];             // Midday daylight, the white of the camera.
- double rTop,H;V tint{1,1,1}; // tint: color of the starlight outside the air.
+ double rTop,H,TOP=100000;bool gas=false;V tint{1,1,1}; // tint: color of the starlight outside the air.
  static constexpr int TM=256,TH=64,MM=32,MH=32;
  vector<S> trans,multi;
  void init(Setup q){
-   s=q;
+   s=q;TOP=s.top;gas=!s.absorber.empty();
    for(int i=0;i<NL;i++){
      double l=wave(i),k=std::pow(550/l,4.08);
      ray[i]=s.rayleigh>0?s.rayleigh*k:1.149e-5*k*s.pressure;
@@ -40,6 +42,7 @@ struct Air{
      mie[i]=ext*(1-lost);mieAbs[i]=ext*lost;
      int a=int((l-360)/10);
      oz[i]=OZONE[a]*1e-25*s.ozone*2.687e20/15000;
+     if(gas)oz[i]=s.absorber[i]/s.scale;
      ref[i]=std::exp(-(.55*1.149e-5*k*8400+OZONE[a]*1e-25*300*2.687e20)*1.2);
    }
    color();if(s.star>0){S day;std::copy(ref,ref+NL,day.begin());tint=rgb(day);}
@@ -80,7 +83,7 @@ struct Air{
  // Filter effect of a transmittance spectrum on the light of the star. Clear air gives 1, so nothing takes the color of the star twice.
  V filter(const S &a)const{S b;for(int i=0;i<NL;i++)b[i]=a[i]*ref[i];V c=rgb(b);return s.star>0?V{c.x/std::max(1e-3f,tint.x),c.y/std::max(1e-3f,tint.y),c.z/std::max(1e-3f,tint.z)}:c;}
  void density(double h,double &r,double &m,double &o)const{
-   h=std::max(0.,h);r=std::exp(-h/s.scale);m=std::exp(-h/s.haze);o=std::max(0.,1-std::abs(h-25000)/15000);
+   h=std::max(0.,h);r=std::exp(-h/s.scale);m=std::exp(-h/s.haze);o=gas?r*(h<s.cold?1:s.above+(1-s.above)*std::exp((s.cold-h)/(.08*s.scale))):std::max(0.,1-std::abs(h-25000)/15000);
  }
  void fromT(double u,double v,double &r,double &mu)const{
    double rho=H*v;r=std::sqrt(rho*rho+s.radius*s.radius);
@@ -170,7 +173,7 @@ struct Air{
    for(auto &q:src){double c=double(d.x)*q.dir.x+double(d.y)*q.dir.y+double(d.z)*q.dir.z;phase.push_back(rayleigh(c));dust.emplace_back();scatter(c,dust.back());}
    for(size_t i=0;i<stops.size();i++){
      double to=std::min(end,stops[i]);
-     int n=std::clamp(int((to-t)/(400+(dusk?.015:.12)*t))+1,1,dusk?500:60);
+     int n=std::clamp(int((to-t)/(.004*TOP+(dusk?.015:.12)*t))+1,1,dusk?500:60);
      double dt=(to-t)/n;
      for(int q=0;q<n&&dt>0;q++){
        double m=t+dt*(q+.5),rr=std::sqrt(r*r+m*m+2*r*z*m),a,b,c;density(rr-s.radius,a,b,c);

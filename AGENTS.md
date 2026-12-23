@@ -33,6 +33,8 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | A lander or rover in the scene | `--model NAME` stands it in front of the camera. `--model NAME,EAST,NORTH,HEADING` puts it where you say |
 | Mountains on an invented world, more or fewer stones, sand ripples | `--save job.json`, then change `surface` as [guides/ground-scenes.md](guides/ground-scenes.md) lists |
 | Another direction or lens | `--lens AZIMUTH ELEVATION FIELD` |
+| To fly among the clouds of Jupiter, Saturn, Uranus, Neptune or a hot Jupiter | `jupiter --altitude KM`, also `--at`, `--utc`, `--lens`, `--weather`, see [guides/flights.md](guides/flights.md) |
+| Clouds of a certain look, several layers, invented weather | the table "From a look to numbers" in [guides/weather.md](guides/weather.md) |
 | Stars and the Milky Way | A time when Sun and planet are down, then `--lens`, or `--look milky-way`. In sunlight the sky stays black, as in real photos |
 | A long exposure, star trails | `--shutter SECONDS`, with `--track` for sharp stars. `--fstop` and `--iso` fix the brightness, otherwise it is automatic |
 | A planet around another star | `toi-700-d`, with `--at`, `--utc` and `--look` as above. The star stands above longitude 0 |

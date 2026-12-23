@@ -1,0 +1,8 @@
+{
+ "title": "Three levels at once: heaps, a high flock and streaks of ice",
+ "clouds": [{"type": "cumulus", "cover": 0.22}, {"type": "towering-cumulus", "cover": 0.05}, {"type": "altocumulus", "cover": 0.3}, {"type": "cirrus", "cover": 0.45}],
+ "wind_m_s": 8,
+ "wind_from": 250,
+ "temperature_c": 20,
+ "humidity": 0.55
+}

@@ -1,0 +1,22 @@
+{
+ "title": "Deck of rock dust on a hot Jupiter",
+ "form": "sheet",
+ "cover": 0.8,
+ "base_bar": 0.03,
+ "thickness_m": 150000,
+ "cell_m": 700000,
+ "optical_depth": 12,
+ "bumps": 1.1,
+ "swirl": 1.8,
+ "color": [
+  0.985,
+  0.98,
+  0.97
+ ],
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Thickness, height and width are assumed. The data give one mean over the whole day side",
+  "Scatters like larger grains. The measured grains are near 0.01 micrometers"
+ ],
+ "source": "Quartz clouds from about 1 mbar upward, seen by JWST: Inglis et al. 2024, https://arxiv.org/abs/2409.11395"
+}

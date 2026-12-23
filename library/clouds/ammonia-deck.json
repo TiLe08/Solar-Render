@@ -1,0 +1,22 @@
+{
+ "title": "Main deck of ammonia ice on Jupiter",
+ "form": "sheet",
+ "cover": 0.72,
+ "base_bar": 0.75,
+ "thickness_m": 16000,
+ "cell_m": 60000,
+ "optical_depth": 14,
+ "color": [
+  0.99,
+  0.945,
+  0.86
+ ],
+ "swirl": 1.6,
+ "wisps": 0.15,
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Color chosen after Cassini and Juno pictures"
+ ],
+ "source": "Optical depth 6 to 38 and tops from 0.2 to 0.9 bar in models collected in https://arxiv.org/pdf/2012.06740",
+ "bumps": 1.05
+}

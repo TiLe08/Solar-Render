@@ -1,0 +1,21 @@
+{
+ "title": "Deck of ammonium hydrosulfide below the ammonia clouds of Jupiter",
+ "form": "sheet",
+ "cover": 0.92,
+ "base_bar": 2.2,
+ "thickness_m": 14000,
+ "cell_m": 110000,
+ "optical_depth": 20,
+ "color": [
+  0.945,
+  0.8,
+  0.6
+ ],
+ "swirl": 2,
+ "wisps": 0.0,
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Thickness, color and gaps are assumed"
+ ],
+ "source": "Expected near 2 bar in thermochemical models, see https://arxiv.org/pdf/1506.01608"
+}

@@ -1,0 +1,23 @@
+{
+ "title": "Heaps of ammonia ice over the deck of Saturn",
+ "form": "heaps",
+ "cover": 0.13,
+ "base_bar": 1.5,
+ "thickness_m": 75000,
+ "cell_m": 190000,
+ "height_to_width": [
+  0.75,
+  1.0
+ ],
+ "extinction_per_m": 0.0009,
+ "color": [
+  0.99,
+  0.94,
+  0.8
+ ],
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Height and width are assumed"
+ ],
+ "source": "Outbreaks such as the storm of 2010, https://arxiv.org/pdf/1502.05893"
+}

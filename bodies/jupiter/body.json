@@ -11,5 +11,57 @@
    "encoding": "sRGB"
   },
   "atmosphere_limb": 0.35
+ },
+ "air": {
+  "gas_optical_depth": 0.62,
+  "gas_height_m": 30000,
+  "deepest_bar": 7,
+  "top_m": 260000,
+  "radius_m": 69911000,
+  "abyss": [0.1, 0.07, 0.05],
+  "dust_optical_depth": 0.25,
+  "dust_height_m": 60000,
+  "dust": {
+   "radius_um": 0.15,
+   "variance": 0.2,
+   "index": 1.45,
+   "absorption": [
+    [400, 0.1],
+    [450, 0.06],
+    [500, 0.03],
+    [600, 0.006],
+    [700, 0.003]
+   ]
+  },
+  "absorber": {
+   "gas": "methane",
+   "km_amagat": 0.55
+  },
+  "source": "Haze and cloud levels: models collected in https://arxiv.org/pdf/2012.06740. Gas: scattering by the column of hydrogen and helium at 24.8 m/s2",
+  "assumptions": [
+   "One scale height serves for all depths, so heights are right to about a fifth",
+   "Haze particles scatter like spheres",
+   "Color and thickness of the haze vary by belt, the values lie in the middle"
+  ]
+ },
+ "weather": {
+  "height_km": 42,
+  "lat": 8,
+  "wind_m_s": 60,
+  "wind_from": 270,
+  "clouds": [
+   {
+    "type": "ammonia-deck"
+   },
+   {
+    "type": "ammonia-towers"
+   },
+   {
+    "type": "hydrosulfide-deck"
+   },
+   {
+    "type": "ammonia-cirrus"
+   }
+  ]
  }
 }

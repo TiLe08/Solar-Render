@@ -1,0 +1,21 @@
+{
+ "title": "Main cloud deck of Saturn, ammonia ice",
+ "form": "sheet",
+ "cover": 0.93,
+ "base_bar": 1.7,
+ "thickness_m": 20000,
+ "cell_m": 130000,
+ "optical_depth": 16,
+ "color": [
+  0.985,
+  0.915,
+  0.74
+ ],
+ "swirl": 1.4,
+ "wisps": 0.2,
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Optical depth in visible light, color and gaps are assumed"
+ ],
+ "source": "Cloud base near 2.3 bar and optical depth 1 to 2 at 5 micrometers: https://arxiv.org/pdf/1601.02978"
+}

@@ -1,0 +1,20 @@
+{
+ "title": "Thunderstorm of water and ammonia on Jupiter",
+ "form": "storm",
+ "cover": 0.05,
+ "base_bar": 4.5,
+ "thickness_m": 112000,
+ "cell_m": 110000,
+ "extinction_per_m": 0.0028,
+ "color": [
+  0.998,
+  0.985,
+  0.96
+ ],
+ "rains": true,
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "The shape comes from a small weather model of a storm on Earth, scaled up to the depth of the clouds of Jupiter"
+ ],
+ "source": "Lightning storms reach from the water clouds near 5 bar to above the ammonia deck: https://www.jpl.nasa.gov/images/pia21647-stormy-day-at-jupiter/"
+}

@@ -1,0 +1,15 @@
+{
+ "title": "High streaks of quartz dust on a hot Jupiter",
+ "form": "ice",
+ "cover": 0.45,
+ "base_bar": 0.001,
+ "thickness_m": 30000,
+ "cell_m": 2200000,
+ "optical_depth": 0.3,
+ "assumptions": [
+  "Shape and place of each cloud are invented",
+  "Thickness, height and width are assumed. The data give one mean over the whole day side",
+  "Scatters like larger grains. The measured grains are near 0.01 micrometers"
+ ],
+ "source": "Quartz clouds from about 1 mbar upward, seen by JWST: Inglis et al. 2024, https://arxiv.org/abs/2409.11395"
+}

@@ -84,6 +84,8 @@ def check_body(name):
     if 'air' in d:
         skies.check_air(d['air'])
         text(d['air'], 'source')
+        if 'deepest_bar' in d['air']:
+            check_flight(d)
     for k, (lat, _) in d.get('places', {}).items():
         need(SLUG.fullmatch(k) and -90 <= lat <= 90, f'place {k} needs a lower-case name and LAT EAST')
     parts = [k for k in ('map' if 'map' in disk else '', 'elevation', 'shape', 'orbit', 'atmosphere', 'air') if k and (k == 'map' or k in d)]
@@ -108,13 +110,29 @@ def check_model(name):
     return f"{len(tri)} triangles, {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} m, {info['license']}"
 
 
+def check_flight(d):
+    """Air and usual clouds of a world without ground."""
+    from engine import flight
+    skies.check_air(d['air'])
+    text(d['air'], 'source')
+    need(d['air'].get('assumptions'), 'list what is assumed about the air')
+    need({'top_m', 'radius_m', 'abyss', 'deepest_bar'} <= set(d['air']), 'air to fly in needs deepest_bar, top_m, radius_m and abyss')
+    flight.decks(d, 'usual')
+
+
 def check_world(name):
     s = worlds.systems()[name]
     if 'surface' in s:
         surface.check(s['surface'])
     text(s, 'title', 'credit', 'license', 'source')
     need(s.get('assumptions'), 'list what is assumed, not measured')
-    ground(s['ground'])
+    if 'ground' in s:
+        ground(s['ground'])
+    for k, q in s['planets'].items():
+        if 'flight' in q:
+            check_flight(dict(q['flight'], name=k))
+        else:
+            need('ground' in s, f'planet {k} needs a ground to stand on, or a flight')
     star = s['star']
     need(1000 < star['teff_k'] < 60000 and star['radius_sun'] > 0, 'check the star')
     if 'place' in s:
