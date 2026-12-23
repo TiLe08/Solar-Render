@@ -12,6 +12,7 @@
   "clouds": [
    {
     "type": "cumulonimbus",
+    "shape": "storm-b",
     "at": [
      77,
      33

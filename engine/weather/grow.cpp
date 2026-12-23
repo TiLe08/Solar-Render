@@ -1,6 +1,6 @@
 // Grows clouds from warm, moist air, so that their shapes come from the physics of convection and not from a noise function.
 //
-//   grow CASE NX NY NZ CELL_M MINUTES EVERY_MIN SEED OUT      CASE: fair, congestus, storm
+//   grow CASE NX NY NZ CELL_M MINUTES EVERY_MIN SEED OUT      CASE: fair, congestus, storm, calm-storm (weak wind: upright, with a round anvil)
 //
 // Moist air on a staggered grid, sound waves filtered out (anelastic). Heat and water ride along with the air,
 // vapor condenses as soon as the air is saturated and gives off its heat, drops merge to rain after Kessler (1969).
@@ -73,12 +73,12 @@ static void carry(vector<vector<float>*> fields,float ox,float oy,float oz,float
 int main(int argc,char **argv){
  if(argc<10){std::puts("grow CASE NX NY NZ CELL_M MINUTES EVERY_MIN SEED OUT");return 2;}
  std::string kind=argv[1];nx=atoi(argv[2]);ny=atoi(argv[3]);nz=atoi(argv[4]);dx=atof(argv[5]);float total=60*atof(argv[6]),every=60*atof(argv[7]);uint32_t seed=atoi(argv[8]);std::string out=argv[9];
- bool storm=kind=="storm",tall=kind=="congestus";if((nx&(nx-1))||(ny&(ny-1))||nx<8||(!storm&&!tall&&kind!="fair")){std::puts("NX and NY must be powers of two. CASE is fair, congestus or storm");return 2;}
+ bool calm=kind=="calm-storm",storm=calm||kind=="storm",tall=kind=="congestus";if((nx&(nx-1))||(ny&(ny-1))||nx<8||(!storm&&!tall&&kind!="fair")){std::puts("NX and NY must be powers of two. CASE is fair, congestus, storm or calm-storm");return 2;}
  size_t n=size_t(nx)*ny*nz;auto &b=base;b.th.resize(nz);b.qv=b.pi=b.p=b.rho=b.u=b.v=b.th;b.rhow.resize(nz+1);
  float pi=std::pow(.99f,.2857f),wide=nx*dx,lid=tall?.62f*nz*dx:.60f*nz*dx;
  for(int k=0;k<nz;k++){ // The still air.
    float z=(k+.5f)*dx,th,rh;
-   if(storm){constexpr float top=11500;th=z<top?300+43*std::pow(z/top,1.25f):343*std::exp(G*(z-top)/(CP*213.f));rh=z<top?1-.75f*std::pow(z/top,1.25f):.25f;b.u[k]=9*std::tanh(z/5000)-3+.0028f*std::max(0.f,z-7000);b.v[k]=4*std::exp(-z/1500);}
+   if(storm){constexpr float top=11500;th=z<top?300+43*std::pow(z/top,1.25f):343*std::exp(G*(z-top)/(CP*213.f));rh=z<top?1-.75f*std::pow(z/top,1.25f):.25f;b.u[k]=9*std::tanh(z/5000)-3+.0028f*std::max(0.f,z-7000);b.v[k]=4*std::exp(-z/1500);if(calm){b.u[k]=2*std::tanh(z/5000)+.0006f*std::max(0.f,z-7000);b.v[k]*=.3f;}}
    else{th=298+std::max(0.f,std::min(z,lid)-600)*.0042f+std::max(0.f,z-lid)*.011f;rh=0;b.u[k]=(tall?.0009f:.0006f)*(z-1200);}
    pi-=(k?1.f:.5f)*dx*G/(CP*th);b.th[k]=th;b.pi[k]=pi;b.p[k]=1e5f*std::pow(pi,CP/RD);float T=th*pi,s=saturated(T,b.p[k]);
    if(storm)b.qv[k]=std::min(.0138f,rh*s);

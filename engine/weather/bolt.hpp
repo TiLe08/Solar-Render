@@ -78,7 +78,7 @@ struct Storm{
  float around(V p)const{
    float sum=0;for(auto &b:glow){V x=(p-b.low)*(1/b.step);if(x.x<0||x.y<0||x.z<0||x.x>=b.nx-1||x.y>=b.ny-1||x.z>=b.nz-1)continue;int i=x.x,j=x.y,k=x.z;float u=x.x-i,v=x.y-j,w=x.z-k;
      auto g=[&](int i,int j,int k){return b.a[(size_t(k)*b.ny+j)*b.nx+i];};
-     sum+=mix(mix(mix(g(i,j,k),g(i+1,j,k),u),mix(g(i,j+1,k),g(i+1,j+1,k),u),v),mix(mix(g(i,j,k+1),g(i+1,j,k+1),u),mix(g(i,j+1,k+1),g(i+1,j+1,k+1),u),v),w)*sat(std::min({x.x,x.y,b.nx-1-x.x,b.ny-1-x.y})/15);}
+     sum+=mix(mix(mix(g(i,j,k),g(i+1,j,k),u),mix(g(i,j+1,k),g(i+1,j+1,k),u),v),mix(mix(g(i,j,k+1),g(i+1,j,k+1),u),mix(g(i,j+1,k+1),g(i+1,j+1,k+1),u),v),w)*smooth(sat(1.12f-V{x.x-.5f*b.nx,x.y-.5f*b.ny,0}.len()/(.5f*b.nx))/.6f);}
    return sum;
  }
  // Light on a white card at p. One lamp stands for all, chosen by its share. seen(to,far) tells if the way is free.
