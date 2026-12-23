@@ -2,6 +2,7 @@
 #pragma once
 #include "../rock/relief.hpp"
 #include "../weather/core.hpp"
+#include "surf.hpp"
 #include <functional>
 namespace land{
 enum{TREES=10,SHRUB=20,GRASS=30,CROP=40,BUILT=50,BARE=60,SNOW=70,WATER=80,WETLAND=90,MANGROVE=95,MOSS=100};
@@ -11,6 +12,7 @@ struct Level{int n;float step,half;vector<float> z;vector<vector<float>> top;vec
 struct Ground{
  vector<Data> data;vector<Level> levels;const Noise *noise=nullptr;
  double R=7400000;float rough=1,reach=0,snowfall=0,fine=30,crumble=0; // crumble: more relief below half a meter, for loose soil.
+ surf::Shore shore;bool wild(float x,float y,float &s)const{if(!shore.on())return false;s=shore.away(x,y);return s<1200&&s>-surf::Shore::WIDE*1.5f;} // Where waves and beach replace the map.
  std::function<float(float,float,float,float,float)> cut; // Gullies by place, slope and grid step.
  // Coarser data take over near the edge of each grid.
  template<class F> auto pick(float x,float y,F f)const{
@@ -33,7 +35,8 @@ struct Ground{
    return s;
  }
  float raw(float x,float y)const{return pick(x,y,[&](const Data &d){return spline(d,x,y,[&](size_t i){return d.z[i];});});}
- V color(float x,float y)const{return pick(x,y,[&](const Data &d){return spline(d,x,y,[&](size_t i){return V{d.rgb[i*3],d.rgb[i*3+1],d.rgb[i*3+2]};});});}
+ V color(float x,float y)const{V c=dry(x,y);if(float s;wild(x,y,s)&&s<=0)c=mix(c,shore.beach*(1+.10f*(*noise)(x*.3,y*.3)),shore.dune(x,y,s));return c;}
+ V dry(float x,float y)const{return pick(x,y,[&](const Data &d){return spline(d,x,y,[&](size_t i){return V{d.rgb[i*3],d.rgb[i*3+1],d.rgb[i*3+2]};});});}
  float canopy(float x,float y)const{return pick(x,y,[&](const Data &d){return spline(d,x,y,[&](size_t i){return float(d.trees[i]);});});}
  Mix cover(float x,float y)const{
    // Ten meter squares get irregular outlines.
@@ -47,6 +50,7 @@ struct Ground{
        case WATER:m.water+=w;break;case TREES:case MANGROVE:m.forest+=w;break;case GRASS:m.grass+=w;break;case CROP:m.crop+=w;break;
        case SHRUB:m.shrub+=w;break;case WETLAND:m.wet+=w;break;case MOSS:m.moss+=w;break;case BUILT:m.built+=w;break;default:m.bare+=w;}
    }
+   if(float s;wild(x,y,s)){float w=shore.sea(x,y,s),b=w?0:shore.dune(x,y,s),k=1-std::max(w,b);if(!w&&s>-40){m.bare+=m.water;m.water=0;}for(float *v:{&m.water,&m.forest,&m.grass,&m.bare,&m.built,&m.shrub,&m.crop,&m.wet,&m.moss})*v*=k;m.water+=w;m.bare+=b;}
    return m;
  }
  static float snowy(V c){float hi=c.top(),lo=std::min({c.x,c.y,c.z});return step(.34f,.52f,luma(c))*step(.62f,.80f,lo/std::max(.01f,hi));}
@@ -113,7 +117,7 @@ struct Ground{
    float h=rock::beds(at(x+wx/wide*out,y+wy/wide*out),x,y,std::min(slope,.95f)*rock::ease(1.5f,1.f,slope),cell,stone);
    return mix(z,h,stony);
  }
- bool isWater(float x,float y,const Mix &m,V c)const{return m.water>.5f&&snowy(c)<.5f&&luma(c)<.3f;}
+ bool isWater(float x,float y,const Mix &m,V c)const{if(float s;wild(x,y,s))return shore.sea(x,y,s);return m.water>.5f&&snowy(c)<.5f&&luma(c)<.3f;}
  void bake(float first,int n){
    for(auto &d:data)if(d.step<=REACH)bounds(d);
    double far=data.back().half()*.96;
@@ -139,9 +143,10 @@ struct Ground{
            if(near>0&&!isWater(x,y,cover(x,y),color(x,y)))z+=near*cut(x,y,ax,ay,l.step);
          }
          if(l.step*2.4f<fine*1.1f){
-           Mix m=cover(x,y);V c=color(x,y);float dry=isWater(x,y,m,c)?0:step(.5f,.12f,m.water);
+           Mix m=cover(x,y);V c=color(x,y);float dry=isWater(x,y,m,c)?0:step(.5f,.12f,m.water);if(float s;wild(x,y,s))dry*=1-.93f*shore.dune(x,y,s);
            if(dry>0)z+=dry*relief(x,y,z,slope,m,std::max(snowy(c),snowfall),l.step);
          }
+         if(float s;wild(x,y,s))z=shore.level(x,y,z,l.step);
          z-=float((double(x)*x+double(y)*y)/(2*R));
          if(outer&&r>.9f)z=mix(z,sample(levels[k+1],x,y),smooth((r-.9f)*10));
        }
@@ -193,11 +198,15 @@ struct Ground{
    if(w.apron>0){float c=sink(p,foot,w);n=(n+V{sink(p+V{e,0,0},foot,w)-c,sink(p+V{0,e,0},foot,w)-c,0}*(n.z/e)).unit();}
    if(w.steep<=0)return n;
    float c=carve(p,foot,w);
-   return (n+V{carve(p+V{e,0,0},foot,w)-c,carve(p+V{0,e,0},foot,w)-c,carve(p+V{0,0,e},foot,w)-c}*(1/e)).unit();
+   return (n+V{carve(p+V{e,0,0},foot,w)-c,carve(p+V{0,e,0},foot,w)-c,carve(p+V{0,0,e},foot,w)-c}*(held(p,c,w)/e)).unit();
  }
+ // A thin crest has nothing behind it that could hold the pieces of a broken top, so there the rock stays whole.
+ float held(V p,float cut,const Wall &w)const{if(cut<=0)return 1;float in=cut+3;return step(-8,0,height(p.x-w.out.x*in,p.y-w.out.y*in)-p.z);}
  // True inside the rock. cut is how far it has broken back here.
  bool solid(V p,float foot,const Wall &w,float &cut)const{
-   cut=w.steep>0?carve(p,foot,w):0;float low=sink(p,foot,w);bool in=p.z<height(p.x+w.out.x*cut,p.y+w.out.y*cut)-low;cut+=low;return in;
+   cut=w.steep>0?carve(p,foot,w):0;
+   cut*=held(p,cut,w);
+   float low=sink(p,foot,w);bool in=p.z<height(p.x+w.out.x*cut,p.y+w.out.y*cut)-low;cut+=low;return in;
  }
  // Where something would lie or grow: broken ground is lower than the smooth slope. False on a wall.
  bool rest(float x,float y,float &z)const{
