@@ -1,0 +1,37 @@
+{
+ "flight": "neptune",
+ "title": "The Sun sinks behind the clouds of Neptune",
+ "lat": -28,
+ "east": 30,
+ "utc": "2026-12-24T07:30Z",
+ "height_km": 8,
+ "camera": {
+  "az": 222,
+  "el": 5,
+  "hfov": 75
+ },
+ "weather": {
+  "wind_m_s": 60,
+  "wind_from": 132,
+  "clouds": [
+   {
+    "type": "neptune-deck"
+   },
+   {
+    "type": "methane-streaks",
+    "cover": 0.35
+   },
+   {
+    "type": "methane-cumulus",
+    "cover": 0.12,
+    "cell_m": 80000,
+    "thickness_m": 36000
+   },
+   {
+    "type": "methane-streaks",
+    "base_bar": 0.15,
+    "cover": 0.15
+   }
+  ]
+ }
+}

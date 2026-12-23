@@ -1,0 +1,38 @@
+{
+ "flight": "uranus",
+ "title": "Towers of methane ice on Uranus",
+ "lat": 20,
+ "east": 30,
+ "utc": "2026-12-24T03:26Z",
+ "height_km": 2,
+ "camera": {
+  "az": 316,
+  "el": 7,
+  "hfov": 75
+ },
+ "weather": {
+  "wind_m_s": 60,
+  "wind_from": 226,
+  "clouds": [
+   {
+    "type": "uranus-deck"
+   },
+   {
+    "type": "methane-cumulus",
+    "cover": 0.12,
+    "cell_m": 90000,
+    "thickness_m": 42000
+   },
+   {
+    "type": "methane-cumulus",
+    "cover": 0.06,
+    "cell_m": 26000,
+    "thickness_m": 12000
+   },
+   {
+    "type": "methane-streaks",
+    "cover": 0.2
+   }
+  ]
+ }
+}

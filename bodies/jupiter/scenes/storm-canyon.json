@@ -1,0 +1,53 @@
+{
+ "flight": "jupiter",
+ "title": "A canyon of thunderstorms between the decks of Jupiter",
+ "lat": 8,
+ "east": 30,
+ "utc": "2026-12-24T09:14Z",
+ "height_km": -5,
+ "camera": {
+  "az": 230,
+  "el": 7,
+  "hfov": 75
+ },
+ "weather": {
+  "wind_m_s": 60,
+  "wind_from": 140,
+  "clouds": [
+   {
+    "type": "ammonia-deck",
+    "cover": 0.5
+   },
+   {
+    "type": "hydrosulfide-deck",
+    "cover": 0.75
+   },
+   {
+    "type": "jupiter-storm",
+    "shape": "storm-a",
+    "at": [
+     192,
+     190
+    ],
+    "thickness_m": 95000
+   },
+   {
+    "type": "jupiter-storm",
+    "shape": "storm-c",
+    "at": [
+     266,
+     230
+    ],
+    "thickness_m": 105000
+   },
+   {
+    "type": "jupiter-storm",
+    "shape": "storm-b",
+    "at": [
+     233,
+     520
+    ]
+   }
+  ]
+ }
+}

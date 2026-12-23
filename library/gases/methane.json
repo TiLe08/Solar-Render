@@ -1,6 +1,58 @@
 {
  "title": "Methane gas, weak bands in visible light",
- "absorption_per_km_amagat": [[390, 0.0], [420, 0.0003], [450, 0.0015], [480, 0.006], [510, 0.004], [540, 0.025], [570, 0.012], [600, 0.03], [630, 0.16], [660, 0.08], [690, 0.10], [720, 1.0]],
- "source": "Filter means of Karkoschka's 1994 spectrum: 0.427 at 619 nm, 0.019 at 632, 0.028 at 647, 0.079 at 656, listed in https://arxiv.org/pdf/2311.16422",
- "assumptions": ["Means over 30 nm between the listed points are estimates"]
+ "absorption_per_km_amagat": [
+  [
+   390,
+   0.0
+  ],
+  [
+   420,
+   0.0002
+  ],
+  [
+   450,
+   0.0014
+  ],
+  [
+   480,
+   0.0049
+  ],
+  [
+   510,
+   0.0048
+  ],
+  [
+   540,
+   0.0277
+  ],
+  [
+   570,
+   0.0148
+  ],
+  [
+   600,
+   0.0309
+  ],
+  [
+   630,
+   0.0807
+  ],
+  [
+   660,
+   0.0752
+  ],
+  [
+   690,
+   0.0649
+  ],
+  [
+   720,
+   0.3152
+  ]
+ ],
+ "source": "Karkoschka 1998, Icarus 133, 134, low resolution table of 1995: https://pds-atmospheres.nmsu.edu/PDS/data/gbat_0001/data/1995low.tab",
+ "assumptions": [
+  "Means over 30 nm, weighted for the light left after 5 km-amagat. In stronger bands, near 720 nm, long ways absorb less than this",
+  "Taken at the temperature of the giant planets, the change with depth is left out"
+ ]
 }

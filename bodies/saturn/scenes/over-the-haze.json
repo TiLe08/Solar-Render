@@ -1,0 +1,45 @@
+{
+ "flight": "saturn",
+ "title": "The rings of Saturn over a sea of golden haze",
+ "lat": -28,
+ "east": 30,
+ "utc": "2026-12-24T01:21Z",
+ "height_km": 126,
+ "camera": {
+  "az": 335,
+  "el": 7,
+  "hfov": 80
+ },
+ "weather": {
+  "wind_m_s": 60,
+  "wind_from": 65,
+  "clouds": [
+   {
+    "type": "saturn-haze",
+    "bumps": 1.0
+   },
+   {
+    "type": "saturn-deck"
+   },
+   {
+    "type": "saturn-storm",
+    "shape": "storm-a",
+    "at": [
+     350,
+     330
+    ],
+    "thickness_m": 205000
+   },
+   {
+    "type": "saturn-storm",
+    "shape": "storm-b",
+    "at": [
+     308,
+     480
+    ],
+    "thickness_m": 200000
+   }
+  ]
+ },
+ "seed": 11
+}

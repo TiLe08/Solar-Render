@@ -1,0 +1,21 @@
+{
+ "title": "Giant thunderstorm of Saturn",
+ "form": "storm",
+ "cover": 0.05,
+ "base_bar": 2.2,
+ "thickness_m": 150000,
+ "cell_m": 150000,
+ "extinction_per_m": 0.0016,
+ "color": [
+  0.998,
+  0.985,
+  0.945
+ ],
+ "rains": true,
+ "assumptions": [
+  "The shape comes from a small weather model of a storm on Earth, scaled up",
+  "Height and width are assumed",
+  "Shape and place of each cloud are invented"
+ ],
+ "source": "The great storm of 2010 rose through the haze: https://arxiv.org/pdf/1502.05893"
+}

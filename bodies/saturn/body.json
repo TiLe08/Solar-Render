@@ -32,8 +32,8 @@
    0.08,
    0.05
   ],
-  "dust_optical_depth": 0.3,
-  "dust_height_m": 105000,
+  "dust_optical_depth": 0.55,
+  "dust_height_m": 52000,
   "dust": {
    "radius_um": 0.25,
    "variance": 0.2,
@@ -41,23 +41,27 @@
    "absorption": [
     [
      400,
-     0.14
+     0.05
     ],
     [
      450,
-     0.09
+     0.035
     ],
     [
      500,
-     0.04
+     0.012
+    ],
+    [
+     550,
+     0.004
     ],
     [
      600,
-     0.008
+     0.0025
     ],
     [
      700,
-     0.003
+     0.0015
     ]
    ]
   },
@@ -68,11 +72,12 @@
   "source": "Haze from 0.1 to 0.6 bar and cloud base near 2.3 bar: https://arxiv.org/pdf/1601.02978. Gas: column of hydrogen and helium at 10.4 m/s2",
   "assumptions": [
    "One scale height serves for all depths, so heights are right to about a fifth",
-   "Haze particles scatter like spheres"
+   "Haze particles scatter like spheres",
+   "A thin golden mist fills the air between the decks, optical depth 0.55 over 10 bar. Only the haze above it is measured"
   ]
  },
  "weather": {
-  "height_km": 95,
+  "height_km": 12,
   "lat": -25,
   "wind_m_s": 100,
   "wind_from": 270,

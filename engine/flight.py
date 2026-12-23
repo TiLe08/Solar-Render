@@ -12,8 +12,8 @@ from PIL import Image
 
 from engine import skies
 
-KEYS = {'flight', 'lat', 'east', 'utc', 'height_km', 'camera', 'weather', 'light', 'seed', 'stops', 'width', 'height', 'spp', 'gas', 'haze', 'title', 'quality'}
-SPREAD = dict(preview=3, standard=6, final=8)
+KEYS = {'flight', 'lat', 'east', 'utc', 'height_km', 'camera', 'weather', 'light', 'seed', 'stops', 'width', 'height', 'spp', 'gas', 'haze', 'title', 'quality', 'real_light'}
+SPREAD = dict(preview=3, standard=4, final=4)
 
 
 def world(name):
@@ -49,6 +49,36 @@ def air(d):
 def height(a, bar):
     """Height above the level of 1 bar in m. One scale height serves for all depths."""
     return -a['gas_height_m']*log(bar)
+
+
+def starlight(d, far):
+    """How bright the light of the star is to the eye at the top of the clouds, relative to sunlight at 1 au."""
+    star = d.get('star', {})
+    if not star.get('temperature_k'):
+        return 1/far**2
+    nm = np.arange(400., 701., 10)
+    seen = np.exp(-.5*((nm-559)/42)**2)  # The eye by day.
+    glow = [float((seen/nm**5/np.expm1(1.4388e7/(nm*k))).sum()) for k in (star['temperature_k'], 5772)]
+    return glow[0]/glow[1]*(star['diameter_deg']/.5332)**2
+
+
+def real_light(light, d, q, k):
+    """Exposures that keep the true brightness of a place, and what a light meter would read there.
+
+    camera: the settings for a sunny day on Earth, f/16 and 1/100 s at ISO 100, for every world.
+    eye: how bright the place looks once the eye has adapted (Ward 1994), relative to a sunny day on Earth.
+    """
+    from engine import lighting
+    sun = starlight(d, q['sun']['distance_au'] or d.get('distance_au', 1.))
+    card = 133000/np.pi*sun  # cd/m2 of a white card in this sunlight, the unit of the picture.
+    lum = light@np.array([.2126, .7152, .0722])
+    mean = float(np.exp(np.log(np.maximum(lum, 1e-9)).mean())*card)
+
+    def looks(v):
+        return v/(1.219+v**.4)**2.5
+    share = min(1.15, looks(mean)/looks(8000.))
+    return dict(sunlight_lux=float(f'{133000*sun:.3g}'), mean_cd_m2=float(f'{mean:.3g}'), looks_as_bright=round(share, 3),
+                camera_gain=float(lighting.FULL_SUN/16**2*sun), eye_gain=float(k*share))
 
 
 def decks(d, weather):
@@ -104,6 +134,8 @@ def resolve(p, online=False):
     for k, r in dict(az=(-360, 360), el=(-89, 89), hfov=(1, 120)).items():
         skies.number(q['camera'][k], *r, k)
     q['weather'] = decks(d, p.get('weather'))
+    if q.get('real_light') and 'lightning' in q['weather']:
+        raise ValueError('--real-light needs daylight. A flash is counted over the whole shutter time')
     q.setdefault('seed', 84)
     return q
 
@@ -113,7 +145,8 @@ def rings(d, q, pic, floor):
     r = d.get('rings_seen')
     if not r:
         return pic[..., :3]
-    h, w = pic.shape[:2]
+    fine_px = 3  # Ringlets are finer than a pixel.
+    h, w = pic.shape[0]*fine_px, pic.shape[1]*fine_px
     cam, px = q['camera'], 2*np.tan(radians(q['camera']['hfov'])/2)/w
     az, el, lat = radians(cam['az']), radians(cam['el']), radians(q['lat'])
     F, R = np.array([sin(az)*cos(el), cos(az)*cos(el), sin(el)]), np.array([cos(az), -sin(az), 0])
@@ -136,12 +169,13 @@ def rings(d, q, pic, floor):
         # Many fine ringlets, invented in place, inside the measured regions.
         rng = np.random.default_rng(5)
         fine = np.interp(far, np.linspace(edge[0], edge[-1], 1800), np.convolve(rng.normal(0, 1, 1800), [.1, .2, .4, .2, .1], 'same'))
-        cover = (1-np.exp(-tau[k]*np.exp(.8*fine)/np.maximum(.05, abs(v@axis))))*(t > 0)*(far > edge[0])*(far < edge[-1])
+        cover = (1-np.exp(-tau[k]*np.exp(.6*fine)/np.maximum(.05, abs(v@axis))))*(t > 0)*(far > edge[0])*(far < edge[-1])
         same = np.sign(s@axis) == np.sign(eye@axis)
         glow = bright[k]*abs(s@axis)**.25*(1 if same else .18)
         toward = hit@s  # In the shadow of the planet?
         dark = (toward < 0) & (np.linalg.norm(hit-toward[..., None]*s, axis=2) < R0)
         L = np.nan_to_num(cover*glow*~dark)
+    L = L.reshape(pic.shape[0], fine_px, pic.shape[1], fine_px).mean((1, 3))
     return pic[..., :3]+pic[..., 3:]*L[..., None]*np.array(r['color'])
 
 
@@ -179,10 +213,14 @@ def draw(q, out, quality='preview', online=False):
             light = light+pic[..., 3:]*disk[..., None]*min(4/size**2, 3e5)*(1-np.array([.45, .58, .72])*(1-edge[..., None]))
     lum = light@np.array([.2126, .7152, .0722])
     stops = q.get('stops', 0.)
-    k = 0.5/max(1e-12, np.percentile(lum, 88), .12*np.percentile(lum, 99.7))*2**stops
+    k = 0.5/max(1e-12, np.percentile(lum, 88), .04*np.percentile(lum, 99.7))*2**stops
     rgb = develop((light*k).astype('f'), q['seed'])
     Image.fromarray(rgb).save(out)
-    return dict(sun=q['sun'], exposure=round(float(k), 4), cloud_in_view=facts['cloud_in_view'], pressure_bar=round(float(np.exp(-1000*q['height_km']/a['gas_height_m'])), 3), seed=q['seed'], air=a, layers=facts['layers'])
+    real = real_light(light, d, q, k/2**stops)
+    if q.get('real_light'):
+        for name in ('camera', 'eye'):
+            Image.fromarray(develop((light*real[name+'_gain']).astype('f'), q['seed'], shade=0. if name == 'camera' else None, exact=True)).save(out.with_name(name+'.png'))
+    return dict(real_light=real, sun=q['sun'], exposure=round(float(k), 4), cloud_in_view=facts['cloud_in_view'], pressure_bar=round(float(np.exp(-1000*q['height_km']/a['gas_height_m'])), 3), seed=q['seed'], air=a, layers=facts['layers'])
 
 
 def summary(q):
@@ -197,9 +235,14 @@ def notes(q, meta, report, repeat):
     d = world(q['flight'])
     a = d['air']
     kinds = [skies.kind(c['type']) for c in q['weather'].get('clouds', [])]
+    m, real = meta['real_light'], []
+    if 'lightning' not in q['weather']:
+        real = [f"- Real brightness: the Sun gives {m['sunlight_lux']:g} lux over the clouds, on Earth 133000. The view has {m['mean_cd_m2']:g} cd/m2 on average"]
+    if q.get('real_light'):
+        real += ['- `camera.png` keeps f/16, 1/100 s and ISO 100, right for a sunny day on Earth', f"- `eye.png` shows how bright it looks to an adapted eye, {m['looks_as_bright']:.0%} of a sunny day on Earth, by the model of Ward (1994). It is an estimate"]
     lines = [f"# {q.get('title') or 'Inside the air of '+d['name']}", '', report['summary'], '', '## Measured', '',
              '- Nothing about the time: the light was set by hand' if 'light' in q else '- Size, color and distance of the star' if d.get('locked') else '- Position of the Sun: JPL ephemerides', f"- Air: {a['source']}",
              *[f"- {k['title']}: {k['source']}" for k in kinds], '', '## Modeled', '', *[f'- {x}' for x in a['assumptions']+d.get('notes', [])],
              *sorted({f'- {x}' for k in kinds for x in k['assumptions']}), '- Shape and place of every cloud. No spacecraft has photographed clouds from inside the air of a giant planet',
-             '- Exposure. The picture is exposed for the light at this place, so a faint Sun looks as bright as at home', '', '## Again', '', f'`{repeat}`', '']
+             '- Exposure. The picture is exposed for the light at this place, so a faint Sun looks as bright as at home', *real, '', '## Again', '', f'`{repeat}`', '']
     return '\n'.join(lines)

@@ -388,10 +388,11 @@ struct Sky{
    return e;
  }
  // Optical depth straight up and down through the layers around a place.
- void lids(V p,float &above,float &under)const{
-   above=under=0;float z=heightOf(p);
+ // stain: what layers of colored matter overhead leave of each color. Light wanders through them and is swallowed on the way (two-stream diffusion).
+ void lids(V p,float &above,float &under,V &stain)const{
+   above=under=0;stain={1,1,1};float z=heightOf(p);auto left=[](float w,float t){return w>=1?1.f:std::exp(-t*std::sqrt(3*(1-w)*(1-.8f*w)));};
    for(auto &l:layers){if(l.kind==ICE||absent(l,p))continue;V q=place(p);
-     if(z<l.base+l.thick){q.z=std::max(.5f*l.dz,z-l.base);above+=grid(l,l.up,q);}
+     if(z<l.base+l.thick){q.z=std::max(.5f*l.dz,z-l.base);float t=grid(l,l.up,q);above+=t;stain=stain*V{left(l.tint.x,t),left(l.tint.y,t),left(l.tint.z,t)};}
      if(z>l.base){q.z=std::min(l.thick,z-l.base);under+=grid(l,l.down,q);}}
  }
  // detail: 2 for the picture, 1 behind scenery, 0 for the sky dome. All layers are walked through together, so they may cut into each other.
@@ -425,25 +426,26 @@ struct Sky{
      for(int s=0;s<lights;s++)for(int k=0;k<F;k++)beam[s][k]=a->beam(bottom+(top-bottom)*k/(F-1),src[s].dir,src[s].power,mid.x,mid.y);
      float wide=detail==2?1.f:detail?2.f:6.f,grit=std::clamp(thin/300,2.f,400.f);int most=detail==2?1400:detail?600:160;
      uint32_t dice=scramble(uint32_t(jitter*16777216.f)+7919u);auto roll=[&]{dice=scramble(dice+0x9e3779b9u);return unit(dice);};
-     float first=t,lidA=0,lidB=0,again=-1;t+=jitter*grit;
+     float first=t,lidA=0,lidB=0,again=-1;V stain{1,1,1};t+=jitter*grit;
      for(int i=0;i<most&&t<end&&T>.006f;i++){
        while(next<veils.size()&&veils[next].t<t)veiled(veils[next++]);
        float foot=std::max(.4f,t*pixel)*wide,least=std::max({detail?grit:grit*6,foot*1.1f,.0012f*(t-first)+.006f*std::max(0.f,t-first-std::max(150000.f,2*(top-bottom)))});V p=o+d*t;Mix m=all(p,d.z+t/float(R),foot);
        if(m.ext<=0){t+=std::max(least,m.away)*(.75f+.5f*roll());continue;}
        float dt=std::clamp(.30f/m.ext,least,std::max({least,10*grit,m.fine}))*(.9f+.2f*roll()),tau=m.ext*dt,now=t+.5f*dt;t+=dt;if(tau<1e-5f)continue;
-       float z=heightOf(p);if(now>again){lids(p,lidA,lidB);again=now+std::max(grit*3,.004f*now);}
+       float z=heightOf(p);if(now>again){lids(p,lidA,lidB,stain);again=now+std::max(grit*3,.004f*now);}
        // Light that was scattered many times: sky from above, ground from below, and both from the side near a rim.
-       float rim=1-.75f*m.core;V J=ambient*(.60f*mix(1/(1+.12f*lidA),1.f,.26f*rim))+floor*(.40f*mix(1/(1+.12f*lidB),1.f,.26f*rim));
+       float rim=1-.75f*m.core;V J=ambient*stain*(.60f*mix(1/(1+.12f*lidA),1.f,.26f*rim))+floor*stain*(.40f*mix(1/(1+.12f*lidB),1.f,.26f*rim));
        if(flash)J+=flash(p)*(.25f*(.35f+.65f*m.core));
        float where=std::clamp((z-bottom)/(top-bottom),0.f,.9999f)*(F-1);int k=where;V color=m.tint,deep=color*color*color;
        for(int s=0;s<lights;s++){
          V light=mix(beam[s][k],beam[s][k+1],where-k);if(light.top()<=0)continue;
          V dir=src[s].dir;float gone=0,from=0;
          if(detail)for(float step:{5.f,20.f,62.f,170.f}){float to=step*grit*1.4f,at=.5f*(from+to);gone+=(step>30?coarse(p+dir*at):all(p+dir*at,1,std::max(foot*1.2f,at*.10f)).ext)*(to-from);from=to;if(gone>30||(detail<2&&step>14))break;}
-         gone+=shade(p+dir*from,s);
+         // Soft light takes the short way down through a thick layer, not the long way along the Sun.
+         float own=gone;gone+=shade(p+dir*from,s);float soft=std::min(gone,own+2.4f*lidA);
          // Orders of scattering: each generation sees the cloud thinner and forgets more of the direction (Wrenninge et al. 2013). The last term is diffusion.
-         float many=.66f*std::pow(1+.16f*gone,-1.30f)*(1-.55f*std::exp(-.9f*gone-.10f*std::min(lidA,lidB)))*(.55f+.45f*sat(m.core*1.6f));
-         J+=light*(color*(PI*(one[s]*std::exp(-gone)+.70f*two[s]*std::exp(-.36f*gone)))+deep*(PI*.45f*three[s]*std::exp(-.12f*gone)+many));
+         float many=.66f*std::pow(1+.16f*soft,-1.30f)*(1-.55f*std::exp(-.9f*soft-.10f*std::min(lidA,lidB)))*(.55f+.45f*sat(m.core*1.6f));
+         J+=light*(color*(PI*(one[s]*std::exp(-gone)+.70f*two[s]*std::exp(-.36f*gone)))+deep*stain*(PI*.45f*three[s]*std::exp(-.12f*gone)+many));
        }
        float f=std::exp(-tau);sum+=J*(T*(1-f));far+=now*T*(1-f);weight+=T*(1-f);T*=f;
      }

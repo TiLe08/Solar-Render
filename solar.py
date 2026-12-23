@@ -268,7 +268,7 @@ def flight_plan(args,model):
     """A camera inside the air of a world without ground."""
     from engine import flight
     if any((args.look,args.also,args.model,args.aurora,args.plume,args.view,args.target,args.strict,args.linear,camera_settings(args))):
-        raise ValueError('A flight takes --at, --utc, --altitude, --lens, --weather, --stops and --size. See guides/flights.md')
+        raise ValueError('A flight takes --at, --utc, --altitude, --lens, --weather, --stops, --real-light and --size. See guides/flights.md')
     p=dict(model or dict(flight=args.name))
     if args.at:
         if len(args.at)!=2:
@@ -285,6 +285,8 @@ def flight_plan(args,model):
         p['weather']=args.weather
     if args.stops is not None:
         p['stops']=args.stops
+    if args.real_light:
+        p['real_light']=True
     if args.size:
         p['width'],p['height']=args.size
     p.setdefault('width',1920 if args.quality=='final' else 960)
@@ -497,6 +499,7 @@ def parser():
     q.add_argument('--weather',metavar='NAME',help='real, clear, or a file from library/weather such as thunderstorm')
     q.add_argument('--aurora',metavar='NAME[,KP]',help='Earth: aurora from library/auroras, such as curtains or substorm,6')
     q.add_argument('--plume',action='append',metavar='NAME',help='Io, Enceladus: a plume from library/plumes, such as prometheus')
+    q.add_argument('--real-light',action='store_true',help='flights inside giant planets: two more pictures in true brightness, for a camera set for a sunny day on Earth and for an adapted eye')
     q.add_argument('--altitude',type=float,metavar='KM',help='flights inside giant planets: height above the level of 1 bar, negative below it')
     q.add_argument('--stops',type=float,help='expose longer (+) or shorter (-) than automatic, in factors of two')
     q.add_argument('--shutter',type=float,metavar='SECONDS',help='how long the shutter stays open. Stars leave trails as the ground turns')

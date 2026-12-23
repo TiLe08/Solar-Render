@@ -137,7 +137,7 @@ bodies/itokawa/body.json
 bodies/jupiter/body.json
 bodies/jupiter/scenes/between-decks.json
 bodies/jupiter/scenes/lightning.json
-bodies/jupiter/scenes/storm.json
+bodies/jupiter/scenes/storm-canyon.json
 bodies/mars/body.json
 bodies/mars/scenes/blue-sunset.json
 bodies/mars/scenes/default.json
@@ -151,6 +151,7 @@ bodies/moon/scenes/artemis.json
 bodies/neptune/body.json
 bodies/neptune/scenes/from-triton.json
 bodies/neptune/scenes/streaks.json
+bodies/neptune/scenes/sunset.json
 bodies/oberon/body.json
 bodies/phobos/body.json
 bodies/pluto/body.json
@@ -158,8 +159,8 @@ bodies/pluto/scenes/default.json
 bodies/rhea/body.json
 bodies/ryugu/body.json
 bodies/saturn/body.json
-bodies/saturn/scenes/billows.json
-bodies/saturn/scenes/under-the-rings.json
+bodies/saturn/scenes/golden-hall.json
+bodies/saturn/scenes/over-the-haze.json
 bodies/starter.json
 bodies/sun/arcade.hpp
 bodies/sun/body.json
@@ -172,7 +173,7 @@ bodies/triton/scenes/hili-neptune.json
 bodies/triton/scenes/voyager.json
 bodies/umbriel/body.json
 bodies/uranus/body.json
-bodies/uranus/scenes/methane-clouds.json
+bodies/uranus/scenes/methane-towers.json
 bodies/venus/body.json
 bodies/vesta/body.json
 data/apollo17.npz
@@ -474,6 +475,7 @@ library/clouds/quartz-veil.json
 library/clouds/saturn-billows.json
 library/clouds/saturn-deck.json
 library/clouds/saturn-haze.json
+library/clouds/saturn-storm.json
 library/clouds/stratocumulus.json
 library/clouds/stratus.json
 library/clouds/towering-cumulus.json

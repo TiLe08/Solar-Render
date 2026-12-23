@@ -683,12 +683,13 @@ def balance(a, strength=.14):
     return a*np.exp(strength*(np.log(.18)-base))[..., None].astype('f')
 
 
-def develop(a, seed, keep=.65, strange=False, shade=None, most=None):
+def develop(a, seed, keep=.65, strange=False, shade=None, most=None, exact=False):
     """Lens glare, film-like tone curve and a trace of sensor noise.
 
     keep is the share of the curve that works on brightness alone. More of it keeps deep orange from turning yellow.
     strange marks the light of another star. Its narrow reds would leave the range of any screen.
     shade opens the shadows and holds back the sky, from 0 (not at all) to about .6.
+    exact keeps the exposure as it is. Otherwise a dull picture is lifted a little.
     """
     a = np.maximum(a, 0)
     if most:  # During an eclipse, what is far too bright for the exposure keeps its hue in the glare.
@@ -710,7 +711,7 @@ def develop(a, seed, keep=.65, strange=False, shade=None, most=None):
     a = np.maximum(0, a@np.array([[1.05, 0, 0], [0, .87, 0], [-.05, .13, 1]], 'f'))
     a = balance(np.maximum(0, a*.985+wide*(.024 if strange else .015)), shade if shade is not None else .38 if strange else .14)
     y = a@np.array([.2126, .7152, .0722], 'f')
-    if np.median(y) > .03:
+    if np.median(y) > .03 and not exact:
         # A dull day still has something near white. Night stays dark.
         a = a*float(np.clip(1.3/np.percentile(y, 99.5), 1, 1.4))
     c, gray = 1.38, .18
