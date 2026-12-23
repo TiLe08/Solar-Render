@@ -64,6 +64,7 @@ bodies/earth/hadean/summit.cpp
 bodies/earth/hadean/summit.hpp
 bodies/earth/scenes/alpine-lake.json
 bodies/earth/scenes/anvil-storm.json
+bodies/earth/scenes/beach-surf.json
 bodies/earth/scenes/desert-thunderstorm.json
 bodies/earth/scenes/lightning-dusk.json
 bodies/earth/scenes/merrick-butte.json
@@ -324,6 +325,7 @@ engine/earth/main.cpp
 engine/earth/plants.hpp
 engine/earth/soil.hpp
 engine/earth/stones.hpp
+engine/earth/surf.hpp
 engine/exomoon.py
 engine/flight.py
 engine/flyby.py
@@ -491,6 +493,7 @@ library/exomoons/ember.json
 library/exomoons/scenes/ember-diamond.json
 library/exomoons/scenes/ember-eclipse.json
 library/exomoons/scenes/ember-night.json
+library/exomoons/scenes/ember-shore.json
 library/exomoons/scenes/ember-sunrise.json
 library/exomoons/scenes/ember-sunset.json
 library/gases/hot-sodium.json

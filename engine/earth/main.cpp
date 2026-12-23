@@ -133,7 +133,7 @@ V waveSlope(float x,float y,float foot,float &rest){
  return s;
 }
 float fresnel(float c){c=1-sat(c);return .02f+.98f*c*c*c*c*c;}
-struct Seen{float t=-1;V normal,albedo,soft;float ao=1;int kind=0;bool water=false;float gloss=0,rest=0,snow=0;}; // kind as in bvh::Tri, 4 ground.
+struct Seen{float t=-1;V normal,albedo,soft;float ao=1;int kind=0;bool water=false;float gloss=0,rest=0,snow=0,foam=0,wet=0;}; // kind as in bvh::Tri, 4 ground.
 float playa=0; // 1 on the bed of a dried salt lake.
 bool near2(V p){return p.x*p.x+p.y*p.y<9e6f;}
 // Crust in plates of one to two meters: height of the rim, how much rim, and a number for each plate.
@@ -141,6 +141,18 @@ V crust(float x,float y){
  x+=.22f*noise.fractal(x*.9f,y*.9f+7,3);y+=.22f*noise.fractal(x*.9f+31,y*.9f,3);x/=1.5f;y/=1.5f;int X=floor(x),Y=floor(y);float a=9,b=9,mark=0;V A{},B{};
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){uint32_t h=scramble(uint32_t(X+i)*73856093u^uint32_t(Y+j)*19349663u,17);V q{X+i+.1f+.8f*unit(h),Y+j+.1f+.8f*unit(scramble(h,3)),0};float d=sq(q.x-x)+sq(q.y-y);if(d<a){b=a;B=A;a=d;A=q;mark=unit(scramble(h,9));}else if(d<b){b=d;B=q;}}
  V g=B-A;float edge=(b-a)*.5f/max(.05f,g.len())*1.5f,rim=exp(-sq(edge/.055f))*(.55f+.9f*noise.fractal(x*3.1f,y*3.1f,3)+.3f);return {.045f*max(0.f,rim),max(0.f,rim),mark};
+}
+// Water near the shore: the baked wave, ripples on it, foam, and sand shining through where it is shallow.
+void surfAt(V p,V d,float foot,Seen &s){
+ const auto &sh=ground.shore;auto w=sh.at(p.x,p.y,1);float wide=foot/max(.05f,-d.z)*.5f;s.water=true;
+ V n=ground.normal(p.x,p.y,foot),r=waveSlope(p.x,p.y,max(wide,foot),s.rest);float calm=w.s<0?.12f:mix(.45f,1.f,sat(w.s/160));s.rest*=calm*calm;
+ float thick=sh.lace(p.x,p.y,w.foam,foot);
+ V slope{-n.x/n.z+r.x*calm,-n.y/n.z+r.y*calm,0};
+ if(thick>0){auto h=[&](float x,float y){return noise.fractal(x*7,y*7,4,.65f);};float e=.012f,c=h(p.x,p.y),k=.035f/e*sat(.05f/foot)*(.4f+w.roll);slope+=V{h(p.x+e,p.y)-c,h(p.x,p.y+e)-c,0}*(k*thick);}
+ s.normal=V{-slope.x,-slope.y,1}.unit();s.foam=thick;
+ // Light that enters shallow water comes back from the bed, and thin crests let some of it through.
+ float clear=exp(-2*w.depth/1.1f);V deep=ground.dry(p.x,p.y)*.0f+V{.007f,.020f,.026f},stirred=V{.045f,.050f,.040f}*(.25f+.75f*sat(w.foam*1.6f));
+ s.albedo=mix(mix(deep,stirred,step(220,20,w.s)),sh.beach*.42f,clear)+V{.004f,.020f,.017f}*w.crest;
 }
 bool look(V o,V d,float far,Seen &s,bool detail){
  float g=ground.find(o,d,far,detail?.004f:.3f,px*(detail?.8f:3));if(g==0&&!detail)g=1e-3f; // A mirrored ray that starts right in front of a bank.
@@ -173,7 +185,8 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  s.t=g;s.kind=4;V p=o+d*g;float foot=max(.0008f,g*px*.6f);
  Mix m=ground.cover(p.x,p.y);V c=ground.color(p.x,p.y);
  s.albedo=c;s.snow=ground.snowy(c);
- if(ground.isWater(p.x,p.y,m,c)&&ground.normal(p.x,p.y,6).z>.998f){ // A bank that the map calls water is no mirror.
+ if(ground.isWater(p.x,p.y,m,c)&&(ground.shore.on()||ground.normal(p.x,p.y,6).z>.998f)){ // A bank that the map calls water is no mirror.
+   if(float w;ground.wild(p.x,p.y,w)){surfAt(p,d,foot,s);return true;}
    s.water=true;s.normal=waveSlope(p.x,p.y,max(foot/max(.02f,-d.z)*.5f,foot),s.rest);s.normal=V{-s.normal.x,-s.normal.y,1}.unit();
    return true;
  }
@@ -202,6 +215,7 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  {
    float bare=sat(max(rock,hang)*(1-s.snow))*mix(.12f,1.f,step(.12f,.4f,slope));
    float stony=step(.10f,.38f,slope)*sat(1.2f*max(rock,1-m.forest-.5f*m.grass));
+   if(float w;ground.wild(p.x,p.y,w)){float k=1-ground.shore.dune(p.x,p.y,w);bare*=k;stony*=k;} // Sand has no beds.
    if(stony>0&&s.snow<.5f){
      // From above a wall is a few pixels, often in shadow and lit by blue sky. Its rock has the hue of the sunlit ground around it.
      V m{};float all=0;for(int k=0;k<10;k++){float a=k*2.4f,q=40+16*k;V v=ground.color(p.x+q*cos(a),p.y+q*sin(a));float w=sq(luma(v)*max(0.f,1-v.z/max(.01f,v.x)))+1e-9f;m+=v*w;all+=w;}
@@ -244,6 +258,7 @@ bool look(V o,V d,float far,Seen &s,bool detail){
    s.albedo=mix(s.albedo,(q.tone>1?mix(s.albedo,c,.35f):s.albedo)*q.tone,k);}
  float bump=mix(.13f,.05f,s.snow)*sq(sat(.02f/foot));
  s.normal=(n+grit+V{noise(p.x*53,p.y*53),noise(p.x*53+9,p.y*53+4),0}*bump+V{noise(p.x*11,p.y*11),noise(p.x*11+9,p.y*11+4),0}*(.10f*sq(sat(.08f/foot)))).unit();
+ if(float w;ground.wild(p.x,p.y,w)&&w<0){auto q=ground.shore.at(p.x,p.y,1);if(q.wet>0){s.wet=q.wet;s.normal=mix(s.normal,V{0,0,1},.7f*q.wet).unit();s.albedo=s.albedo*mix(1.f,.42f,step(0,.35f,q.wet));}}
  return true;
 }
 float shadowBias(float t){return .0015f+t*2.0f*px*.5f+t*2e-6f;}
@@ -260,7 +275,7 @@ vector<V> fallback(1);
 // Direct beam at a point: attenuation by clear air and by clouds.
 V beamAt(V p,const air::Source &s,float cloudTau){return atmosphere.beam(p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*ground.R),s.dir,s.power,p.x,p.y)*s.paint*exp(-cloudTau);}
 V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
- V p=o+d*s.t,col{};float bias=shadowBias(s.t);
+ V p=o+d*s.t,col{},under{};float bias=shadowBias(s.t);
  if(s.water){
    // One facet of the unresolved ripples per sample, seen by its share of the view.
    V n;for(int k=0;k<6;k++){float a=sqrt(-2*log(max(1e-6f,r()))*s.rest*.5f),b=6.2832f*r();n=(V{s.normal.x/s.normal.z+a*cos(b),s.normal.y/s.normal.z+a*sin(b),1}).unit();if(n.dot(d)<-.01f)break;}
@@ -280,6 +295,13 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
        float keep=exp(-t.t*(float(atmosphere.mie[5]+atmosphere.ray[5])));mirror=mix(dome.at({q.x,q.y,.02f}),c,keep);
      }}
    }
+   if(s.foam>0){
+     V white{},c2=V{.72f,.74f,.75f}*(.80f+.20f*s.foam),n=s.normal;
+     for(size_t k=0;k<sources.size();k++){V l=sunSample(sources[k],r);float a=.65f*max(0.f,n.dot(l))+.35f*max(0.f,.45f+.55f*n.dot(l))*.6f;V b=beamAt(p,sources[k],tau[k]);if(b.top()<=0||l.z<=0||blocked(p+V{0,0,bias+.02f},l))continue;white+=b*a;}
+     // Bubbles heap up in clumps with dark hollows between them, down to the size of a hand.
+     float fine=sat(.12f/(s.t*px)-.3f),heap=1+.85f*sat(.9f/(s.t*px)-.3f)*noise.fractal(p.x*1.9,p.y*1.9,3,.6f)+1.1f*fine*noise.fractal(p.x*11,p.y*11+5,3,.7f);
+     under=c2*(white+dome.on(n)*.92f)*clamp(heap,.30f,1.45f);
+   }
    col=mirror*F+s.albedo*.8f*dome.on({0,0,1})*(1-F);
    for(size_t k=0;k<sources.size();k++){
      V l=sources[k].dir,b=beamAt(p,sources[k],tau[k]);if(b.top()<=0||l.z<=0||blocked(p+V{0,0,bias+.02f},l))continue;
@@ -288,6 +310,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
      float pr=exp(-(sx*sx+sy*sy)/var)/(PI*var);
      col+=b*(PI*pr*fresnel(-h.dot(d))/(4*(max(0.f,-d.z)+.6f*sqrt(var))*sq(sq(h.z))));
    }
+   if(s.foam>0)col=mix(col,under,s.foam);
    return col;
  }
  V n=s.normal,out=p+n*bias;
@@ -341,8 +364,17 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
    sum=dome.on(n)+sum*(1.f/rays);
    col+=s.albedo*V{max(0.f,sum.x),max(0.f,sum.y),max(0.f,sum.z)};
  }else col+=s.albedo*dome.on(n)*open;
+ if(s.wet>0&&primary){ // Sand that a wave has just left is a dull mirror.
+   V m=(V{0,0,1}+ground.normal(p.x,p.y,.3f)*.6f+ball3(r)*mix(.10f,.012f,s.wet)+(n-V{0,0,1})*(.35f*(1-s.wet)+.03f)).unit();float c=max(.02f,-m.dot(d));V q=(d+m*(2*c)).unit();if(q.z<.01f)q=V{q.x,q.y,.01f}.unit();
+   float F=fresnel(c)*step(.02f,1.1f,s.wet+.25f*s.wet*noise.fractal(p.x*.7,p.y*.7,4));V back=dome.at(q);Seen t;
+   if(look(p+V{0,0,bias+.01f},q,20000,t,false)&&!t.water){V lit{};for(size_t k=0;k<sources.size();k++)lit+=beamAt(p,sources[k],tau[k])*max(0.f,t.normal.dot(sources[k].dir));back=t.albedo*(lit*.7f+dome.on(t.normal)*t.ao);}
+   for(size_t k=0;k<sources.size();k++){V l=sources[k].dir,h=(l-d).unit();float var=mix(.012f,.0009f,s.wet),e=(sq(h.x/h.z-m.x/m.z)+sq(h.y/h.z-m.y/m.z))/var;if(l.z>0&&e<12){V b=beamAt(p,sources[k],tau[k]);if(b.top()>0&&!blocked(p+V{0,0,bias+.02f},l))back+=b*(exp(-e)/(var*4*max(.05f,-d.z)));}}
+   col=col*(1-F)+back*F;
+ }
  return col;
 }
+// Salt and moving sand keep a beach bare. Nothing roots in the sea.
+bool grows(float x,float y){float s;if(!ground.wild(x,y,s)||s<-surf::Shore::WIDE)return true;return !ground.shore.sea(x,y,s)&&ground.shore.dune(x,y,s)<.35f+.3f*noise(x*.7,y*.7);}
 void plant(){
  Rng r{scramble(seed,5)};
  bool bare=num("leafless",0)>0;float needle=num("needle",.5),tallGrass=num("grass_height",.25),lushness=playa>.5f?0:num("grass",1),stones=num("stones",1),bed_share=num("stone_share",0);
@@ -355,7 +387,7 @@ void plant(){
    for(int i=0;i<SHRUBS;i++)forest.meshes.push_back(plants::shrub(scramble(seed,500+i),bare));
  }
  int firstTree=ROCKS+TUFTS,firstBroad=firstTree+CONIFERS,firstShrub=firstBroad+BROAD;
- auto add=[&](float x,float y,float wide,float tall,int mesh,V tint,float sink=0){
+ auto add=[&](float x,float y,float wide,float tall,int mesh,V tint,float sink=0){if(!grows(x,y))return;
    float a=6.2832f*r(),z=ground.height(x,y);if(hypot(x,y)<600&&!ground.rest(x,y,z))return;forest.copies.push_back({{x,y,z-sink},tint,cos(a),sin(a),wide,tall,mesh});};
  auto leafColor=[&](float x,float y,float boost){
    V c=ground.color(x,y);float l=luma(c),snow=ground.snowy(c);
@@ -473,9 +505,10 @@ void plantAlien(){
  #pragma omp parallel for schedule(dynamic,1)
  for(size_t i=0;i<make.size();i++)forest.meshes[i]=make[i]();
  const int many[]={TREE,TREE,FERN,ROSE,TURF,CUSHION,LITTER,LANTERN};float clear=num("clearing",4);double az=num("az",0)*PI/180,half=min(double(PI),num("hfov",60)*PI/360*1.2+.25);
- auto add=[&](float x,float y,int k,float wide,float tall,bool follow,float sink){
+ auto add=[&](float x,float y,int k,float wide,float tall,bool follow,float sink){if(!grows(x,y))return;
    float a=6.2832f*r(),tone=.65f+.8f*r();V c=alien.color*tone;float w=r();c=c*V{1+.35f*(w-.5f),1,1-.25f*(w-.5f)};if(r()<.07f)c=mix(c,V{.060f,.018f,.016f},.8f); // Young growth, not black yet.
-   bvh::Copy q{{x,y,ground.height(x,y)-sink},c,cos(a),sin(a),wide,tall,first[k]+int(r()*many[k])};
+   float z=ground.height(x,y);if(hypot(x,y)>20&&!ground.rest(x,y,z))return; // Not in the air before a broken wall.
+   bvh::Copy q{{x,y,z-sink},c,cos(a),sin(a),wide,tall,first[k]+int(r()*many[k])};
    if(follow){V n=ground.normal(x,y,.18f*wide);q.gx=clamp(-n.x/max(.3f,n.z),-1.f,1.f);q.gy=clamp(-n.y/max(.3f,n.z),-1.f,1.f);}
    forest.copies.push_back(q);};
  {auto &q=conf["chosen"];const float usual[]={9,7,.8f,.42f,.3f,.1f,1,.75f};for(size_t i=0;i+3<q.size();i+=4){int k=q[i];float s=q[i+3]/usual[k];add(q[i+1],q[i+2],k,s,s,k>2,k<2?.06f*s:.01f);}} // Plants that the scene puts in a place.
@@ -521,6 +554,11 @@ int main(int argc,char**argv){
  }
  ground.crumble=num("crumble",0);
  if(float rills=num("rills",0);rills>0)ground.cut=[rills](float x,float y,float sx,float sy,float cell){return rills*soil::gullies(x,y,sx,sy,cell,scramble(seed,41));};
+ if(num("surf",0)>0){
+   auto &q=ground.shore;q.noise=&noise;q.seed=scramble(seed,61);q.period=num("surf_period",9);q.time=num("surf_time",0);q.beach=vec("surf_sand",{.26f,.215f,.17f});q.land=[](float x,float y){return ground.raw(x,y);};
+   for(auto &d:ground.data)if(d.step<=10)q.add(d.n,d.step,d.z);
+   q.height=num("surf",0);if(!q.on())printf("surf_missing 1\n");
+ }
  ground.bake(num("cell",.012),num("grid",1025));
  far_=ground.reach;
  float base=ground.height(0,0);eye={0,0,base+float(num("eye",1.6))};

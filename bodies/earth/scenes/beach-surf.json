@@ -1,0 +1,32 @@
+{
+ "name": "beach-surf",
+ "landscape": "earth",
+ "lat": 22.17255,
+ "east": -159.6592,
+ "utc": "2026-06-20T01:30Z",
+ "camera": {
+  "az": 250,
+  "el": -2,
+  "hfov": 70
+ },
+ "eye": 4,
+ "weather": {
+  "clouds": [
+   {
+    "type": "cumulus",
+    "cover": 0.2
+   }
+  ],
+  "wind_m_s": 6,
+  "wind_from": 60
+ },
+ "surf": {
+  "height_m": 1.6,
+  "sand": [
+   0.42,
+   0.34,
+   0.24
+  ]
+ },
+ "seed": 5
+}

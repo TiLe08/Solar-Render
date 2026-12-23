@@ -8,6 +8,7 @@ python solar.py ember-sunrise --online                     # the same place in t
 python solar.py ember-night --online                       # lit by the full planet
 python solar.py ember-eclipse --online                     # the planet hides the star, its rim glows
 python solar.py ember-diamond --online                     # the star comes out again
+python solar.py ember-shore --online                       # evening on a beach, with breaking waves
 python solar.py ember-sunset --size 2560 1600 --online     # larger. Set "spp": 40 in a copy of the scene for a clean final
 ```
 
@@ -28,6 +29,7 @@ Start from `library/exomoons/scenes/ember-sunset.json`. It is an [Earth landscap
 | `plants` | plants at a chosen place: `type`, `at` [azimuth, meters], `height_m`. Types: `parasol`, `plume`, `fern`, `rosette`, `cushion`, `lantern` |
 | `grass`, `stone_share`, `cloud_seed` | amount of undergrowth, share of bare ground under stones, other clouds with the same plants |
 | `rills`, `crumble`, `shade` | depth of the gullies on slopes, roughness of loose soil, how far the camera opens the shadows |
+| `surf` | breaking waves at a shore, `{"height_m": 1.4}`, see [earth.md](earth.md) |
 | `crop`, `exposure` | render only a part of the frame, as shares [left, top, right, bottom], at the exposure of another picture. The cheap way to check details at full size |
 
 The phase of the planet follows from the place. In the evening the star is in the west, so a place at 45 degrees east shows a crescent about 45 degrees from the setting star. Near 0 east the planet is half lit and overhead. Never paint a full planet next to the star.
