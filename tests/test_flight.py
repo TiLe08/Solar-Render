@@ -86,8 +86,9 @@ class Flight(unittest.TestCase):
         lux = {}
         for name in ('saturn', 'hd-189733-b'):
             with tempfile.TemporaryDirectory() as d:
-                far = dict(utc='2026-12-24T01:06Z') if name == 'saturn' else {}
+                far = dict(light=[11, 266]) if name == 'saturn' else {}
                 q = flight.resolve(dict(flight=name, lat=-28, east=30, real_light=True, width=96, height=54, spp=1, **far))
+                q['sun']['distance_au'] = q['sun']['distance_au'] or 9.4  # By hand, so the test needs no ephemeris.
                 m = flight.draw(q, Path(d)/'image.png')
                 lux[name] = m['real_light']['sunlight_lux']
                 auto, camera, eye = (np.asarray(Image.open(Path(d)/(k+'.png')), float).mean() for k in ('image', 'camera', 'eye'))
