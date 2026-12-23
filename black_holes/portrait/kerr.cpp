@@ -24,6 +24,20 @@ double noise(double x,double y,double z){
 int W,H,spp,kind;double spin,dist,mu0,px,inner,outer,thick,depth,rough,wound,slope;uint32_t seed;
 vector<float> heat;double heatLast; // Temperature by radius, even steps of ln r from the inner edge.
 vector<float> color;int colors;double coldest,hottest; // Light of a black body, even steps of ln T.
+// Two streams along the axis, thrown out at nearly the speed of light. Most of their light comes from a sheath at the edge.
+struct Jet{double wide=0,flare,reach,power,slope,speed,edge,spiral;V color;
+ double width(double z)const{return wide*pow(z/10,flare);}
+ // Light per length at a place, for light that leaves in direction d.
+ V at(V x,V d)const{
+   double z=abs(x.z),round=hypot(x.x,x.y);if(z<1.2||z>reach)return {};double w=width(z),q=(round/w-1)/edge;if(q>4)return {};
+   double sheath=exp(-.5*q*q)+(round<w?.10:0),ls=log(z),turn=spiral*ls,cx=round>1e-9?x.x/round:1,sx=round>1e-9?x.y/round:0,c=cos(turn),s=sin(turn),A=c*cx+s*sx,B=c*sx-s*cx,side=x.z>0?0:31;
+   double knots=noise(A*1.6+9,B*1.6+9,ls*2.2+side)*1.1+noise(A*4+20,B*4+20,ls*5+side)*.9+noise(A*9+40,B*9+40,ls*11+side)*.7+noise(A*19+5,B*19+5,ls*20+side)*.5;
+   double beta=speed*(1-.8*exp(-z/60.)),up=(x.z>0?1:-1)*d.z,shift=sqrt(1-beta*beta)/(1-beta*up);
+   double fade=min(1.,(z-1.2)/2.5)*sat01((reach-z)/(.35*reach));
+   return color*(power*sheath*exp(1.15*knots)*pow(z/10,-slope)*pow(shift,2.7)*fade);
+ }
+ static double sat01(double x){return x<0?0:x>1?1:x;}
+} jet;
 struct Glow{int w=0,h=0;vector<float> a;V at(V d)const{ // Light of the sky by direction, z up in the frame of the hole.
   double u=(atan2(d.y,d.x)/(2*M_PI)+1)*w-.5,v=clamp((asin(clamp(d.z,-1.,1.))/M_PI+.5)*h-.5,0.,h-1.001);int i=u,j=v;u-=i;v-=j;
   auto g=[&](int p,int q){const float *c=&a[(size_t(q)*w+p%w)*3];return V{c[0],c[1],c[2]};};return (g(i,j)*(1-u)+g(i+1,j)*u)*(1-v)+(g(i,j+1)*(1-u)+g(i+1,j+1)*u)*v;}} glow;
@@ -51,6 +65,8 @@ Ray trace(V n,uint32_t s){
      if(gas)step=min(step,.30*hm*(1+far)/r);
      else if(r<outer*1.3&&dm*m<0)step=min(step,max(.12*hm,(abs(m)-3.8*hm)*.8)/max(1e-9,abs(dm))); // Do not jump over the disk.
    }else if(kind==2&&r<outer)step=min(step,.05/ r*max(1.,r*.25));
+   if(jet.wide>0&&r<jet.reach*1.1){ // Fine steps where the ray is close to a stream.
+     double z=max(1.,abs(m)*r),w=jet.width(z),away=r*sqrt(max(0.,1-m*m))-w*(1+3*jet.edge),fine=max(w*min(.2,.6*jet.edge),.6*away);step=min(step,fine/(r*r)*(.7+.6*rnd(s+i*7919u)));}
    if(first&&gas)step*=shake;
    first=false;
    double h=step;
@@ -61,6 +77,12 @@ Ray trace(V n,uint32_t s){
    if(un>0&&um>0&&1/un>horizon*1.0005){double t0=turn(u),t1=turn(um);mid+=h*(t0+t1)/4;phi+=h*(t0+4*t1+turn(un))/6;}
    du+=h*(k1+2*k2+2*k3+k4)/6;p=(p+(v+v2*2+v3*2+v4)*(h/6)).unit();v=v+(q1+q2*2+q3*2+q4)*(h/6);u=un;
    if(u>0&&1/u<=horizon*1.002){out.fell=true;break;}
+   if(jet.wide>0&&um>0&&1/um<jet.reach*1.1&&1/um>1.05*horizon){
+     double R=1/um,way=(R*R+a*a*mm*mm)*h;V x{(cos(mid)*pm.x-sin(mid)*pm.y)*R,(sin(mid)*pm.x+cos(mid)*pm.y)*R,mm*R};
+     // Backward along the ray the radius changes by -du/u^2 and the direction by v. The light itself goes the other way.
+     V o=pm*(-(du)*R*R)+v*R;double turned=turn(um)*R;o.x+=-pm.y*turned;o.y+=pm.x*turned;V d{cos(mid)*o.x-sin(mid)*o.y,sin(mid)*o.x+cos(mid)*o.y,o.z};d=d.unit()*-1;
+     sum=sum+jet.at(x,d)*(way*sq(max(0.,1-2/R))*open);
+   }
    if(gas&&um>0){
      double R=1/um,M=mm,way=(R*R+a*a*M*M)*h,z=M/hm; // Length as a slowly moving observer sees it.
      double omega=1/(pow(R,1.5)+a),gtt=-(1-2/R),gtp=-2*a/R,gpp=R*R+a*a+2*a*a/R,norm=-(gtt+2*gtp*omega+gpp*omega*omega);
@@ -73,7 +95,7 @@ Ray trace(V n,uint32_t s){
          if(tau>1e-6){double T=temperature(R)*shift*exp(.16*rough*(e+.6*n2));double t=exp(-tau);sum=sum+shine(T)*(open*(1-t));open*=t;}
        }else if(kind==2){
          double e=noise(cx*2+9,sx*2+9,lr*4+M)+.6*noise(cx*5+20,sx*5+20,lr*10+M*2);
-         double rho=exp(-.5*z*z)*pow(R/5,-slope)*exp(rough*e)*min(1.,sq((R-horizon)/1.2)); // Transparent gas, light per length times the cube of the shift.
+         double rho=exp(-.5*z*z)*pow(R/5,-slope)*exp(rough*e)*min(1.,sq((R-horizon)/1.2))*(jet.wide>0?clamp(1.6*(outer/R-1),0.,1.):1); // Transparent gas, light per length times the cube of the shift.
          sum=sum+V{1,1,1}*(rho*way*sq(shift)*shift*.01);
        }
      }
@@ -94,7 +116,7 @@ struct Star{V d,c;};
 int main(int argc,char **argv){
  if(argc!=4)return 2;
  double roll,east,up;int stars,n,gw,gh;
- cin>>W>>H>>spp>>kind>>spin>>dist>>mu0>>px>>roll>>east>>up>>inner>>outer>>thick>>depth>>rough>>wound>>slope>>seed>>n>>colors>>coldest>>hottest>>stars>>gw>>gh;
+ cin>>W>>H>>spp>>kind>>spin>>dist>>mu0>>px>>roll>>east>>up>>inner>>outer>>thick>>depth>>rough>>wound>>slope>>seed>>n>>colors>>coldest>>hottest>>stars>>gw>>gh>>jet.wide>>jet.flare>>jet.reach>>jet.power>>jet.slope>>jet.speed>>jet.edge>>jet.spiral>>jet.color.x>>jet.color.y>>jet.color.z;
  if(!cin)return 3;
  FILE *f=fopen(argv[1],"rb");if(!f)return 4;
  auto load=[&](vector<float>&v,size_t k){v.resize(k);if(k&&fread(v.data(),4,k,f)!=k){fprintf(stderr,"short input\n");exit(5);}};

@@ -2,6 +2,7 @@
 #pragma once
 #include "../rock/relief.hpp"
 #include "../weather/core.hpp"
+#include "snow.hpp"
 #include <functional>
 namespace land{
 enum{TREES=10,SHRUB=20,GRASS=30,CROP=40,BUILT=50,BARE=60,SNOW=70,WATER=80,WETLAND=90,MANGROVE=95,MOSS=100};
@@ -11,6 +12,8 @@ struct Level{int n;float step,half;vector<float> z;vector<vector<float>> top;vec
 struct Ground{
  vector<Data> data;vector<Level> levels;const Noise *noise=nullptr;
  double R=7400000;float rough=1,reach=0,snowfall=0,fine=30,crumble=0; // crumble: more relief below half a meter, for loose soil.
+ bool frozen=false; // Lakes carry ice and snow.
+ float winter=0;snow::Field drifts; // winter: how much of the land lies under snow, from 0 to 1.
  std::function<float(float,float,float,float,float)> cut; // Gullies by place, slope and grid step.
  // Coarser data take over near the edge of each grid.
  template<class F> auto pick(float x,float y,F f)const{
@@ -113,7 +116,7 @@ struct Ground{
    float h=rock::beds(at(x+wx/wide*out,y+wy/wide*out),x,y,std::min(slope,.95f)*rock::ease(1.5f,1.f,slope),cell,stone);
    return mix(z,h,stony);
  }
- bool isWater(float x,float y,const Mix &m,V c)const{return m.water>.5f&&snowy(c)<.5f&&luma(c)<.3f;}
+ bool isWater(float x,float y,const Mix &m,V c)const{return !(frozen&&raw(x,y)>2)&&m.water>.5f&&snowy(c)<.5f&&luma(c)<.3f;}
  void bake(float first,int n){
    for(auto &d:data)if(d.step<=REACH)bounds(d);
    double far=data.back().half()*.96;
@@ -141,6 +144,10 @@ struct Ground{
          if(l.step*2.4f<fine*1.1f){
            Mix m=cover(x,y);V c=color(x,y);float dry=isWater(x,y,m,c)?0:step(.5f,.12f,m.water);
            if(dry>0)z+=dry*relief(x,y,z,slope,m,std::max(snowy(c),snowfall),l.step);
+         }
+         if(winter>0&&l.step<1.5f){
+           Mix m=cover(x,y);V c=color(x,y);float lies=isWater(x,y,m,c)?0:std::max({step(.28f,.52f,luma(c)),m.forest,snowfall})*step(1.f,.6f,slope);
+           if(lies>0)z+=lies*drifts.height(x,y,sat(1.4f*m.forest),l.step);
          }
          z-=float((double(x)*x+double(y)*y)/(2*R));
          if(outer&&r>.9f)z=mix(z,sample(levels[k+1],x,y),smooth((r-.9f)*10));

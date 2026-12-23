@@ -11,7 +11,7 @@ import urllib.parse
 import numpy as np
 from PIL import Image, PngImagePlugin
 
-from engine import imaging, plume
+from engine import imaging, ovals, plume
 from observations.remote import Offline
 from observations.sky import API, ROOT, NoReply, ask
 
@@ -91,11 +91,13 @@ def stationed(spec, online):
 
 
 def resolve(spec, online=False):
-    allowed = {'body','center','utc','table','map','color','exposure','hfov','from','plumes','look','shine'}
+    allowed = {'body','center','utc','table','map','color','exposure','hfov','from','plumes','look','shine','aurora'}
     if set(spec)-allowed:
         raise ValueError('Unknown flyby settings: '+str(sorted(set(spec)-allowed)))
     for k in spec.get('plumes', []):
         plume.check(k, spec['body'])
+    if 'aurora' in spec:
+        ovals.check(spec['aurora'], spec['body'])
     if 'from' in spec:
         return stationed(spec, online)
     target, center = spec['body'], spec['center']
@@ -199,6 +201,59 @@ def sample(raster, west, lon, lat):
     return (1-v)*row(j)+v*row(np.minimum(j+1,h-1))
 
 
+def rings(info, origin, d, light, axes):
+    """Rings of a planet along rays from outside: their light, and the share of what lies behind that passes. Also the distance."""
+    r = info['rings_seen']
+    edge, tau, bright = (np.array(r[k], float) for k in ('edges_km', 'optical_depth', 'reflects'))
+    with np.errstate(divide='ignore', invalid='ignore'):
+        t = np.where(abs(d[..., 2]) > 1e-9, -origin[..., 2]/d[..., 2], -1.)
+        p = origin+d*t[..., None]
+        far = np.hypot(p[..., 0], p[..., 1])
+        k = np.clip(np.searchsorted(edge, far)-1, 0, len(tau)-1)
+        # Many fine ringlets, invented in place, inside the measured regions.
+        fine = np.random.default_rng(5).normal(0, 1, 1800)
+        fine = np.interp(far, np.linspace(edge[0], edge[-1], 1800), np.convolve(fine, [.1, .2, .4, .2, .1], 'same'))
+        slant = abs(d[..., 2])/np.linalg.norm(d, axis=-1)
+        depth = tau[k]*np.exp(.6*fine)
+        cover = (1-np.exp(-depth/np.maximum(.02, slant)))*((t > 0) & (far > edge[0]) & (far < edge[-1]))
+        same = light[2]*origin[..., 2] > 0
+        # From the unlit side only what trickles through the rings is seen, most where they are thin.
+        glow = bright[k]*abs(light[2])**.25*np.where(same, 1, .5*np.exp(-depth*1.2)+.02)
+        # Shadow of the planet: does the way to the Sun meet the spheroid?
+        inv = 1/np.square(axes)
+        a, b, c = light@(light*inv), p@(light*inv), (p*p*inv).sum(-1)-1
+        dark = (b < 0) & (b*b-a*c > 0)
+    return np.nan_to_num(cover*glow*~dark)[..., None]*np.array(r['color']), 1-np.nan_to_num(cover), t
+
+
+def night(spec, model, frame, axes, width, light):
+    """Stars and Milky Way behind a planet, with a mask of what hides them, in the unit of a white card in sunlight."""
+    from observations import ephemeris, stars
+    e, et = ephemeris.shared(True), ephemeris.seconds(spec['utc'])
+    far = np.linalg.norm(e.state(spec['body'], et)[0]-e.state(10, et)[0])/ephemeris.AU
+    c = stars.catalog()
+    u = c['position']@e.frame(spec['body'], et).T
+    forward, right, up = axes
+    z = u@forward
+    x, y = u@right, u@up
+    w = len(frame)
+    px = width/w
+    ok = z > .05
+    i, j = np.full(len(u), -9.), np.full(len(u), -9.)
+    i[ok], j[ok] = x[ok]/z[ok]/px+w/2, w/2-y[ok]/z[ok]/px
+    ok &= (i > 2) & (j > 2) & (i < w-3) & (j < w-3)
+    glow = 10**(-.4*(c['magnitude'][ok]-stars.SUN))*np.pi*far**2/(px*px*z[ok]**3)
+    rgb = stars.tint(c['color'][ok])*glow[:, None]
+    out = np.zeros_like(frame)
+    i, j = i[ok], j[ok]
+    I, J = np.floor(i).astype(int), np.floor(j).astype(int)
+    spots = [(a, b, np.exp(-((I+a+.5-i)**2+(J+b+.5-j)**2)/.42)) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+    total = sum(s for _, _, s in spots)
+    for a, b, s in spots:
+        np.add.at(out, (J+b, I+a), rgb*(s/total)[:, None])
+    return out
+
+
 def render(spec, model, width, final, out):
     """Ray intersection with a finite-distance spheroid, in blocks of scanlines."""
     axes=model['axes_km']
@@ -232,7 +287,14 @@ def render(spec, model, width, final, out):
         with np.load(ROOT/'data'/(spec['map']+'.npz')) as pack:
             albedo=pack['albedo']
     frame=np.zeros((width,width,3),'f')
+    clear=np.ones((width,width),'f')  # Share of the sky behind that is seen.
+    info=None
+    if spec.get('map')=='atlas':
+        from observations import atlas
+        info=atlas.bodies()[spec['body']]
+    ringed=bool(info and 'rings_seen' in info)
     side=2 if final else 1
+    if spec.get('map')=='atlas' and spec['body']==699:side=3  # Rings are finer than a pixel.
     counts=[0,0]
     for start in range(0,width,48):
         block=frame[start:start+48]
@@ -245,6 +307,14 @@ def render(spec, model, width, final, out):
                 b=d@(origin*inv)
                 disc=b*b-a*c
                 hit=(disc>=0)&(b<0)
+                if ringed:
+                    glow,passes,at=rings(info,origin,d,light,axes)
+                    near=np.where(hit,c/(-b+np.sqrt(np.maximum(disc,0))),np.inf)
+                    front=at<near
+                    block+=glow*(front[...,None]*spec.get('exposure',1)/side**2)
+                    passes=np.where(front,passes,1)
+                else:passes=np.ones(hit.shape)
+                clear[start:start+48]-=((1-passes*~hit)/side**2).astype('f')
                 if not hit.any():
                     continue
                 t=c/(-b[hit]+np.sqrt(disc[hit]))
@@ -260,7 +330,10 @@ def render(spec, model, width, final, out):
                 if 'shine' in spec:
                     # Light of the planet on the night side, from longitude 0 of a moon that always shows it one face.
                     mu=mu+spec['shine']*np.maximum(0,n[:,0]/np.linalg.norm(n,axis=1))
-                block[hit]+=color*mu[:,None]*(spec.get('exposure',1)/side**2)
+                if ringed:
+                    # The rings throw their shadow on the clouds.
+                    mu=mu*rings(info,p,np.broadcast_to(light,p.shape),light,axes)[1] if abs(light[2])>.005 else mu
+                block[hit]+=color*(mu*passes[hit])[:,None]*(spec.get('exposure',1)/side**2)
                 counts[0]+=int(hit.sum())
                 counts[1]+=int((mu>0).sum())
     if not counts[0]:
@@ -270,9 +343,28 @@ def render(spec, model, width, final, out):
             return vector(v[1], v[0], [1, 1, 1])
         glow, through = plume.march(spec['plumes'], spec['body'], where, origin, (-direction, right, up), light, scale*width, width, width, 72, 4 if final else 2)
         frame = (frame*through[..., None]+glow*spec.get('exposure', 1)).astype('f')
+    shown = None
+    if 'aurora' in spec:
+        q = ovals.check(spec['aurora'], spec['body'])
+        shine = ovals.paint(q, model, spec['utc'], origin, (-direction, right, up), scale*width, width, online=True, spp=4 if final else 2)
+        weigh = np.array([.2126, .7152, .0722])
+        if q['light'] == 'visible':
+            # Far too faint beside sunlit clouds, so the exposure belongs to the aurora alone.
+            top = float(np.percentile((shine@weigh)[shine.any(2)], 97)) if shine.any() else 0
+            if not top:
+                raise ValueError('No aurora in the frame. Move the camera or change look')
+            much = spec.get('exposure', 1)*.32/top
+            sky = night(spec, model, frame, (-direction, right, up), scale*width, light)*much
+            sky /= 1+sky.max(2, keepdims=True)/1.5  # Bright stars keep their order instead of all ending as white squares.
+            frame = (frame/spec.get('exposure', 1)+shine)*much+sky*clear[..., None]
+        else:
+            much = 1.
+            frame = frame+shine
+        frame = np.minimum(frame, 60).astype('f')
+        shown = dict(q, preset=ovals.preset(q['name'])['title'], exposure_gain=much, **ovals.places(q['name'], model, spec['utc'], True))
     meta=PngImagePlugin.PngInfo()
     meta.add_text('Description','Numerical reconstruction. Apparent Horizons subpoints, north up.')
     Image.fromarray(imaging.develop(frame,72)).save(out/'flyby.png',pnginfo=meta)
-    return dict(observer=model, settings=spec, disk_samples=counts[0], lit_samples=counts[1],
-                assumptions='Projected body north up. Lambert reflectance, no relief, atmosphere, rings, '
-                            'cast shadows, other bodies or instrument attitude. Plumes, if any, follow library/plumes. No absolute calibration.')
+    return dict(observer=model, settings=spec, disk_samples=counts[0], lit_samples=counts[1], aurora=shown,
+                assumptions='Projected body north up. Lambert reflectance, no relief or atmosphere. Rings only where body.json has rings_seen. No '
+                            'cast shadows of moons, other bodies or instrument attitude. Plumes, if any, follow library/plumes. No absolute calibration.')

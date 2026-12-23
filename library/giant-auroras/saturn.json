@@ -1,0 +1,68 @@
+{
+ "title": "Aurora of Saturn, curtains more than 1000 km high",
+ "words": "saturn cassini night limb red purple curtain",
+ "body": 699,
+ "oval": {
+  "north": [
+   75.0,
+   0.0,
+   1.1
+  ],
+  "south": [
+   -73.0,
+   0.0,
+   1.3
+  ]
+ },
+ "bottom_km": 300,
+ "scale_km": 420,
+ "haze_scale_km": 700,
+ "brightness_kr": 60,
+ "width_km": 260,
+ "low_rgb": [
+  1.0,
+  0.34,
+  0.46
+ ],
+ "high_rgb": [
+  0.58,
+  0.22,
+  0.86
+ ],
+ "ultraviolet_rgb": [
+  0.16,
+  0.5,
+  1.0
+ ],
+ "moons": {},
+ "arcs": [
+  [
+   0,
+   1.0,
+   0.7
+  ],
+  [
+   2.4,
+   0.45,
+   0.8
+  ],
+  [
+   1.1,
+   0.18,
+   1.8
+  ],
+  [
+   -1.4,
+   0.12,
+   2.0
+  ]
+ ],
+ "source": {
+  "credit": "Color, height, latitude and brightness: Dyudina et al. 2016, Icarus 263, 32, from Cassini images",
+  "url": "https://arxiv.org/abs/1506.00664"
+ },
+ "assumptions": [
+  "Rays, patches and brightness along the oval are random, not a record of this minute",
+  "How the light fades with height is fitted by eye to the reported heights of 300 to 1500 km"
+ ]
+}

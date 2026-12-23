@@ -407,6 +407,49 @@ def lit_color(c, level, ok):
     return blend(c, level['rgb'].astype('f')*(1-share)+np.array([.72, .74, .77], 'f')*share, dark, level['step'])
 
 
+def winter(c, level, ok):
+    """Snow on the ground in winter: repair what clouds, mountain shadow and thin haze did to the colors of a pass.
+
+    A pixel that no pass saw would otherwise show summer ground between snowy neighbors. It takes the share of snow that
+    the seen ground of the same kind around it has. Returns the colors and the share of land under snow.
+    """
+    weigh = np.array([.2126, .7152, .0722], 'f')
+    y = c@weigh
+    # In shadow only the blue sky lights the snow, so it looks blue. Water and rock are darker.
+    snow = (y > .30) & (c.min(-1) > np.where(c[..., 2] > c[..., 0], .35, .55)*c.max(-1)) & (c[..., 2] > .85*c[..., 0])
+    # The cover map takes some haze over the sea for land.
+    sea = (level['z'] <= .3) & (y < .4) & ok & ~snow
+    land = (level['cover'] != WATER) & ~sea
+    seen = ok & land
+    share = float((snow & seen).sum()/max(1, seen.sum()))
+    if share < .35 or seen.mean() < .02:
+        return c, share if seen.mean() >= .02 else 0.
+    white = np.array([.83, .84, .86], 'f')
+    blue = np.clip((c[..., 2]/np.maximum(c[..., 0], 1e-3)-1.06)/.22, 0, 1)*(snow & ok)
+    even = np.clip(y/np.maximum(box(y, max(2, round(60/level['step']))), .02), .7, 1.15)[..., None]
+    c = c*(1-blue[..., None])+white*even*blue[..., None]
+    # The same for ground that no pass saw, apart for woods and open land.
+    hidden = land & ~ok
+    if hidden.any():
+        gy, gx = np.gradient(box(level['z'].astype('f'), max(1, round(10/level['step']))), level['step'])
+        lies = np.clip((1.1-np.hypot(gx, gy))/.45, 0, 1)
+        guess = np.full(y.shape, share, 'f')
+        for r in (3000, 700):
+            r = max(3, round(r/level['step']))
+            for kind in (level['cover'] == FOREST, level['cover'] != FOREST):
+                n = box((seen & kind).astype('f'), r)
+                near = box((seen & kind & snow).astype('f'), r)/np.maximum(n, 1e-4)
+                w = np.clip(n/.03, 0, 1)
+                guess = np.where(kind, guess*(1-w)+near*w, guess)
+        part = (guess*lies)[..., None]
+        c = blend(c, level['rgb'].astype('f')*(1-part)*.8+white*part, hidden, level['step'])
+    # Haze over open water passes for land. Frozen lakes are white and stay.
+    murky = ~land & (y > .07) & ~(snow & (y > .45))
+    level['cover'] = np.where(sea, WATER, level['cover']).astype('u1')
+    c = np.where(murky[..., None], np.array([.022, .036, .045], 'f'), c)
+    return c, share
+
+
 def season(levels, lat, east, utc, online=False):
     """Replace the yearly mean color by satellite passes near the date. Returns what was used.
 
@@ -428,7 +471,10 @@ def season(levels, lat, east, utc, online=False):
         for i in (1, 2, 3):
             c = f[f'c{i}'].astype('f')
             ok = np.isfinite(c[..., 0])
-            levels[i]['rgb'] = np.where(ok[..., None], lit_color(fill_color(np.nan_to_num(c)), levels[i], ok), levels[i]['rgb']).astype('f2')
+            c = np.where(ok[..., None], lit_color(fill_color(np.nan_to_num(c)), levels[i], ok), levels[i]['rgb'])
+            c, share = winter(c, levels[i], ok)
+            record.setdefault('snow', []).append(round(share, 3))
+            levels[i]['rgb'] = c.astype('f2')
     n = SIZE//2
     q = (np.mgrid[-n:n+1, -n:n+1]*STEPS[0]/STEPS[1])+n
     levels[0]['rgb'] = bilinear(levels[1]['rgb'].astype('f'), q[0], q[1]).astype('f2')

@@ -33,6 +33,7 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 | `models` | library models, as in [ground-scenes.md](ground-scenes.md) |
 | `eye` | camera height in m, 1.6 if absent |
 | `aod` | haze, optical depth at 550 nm. 0.05 is crisp, 0.4 is thick |
+| `winter`, `snow_load` | snow on the ground, and how much of it lies on the trees, from 0 to 1. Both are chosen from date, snow depth, temperature and wind |
 | `snowfall`, `leafless`, `needle`, `tree_height` | fresh snow, bare branches and share of conifers from 0 to 1, height in m |
 | `grass`, `grass_height`, `stones`, `roughness`, `clearing` | amount and size of the modeled detail, and the free radius around the camera |
 | `massive` | 1 for thick sandstone or granite that breaks along tall upright joints, 0 for thin-bedded rock. If absent, 1 in bare dry land and 0.35 elsewhere |
@@ -63,7 +64,7 @@ Slopes that lay in mountain shadow during a satellite pass have no usable color.
 - **Plants.** Crown shape, species, grass and shrubs. Conifer share follows the vegetation type of ERA5, latitude and altitude.
 - **Haze.** Clean background air that swells with humidity, desert dust over desert. Smoke, smog and Saharan outbreaks are not known. Set `aod`.
 - **Waves.** Slopes from wind speed after Cox and Munk (1954). No surf, swell or tide.
-- **Snow.** From the satellite color if a pass was usable, otherwise from ERA5 snow depth.
+- **Snow.** From the satellite color if a pass was usable, otherwise from ERA5 snow depth. Places that clouds hid in winter take the share of snow that their neighbors with the same forest and slope show. Drifts, wind ripples and hollows around trees are invented. How much snow lies on the trees is a guess from temperature and wind.
 
 ## Physics
 

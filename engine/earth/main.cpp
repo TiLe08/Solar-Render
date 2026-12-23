@@ -134,6 +134,7 @@ V waveSlope(float x,float y,float foot,float &rest){
 }
 float fresnel(float c){c=1-sat(c);return .02f+.98f*c*c*c*c*c;}
 struct Seen{float t=-1;V normal,albedo,soft;float ao=1;int kind=0;bool water=false;float gloss=0,rest=0,snow=0;}; // kind as in bvh::Tri, 4 ground.
+float burden=0,treeReach=0; // Snow on the plants, and how far trees are drawn one by one.
 float playa=0; // 1 on the bed of a dried salt lake.
 bool near2(V p){return p.x*p.x+p.y*p.y<9e6f;}
 // Crust in plates of one to two meters: height of the rim, how much rim, and a number for each plate.
@@ -157,7 +158,7 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  if(h.copy>=0){
    const auto &c=forest.copies[h.copy];const auto &q=forest.meshes[c.mesh].tri[h.tri];
    s.t=t;V n=bvh::Forest::normal(c,q.u.cross(q.v));if(n.dot(d)>0)n=-n;
-   s.normal=n;s.soft=q.soft.dot(q.soft)>0?bvh::Forest::normal(c,q.soft):n;s.albedo=q.kind==2||q.kind==flora::DEAD||q.kind==flora::BULB?q.color:q.color*c.tint;s.ao=q.ao;s.kind=q.kind;s.gloss=q.gloss;
+   s.normal=n;s.soft=q.soft.dot(q.soft)>0?bvh::Forest::normal(c,q.soft):n;s.albedo=q.kind==2||q.kind==flora::DEAD||q.kind==flora::BULB?q.color:q.kind==plants::PAD?snow::WHITE:q.color*c.tint;s.ao=q.ao;if(q.kind==plants::PAD)s.snow=1;s.kind=q.kind;s.gloss=q.gloss;
    if(q.bent>=0){ // Curved leaf or stem.
      V l=forest.meshes[c.mesh].curved(q,bvh::Forest::local(c,o-c.at),bvh::Forest::local(c,d)),flat=n;n=bvh::Forest::normal(c,l);if(n.dot(flat)<0)n=-n;if(n.dot(d)>-.01f)n=(n-d*(n.dot(d)+.01f)).unit();
      s.normal=n;V up=bvh::Forest::normal(c,q.soft);s.soft=n;(void)up;
@@ -165,6 +166,7 @@ bool look(V o,V d,float far,Seen &s,bool detail){
    }
    if(q.kind==3&&detail){
      V p=o+d*t;float e=noise.fractal(p.x*9+p.z*5,p.y*9-p.z*7,4,.6f),f=noise.fractal(p.x*60+p.z*31,p.y*60-p.z*43,3,.7f);
+     if(float lies=ground.winter*step(.55f,.80f,n.z+.25f*noise.fractal(p.x*3,p.y*3,3));lies>0){s.albedo=mix(s.albedo,snow::WHITE,lies);s.snow=lies;e*=1-lies;f*=1-lies;}
      s.normal=s.soft=(n+V{f,noise(p.y*70,p.z*70+p.x*20),.5f*e}*.16f).unit();s.albedo=s.albedo*(1+.30f*e+.22f*f);
    }
    return true;
@@ -180,6 +182,15 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  V n=ground.normal(p.x,p.y,foot);
  land::Ground::Wall wall=ground.wall(p.x,p.y);if(!wall.plain())n=mix(n,ground.wallNormal(p,max(.004f,g*px*.8f),wall),sat(max(wall.steep,wall.apron)*4)).unit();
  s.normal=n;s.soft=n;
+ if(ground.winter>0){ // A satellite pixel blends white snow with dark rock, heath and trees. Pull them apart again.
+   float l=luma(c),low=min({c.x,c.y,c.z})/max(.01f,c.top()),part=sat((l-.13f)/.47f)*step(.50f,.68f,low),steep=1-ground.normal(p.x,p.y,max(6.f,foot)).z;
+   if(g<treeReach)part=max(part,step(.3f,.6f,m.forest)*(1-.8f*step(.12f,.3f,steep)));
+   if(part>.02f){
+     float grain=.5f+.42f*(noise.fractal(p.x*.09f+4,p.y*.09f,3,.6f)*sat(8/foot)+.8f*noise.fractal(p.x*.75f,p.y*.75f+9,3,.6f)*sat(1.2f/foot)),limit=clamp(grain+1.6f*(steep-.12f),.02f,.97f),sharp=sat(5/foot);
+     float lies=mix(part,step(limit-.10f,limit+.10f,part),sharp);if(part>.93f)lies=1;
+     V rock=V{.120f,.106f,.092f}*(1+.35f*noise.fractal(p.x*.3f,p.y*.3f,3));c=mix(rock,snow::WHITE*clamp(.80f+.25f*l,.85f,1.02f),lies);s.albedo=c;s.snow=lies;
+   }
+ }
  V wide=foot<4?ground.normal(p.x,p.y,4):n;float slope=sqrt(1-wide.z*wide.z)/max(.05f,wide.z),high=p.z+(p.x*p.x+p.y*p.y)*(.5f/float(ground.R));
  V bend{};float hang=step(.45f,.95f,slope),rock=max(m.bare+.5f*m.moss,s.snow*hang);
  if(detail){
@@ -223,7 +234,7 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  float broad=noise.fractal(p.x*.21,p.y*.21,clamp(int(log2(1.6f/foot)+1),1,4),.6f),mid=noise.fractal(p.x*2.3+5,p.y*2.3,4,.62f)*sat(.10f/foot),grain=noise.fractal(p.x*41,p.y*41+3,3,.75f)*sat(.012f/foot);
  float near=sat(1.5f-g/1500);
  float green=m.grass+m.crop+m.wet+m.shrub+.7f*m.moss+m.forest;
- float stain=1+(.16f*broad+.20f*mid+.26f*grain)*mix(1,.18f,s.snow)*mix(.35f,1,near);
+ float stain=1+(.16f*broad+.20f*mid+.26f*grain)*mix(1,ground.winter>0?.05f:.18f,s.snow)*mix(.35f,1,near);
  s.albedo=c*max(.25f,stain);
  // Between plants the soil shows: darker and browner than the mean of the pixel.
  float bareSoil=sat(green)*step(150,30,g)*(1-s.snow);
@@ -237,7 +248,7 @@ bool look(V o,V d,float far,Seen &s,bool detail){
    float drift=noise.fractal(p.x*.9f+3,p.y*.9f,4,.6f),film=noise.fractal(p.x*3.1f,p.y*3.1f+8,4,.65f);V floor=mix(alien.litter,alien.litter*V{.42f,.38f,.38f},step(-.15f,.35f,drift));
    floor=mix(floor,alien.color*1.6f,.75f*step(.02f,.30f,film));s.albedo=mix(s.albedo,floor*max(.3f,stain),.85f*sat(green)*step(400,60,g)*(1-s.snow));
  }else s.albedo=mix(s.albedo,V{luma(c)*1.05f,luma(c)*.82f,luma(c)*.58f}*max(.3f,stain)*.8f,.7f*bareSoil);
- if(fresh>0){s.albedo=mix(s.albedo,V{.84f,.86f,.88f}*(1+.05f*mid),fresh);s.snow=max(s.snow,fresh);}
+ if(fresh>0){s.albedo=mix(s.albedo,snow::WHITE*(1+.02f*mid),fresh);s.snow=max(s.snow,fresh);}
  V grit{};
  if(ground.crumble>0&&g<45){auto q=soil::gravel(p.x,p.y,foot,scramble(seed,43));float k=1-s.snow;grit=q.bump*(.75f*k);
    // Stones of the soil have the color of the rock here, not of the shed leaves.
@@ -259,6 +270,7 @@ V sunSample(const air::Source &s,Rng &r){V a,b;basis(s.dir,a,b);float q=sqrt(r()
 vector<V> fallback(1);
 // Direct beam at a point: attenuation by clear air and by clouds.
 V beamAt(V p,const air::Source &s,float cloudTau){return atmosphere.beam(p.z+(double(p.x)*p.x+double(p.y)*p.y)/(2*ground.R),s.dir,s.power,p.x,p.y)*s.paint*exp(-cloudTau);}
+float sparkle_(V p,const Seen &s,const air::Source &light){return snow::sparkle(p.x,p.y,max(.002f,s.t*px),light.size>0?light.size:sunSize,scramble(seed,61));}
 V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
  V p=o+d*s.t,col{};float bias=shadowBias(s.t);
  if(s.water){
@@ -325,6 +337,9 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
    float back=1;
    if(s.kind==4||s.kind==3||s.kind==5){float c=-d.dot(l);back=1+.25f*pow(sat(c),6)*(1-s.snow);} // Shadows hide behind their grains.
    col+=s.albedo*b*(a*back);
+   if(s.snow>.3f){ // Snow throws light forward, and single crystals flash.
+     col+=s.albedo*b*(a*.55f*s.snow*pow(sat(d.dot(l)),5));
+     if(s.kind==4)col+=b*(sparkle_(p,s,sources[k])*s.snow*step(0,.1f,a));}
    if(s.snow>.3f){V h=(l-d).unit();col+=b*(s.snow*sat(.02f/(s.t*px))*pow(sat(n.dot(h)),30)*fresnel(-h.dot(d)));}
    if(s.gloss>0){V h=(l-d).unit();col+=b*(s.gloss*pow(sat(n.dot(h)),60)*1.2f);}
  }
@@ -336,7 +351,7 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
      V q=cosine(n,(i+r())/rays,r());float t=400;
      float g=ground.find(out,q,3000,max(.08f,s.t*px*3));auto h=forest.hit(out,q,t,false);if(bed.on&&g<=0&&h.copy<0&&bed.hit(out,q,12).stone>=0)g=1;
      // Open sky is known exactly. Only what hides it needs sampling, so open ground has no noise.
-     if(g>0||h.copy>=0)sum+=(h.copy>=0?(alien.on?alien.color*1.5f:forest.copies[h.copy].tint*.7f):mix(s.albedo,ground.color(p.x,p.y),.5f))*light-lost(dome.at(q));
+     if(g>0||h.copy>=0)sum+=(h.copy>=0?(alien.on?alien.color*1.5f:mix(forest.copies[h.copy].tint*.7f,snow::WHITE*.8f,.5f*burden)):mix(s.albedo,ground.color(p.x,p.y),.5f))*light-lost(dome.at(q));
    }
    sum=dome.on(n)+sum*(1.f/rays);
    col+=s.albedo*V{max(0.f,sum.x),max(0.f,sum.y),max(0.f,sum.z)};
@@ -350,9 +365,9 @@ void plant(){
  for(int i=0;i<TUFTS;i++)forest.meshes.push_back(plants::tuft(scramble(seed,200+i),i<2?46:30,i<2?.7f:1.1f));
  bool woods=conf.count("singles")||ground.data[1].cover.size();
  if(woods){
-   for(int i=0;i<CONIFERS;i++)forest.meshes.push_back(plants::conifer(scramble(seed,300+i)));
-   for(int i=0;i<BROAD;i++)forest.meshes.push_back(plants::broadleaf(scramble(seed,400+i),bare));
-   for(int i=0;i<SHRUBS;i++)forest.meshes.push_back(plants::shrub(scramble(seed,500+i),bare));
+   for(int i=0;i<CONIFERS;i++)forest.meshes.push_back(plants::conifer(scramble(seed,300+i),burden));
+   for(int i=0;i<BROAD;i++)forest.meshes.push_back(plants::broadleaf(scramble(seed,400+i),bare,burden));
+   for(int i=0;i<SHRUBS;i++)forest.meshes.push_back(plants::shrub(scramble(seed,500+i),bare,burden));
  }
  int firstTree=ROCKS+TUFTS,firstBroad=firstTree+CONIFERS,firstShrub=firstBroad+BROAD;
  auto add=[&](float x,float y,float wide,float tall,int mesh,V tint,float sink=0){
@@ -401,7 +416,8 @@ void plant(){
  // Shrubs.
  ring(1.5f,260,2.1f,[&](float x,float y,float){
    Mix m=ground.cover(x,y);float p=(.55f*m.shrub+.06f*m.wet+.035f*m.forest+.012f*m.grass)*(.5f+noise.fractal(x*.05,y*.05,3));
-   if(r()>p||ground.snowy(ground.color(x,y))>.4f)return;
+   if(ground.winter>0)p*=.5f; // Low ones are buried.
+   if(r()>p||(ground.winter<=0&&ground.snowy(ground.color(x,y))>.4f))return;
    float h=.3f+1.1f*sq(r())+.3f*m.shrub,w=h*(.6f+.5f*r());if(hypot(x,y)<w+1.2f)return;
    add(x,y,w,h/1.5f,firstShrub+int(r()*SHRUBS),leafColor(x,y,1.9f),.03f);});
  int shrubs=forest.copies.size()-trees;
@@ -410,13 +426,17 @@ void plant(){
  if(lushness>0)for(int k=0;k<5;k++)ring(max(.35f,edges[k]),edges[k+1],cells[k],[&](float x,float y,float){
    Mix m=ground.cover(x,y);V c=ground.color(x,y);float green=(c.y-c.x)/max(.01f,c.y+c.x);
    float p=.95f*(m.grass+m.wet)+.9f*m.crop+.35f*m.shrub+.55f*m.moss+.45f*m.forest+(.05f*m.bare+.6f*m.built)*step(-.02f,.05f,green);
-   p*=lushness*(1-ground.snowy(c))*step(-.20f,.02f,green+.02f)*(1-ground.snowfall);
+   p*=lushness*(1-max(ground.snowy(c),ground.winter))*step(-.20f,.02f,green+.02f)*(1-ground.snowfall);
    p*=sat(.95f+1.1f*noise.fractal(x*.5,y*.5,3)+.6f*noise.fractal(x*.05+4,y*.05,2));
    V nn=ground.normal(x,y,.5f);p*=step(.60f,.80f,nn.z);
    if(r()>p)return;
    float h=tallGrass*(m.moss>.5f?.35f:m.forest>.5f?.7f:1.f)*(.55f+.6f*r()+.5f*max(0.f,noise(x*.3,y*.3))),wide=max(1.f,cells[k]/.13f)*(.8f+.5f*r());
    V tint=leafColor(x,y,1.75f);float dead=r();if(dead<.22f)tint=mix(tint,V{1.25f,1.0f,.55f}*luma(tint)*1.35f,.8f);
    add(x,y,wide,h/.3f,ROCKS+int(r()*TUFTS),tint);});
+ // Dry stalks that still stand out of the snow.
+ if(ground.winter>0)ring(1.8f,70,.55f,[&](float x,float y,float){
+   Mix m=ground.cover(x,y);float p=.55f*(m.grass+m.shrub+m.wet+.5f*m.forest)*sat(-.25f+2.2f*noise.fractal(x*.16f+40,y*.16f,3));if(m.water>.4f||r()>p)return;
+   float h=.10f+.28f*sq(r());add(x,y,.5f+.6f*r(),h/.3f,ROCKS+2+int(r()*(TUFTS-2)),mix(V{.26f,.19f,.10f},V{.13f,.095f,.06f},r()),.02f);});
  // Desert scrub: grey-green cushions of sagebrush and its like, denser where water runs together, with dry bunch grass between.
  if(float scrub=playa>.5f?0:num("scrub",0);scrub>0){
    int first=forest.meshes.size();for(int i=0;i<SCRUB;i++)forest.meshes.push_back(plants::sage(scramble(seed,600+i)));
@@ -439,7 +459,7 @@ void plant(){
  // Stones by size class. Counts fall steeply with size.
  float size[]={1.7f,.7f,.3f,.12f,.05f},grid[]={11,3.9f,1.35f,.46f,.17f},to[]={420,170,60,22,7.5f};
  if(stones>0)for(int k=0;k<5;k++)ring(size[k]*1.2f+.4f,to[k],grid[k],[&](float x,float y,float){
-   Mix m=ground.cover(x,y);if(m.water>.4f)return;V c=ground.color(x,y);float snow=max(ground.snowy(c),ground.snowfall*.8f);
+   Mix m=ground.cover(x,y);if(m.water>.4f)return;V c=ground.color(x,y);float snow=max({ground.snowy(c),ground.snowfall*.8f,ground.winter*step(.2f,.4f,luma(c))});
    V nn=ground.normal(x,y,3);float slope=sqrt(1-nn.z*nn.z)/max(.1f,nn.z);
    float cluster=sat(.35f+1.3f*noise.fractal(x*.07+3,y*.07,3));
    if(bed_share>0&&size[k]<1.f)return; // The bed of real shapes has these.
@@ -521,6 +541,9 @@ int main(int argc,char**argv){
  }
  ground.crumble=num("crumble",0);
  if(float rills=num("rills",0);rills>0)ground.cut=[rills](float x,float y,float sx,float sy,float cell){return rills*soil::gullies(x,y,sx,sy,cell,scramble(seed,41));};
+ ground.winter=num("winter",0);ground.frozen=num("frozen",0)>0;burden=num("snow_load",0);treeReach=num("forest_reach",4500);
+ if(ground.winter>0){float w=num("wind_from",270)*PI/180;auto &f=ground.drifts;f.noise=&noise;f.blow={-sin(w),-cos(w),0};f.wind=num("wind",4);f.depth=clamp(num("snow_depth",.5),.15,1.);
+   if(int n=num("singles",0)){auto t=load<float>("singles",size_t(n)*4);Rng r{scramble(seed,51)};for(int i=0;i<n;i++)if(hypot(t[i*4],t[i*4+1])<160&&t[i*4+2]>3)f.wells.push_back({t[i*4],t[i*4+1],clamp(t[i*4+3]*.55f,.5f,1.6f),.35f+.4f*r()});f.sort();}}
  ground.bake(num("cell",.012),num("grid",1025));
  far_=ground.reach;
  float base=ground.height(0,0);eye={0,0,base+float(num("eye",1.6))};

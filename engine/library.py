@@ -4,7 +4,7 @@ from math import log10
 import re
 
 from black_holes.portrait import portrait
-from engine import aurora, exomoon, models, plume, skies, surface
+from engine import aurora, exomoon, models, ovals, plume, skies, surface
 from engine.bundle import ROOT, inventory
 from observations import atlas, comets, galaxy, worlds
 
@@ -216,6 +216,15 @@ def check_aurora(name):
     return p['title']
 
 
+def check_oval(name):
+    p = ovals.preset(name)
+    text(p, 'title')
+    text(p['source'], 'credit', 'url')
+    need(p.get('assumptions'), 'list what is assumed, not measured')
+    need(p['body'] in atlas.bodies(), 'body has no folder in bodies')
+    return p['title']
+
+
 def check_plume(name):
     p = plume.check(name)
     text(p, 'title')
@@ -250,6 +259,7 @@ def entries():
     yield from (('galaxy', k, check_galaxy) for k in galaxy.galaxies())
     yield from (('comet', k, check_comet) for k in comets.comets())
     yield from (('aurora', k, check_aurora) for k in aurora.names())
+    yield from (('giant aurora', k, check_oval) for k in ovals.names())
     yield from (('plume', k, check_plume) for k in plume.plumes())
     yield from (('hole', k, check_hole) for k in portrait.holes())
     from engine import guide
@@ -272,7 +282,7 @@ def check_shot(name):
         plume.check(k)
     if a.aurora:
         aurora.preset(a.aurora)
-    need(a.command in names or worlds.find(a.command) or a.command in solar.studies.NOTES or a.command == 'surface' and a.file and a.file.exists(), f'unknown place {a.command}')
+    need(a.command in names or worlds.find(a.command) or a.command in solar.studies.NOTES or a.command in ('surface', 'flyby') and a.file and a.file.exists(), f'unknown place {a.command}')
     for m in a.model or []:
         need((models.LIBRARY/m.split(',')[0]/'model.json').exists(), f'unknown model {m}')
     return s['title']

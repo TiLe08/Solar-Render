@@ -23,9 +23,10 @@ KINDS = {'bare': 0, 'disk': 1, 'radio gas': 2}
 G, C, SUN_KG, SIGMA = 6.6743e-11, 299792458., 1.98841e30, 5.670374e-8
 PARSEC = 3.0856776e16
 KEYS = {'title', 'words', 'kind', 'mass_suns', 'distance_pc', 'galactic', 'spin', 'tilt', 'axis_on_sky', 'far', 'width',
-        'distance', 'behind', 'stops', 'gas', 'disk', 'source', 'assumptions'}
+        'distance', 'behind', 'stops', 'gas', 'disk', 'jet', 'source', 'assumptions'}
 PARTS = dict(disk=dict(share_of_limit=(1e-6, 1), hottest_kelvin=(1000, 1e9), outer=(8, 400), thickness=(.005, .2), depth=(.05, 100), rough=(0, 2)),
-             gas=dict(thickness=(.1, 1), rough=(0, 2), slope=(0, 5)))
+             gas=dict(outer=(8, 400), thickness=(.1, 1), rough=(0, 2), slope=(0, 5)))
+JET = dict(width=(.5, 30), flare=(.3, 1), length=(10, 3000), brightness=(1e-4, 100), slope=(0, 4), speed=(0, .999), edge=(.05, 1), spiral=(-12, 12))
 
 
 def holes():
@@ -55,6 +56,15 @@ def check(h):
             if k not in PARTS[part]:
                 raise ValueError(f'{part} has '+', '.join(PARTS[part]))
             number(v, *PARTS[part][k], k)
+    if 'jet' in h:
+        if not part:
+            raise ValueError('a bare hole has no gas to feed a jet')
+        for k, v in h['jet'].items():
+            if k == 'color' and isinstance(v, list) and len(v) == 3:
+                continue
+            if k not in JET:
+                raise ValueError('jet has color, '+', '.join(JET))
+            number(v, *JET[k], k)
     if part == 'disk' and ('share_of_limit' in h['disk']) == ('hottest_kelvin' in h['disk']):
         raise ValueError('a disk has either share_of_limit or hottest_kelvin')
     if h['kind'] == 'bare' and not ('galactic' in h and 'distance_pc' in h):
@@ -147,6 +157,10 @@ def trace(h, size, px, samples, seed, stars=None, glow=None, roll=0., shift=(0.,
     values = [w, ht, samples, kind, h['spin'], h['distance'], np.cos(np.radians(h['tilt'])), px, roll, *shift, inner, outer,
               part.get('thickness', .02), part.get('depth', 1), part.get('rough', 0), 60., part.get('slope', 0), seed,
               len(heat), len(color), cold, hot, len(rows), glow.shape[1], glow.shape[0]]
+    j = h.get('jet')
+    # Brightness counts against the hottest ring of the disk, or against the gas around the hole.
+    power = j['brightness']*(float(black_body(np.array([heat.max()])).max())*.02 if kind == 1 else .01) if j else 0
+    values += [j.get('width', 6.), j.get('flare', .58), j.get('length', 300.), power, j.get('slope', 1.2), j.get('speed', .9), j.get('edge', .22), j.get('spiral', 3.), *j.get('color', [.62, .78, 1.])] if j else [0]*11
     with tempfile.TemporaryDirectory(dir=ROOT/'.build') as d:
         with open(d+'/in', 'wb') as f:
             for a in (heat, color, rows, glow):
@@ -188,11 +202,11 @@ def film(a, contrast=1.):
     return a+(mapped-a)*(1-np.exp(-.28*np.maximum(0, peak-.6)))
 
 
-def develop(kind, gas, heaven, stops=0.):
+def develop(kind, gas, heaven, stops=0., faint=1.):
     if kind == 'radio gas':
         # The palette of the published pictures: brightness alone, from black over orange to white.
         v = gas[..., 0]
-        v = np.clip(v/np.percentile(v, 99.7)*2.**stops, 0, 1.3)
+        v = np.clip(v/np.percentile(v, 99.7)*2.**stops, 0, 1.3)**faint
         v = np.where(v > .8, .8+.2*(1-np.exp(-(v-.8)/.2)), v)
         return encode(np.stack([np.clip(v*2, 0, 1)**1.5, np.clip(v*1.45-.12, 0, 1)**1.7, np.clip(v*2-1.1, 0, 1)**1.8], -1)*.97)
     if kind == 'disk':
@@ -227,7 +241,7 @@ def render(name, tilt=None, turn=None, size=(1200, 900), zoom=1., stops=0., samp
     if out.suffix != '.png':
         out = out/f'{name}{side}.png'
     out.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(develop(h['kind'], gas, heaven, stops+h.get('stops', 0))).save(out)
+    Image.fromarray(develop(h['kind'], gas, heaven, stops+h.get('stops', 0), .5 if 'jet' in h else 1.)).save(out)
     radius = G*h['mass_suns']*SUN_KG/C**2/1000
     info = dict(black_hole=name, title=h['title'], kind=h['kind'], mass_suns=h['mass_suns'], spin=h['spin'], tilt_deg=round(h['tilt'], 2), turn_deg=turn or 0,
                 gravitational_radius_km=round(radius, 2), camera_distance_km=None if h.get('far') else round(radius*h['distance'], 1),

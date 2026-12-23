@@ -135,6 +135,9 @@ bodies/io/scenes/default.json
 bodies/io/scenes/tvashtar.json
 bodies/itokawa/body.json
 bodies/jupiter/body.json
+bodies/jupiter/field.json
+bodies/jupiter/scenes/aurora-ultraviolet.json
+bodies/jupiter/scenes/aurora.json
 bodies/jupiter/scenes/between-decks.json
 bodies/jupiter/scenes/lightning.json
 bodies/jupiter/scenes/storm-canyon.json
@@ -159,6 +162,7 @@ bodies/pluto/scenes/default.json
 bodies/rhea/body.json
 bodies/ryugu/body.json
 bodies/saturn/body.json
+bodies/saturn/scenes/aurora.json
 bodies/saturn/scenes/golden-hall.json
 bodies/saturn/scenes/over-the-haze.json
 bodies/starter.json
@@ -322,6 +326,7 @@ engine/earth/land.hpp
 engine/earth/limb.hpp
 engine/earth/main.cpp
 engine/earth/plants.hpp
+engine/earth/snow.hpp
 engine/earth/soil.hpp
 engine/earth/stones.hpp
 engine/exomoon.py
@@ -343,6 +348,8 @@ engine/lights.py
 engine/limb.py
 engine/mesh.hpp
 engine/models.py
+engine/ovals.cpp
+engine/ovals.py
 engine/place.py
 engine/plume.cpp
 engine/plume.py
@@ -438,7 +445,9 @@ library/auroras/substorm.json
 library/black-holes/amber-giant.json
 library/black-holes/cygnus-x1.json
 library/black-holes/gaia-bh1.json
+library/black-holes/m87-jet.json
 library/black-holes/m87.json
+library/black-holes/quasar.json
 library/black-holes/sgr-a.json
 library/clouds/altocumulus.json
 library/clouds/altostratus.json
@@ -495,6 +504,8 @@ library/exomoons/scenes/ember-sunrise.json
 library/exomoons/scenes/ember-sunset.json
 library/gases/hot-sodium.json
 library/gases/methane.json
+library/giant-auroras/jupiter.json
+library/giant-auroras/saturn.json
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json

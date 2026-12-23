@@ -1,0 +1,51 @@
+{
+ "title": "M87* with the foot of its jet",
+ "words": "messier 87 event horizon telescope eht virgo radio ring shadow jet stream plasma beam",
+ "kind": "radio gas",
+ "mass_suns": 6500000000.0,
+ "distance_pc": 16800000.0,
+ "galactic": [
+  283.78,
+  74.49
+ ],
+ "spin": 0.94,
+ "tilt": 163,
+ "axis_on_sky": 288,
+ "far": true,
+ "width": 170,
+ "gas": {
+  "thickness": 0.35,
+  "rough": 0.55,
+  "slope": 2.8,
+  "outer": 90
+ },
+ "source": [
+  "Mass, distance, ring of 42 microarcseconds: Event Horizon Telescope Collaboration 2019, doi 10.3847/2041-8213/ab0ec7",
+  "Tilt and direction of the jet: Walker et al. 2018, doi 10.3847/1538-4357/aaafcc",
+  "Shape of the jet, bright edges and width growing with the power 0.58 of the distance: Lu et al. 2023, doi 10.1038/s41586-023-05843-w; Hada et al. 2013, doi 10.1088/0004-637X/775/1/70"
+ ],
+ "assumptions": [
+  "Spin is a model value, not measured",
+  "The swirls of the gas are invented, its mean brightness follows a simple power law",
+  "Radio light at 1.3 millimeters is invisible. It is painted orange here, as in the published pictures",
+  "Far sharper than any telescope can see",
+  "Knots and spiral in the jet are invented. Its brightness against the ring is set by hand",
+  "Faint light is lifted, by the square root of the brightness, so that ring and jet both show"
+ ],
+ "stops": 0,
+ "jet": {
+  "width": 4.0,
+  "flare": 0.58,
+  "length": 700,
+  "brightness": 0.006,
+  "slope": 0.9,
+  "speed": 0.6,
+  "edge": 0.18,
+  "spiral": 2.5,
+  "color": [
+   1,
+   1,
+   1
+  ]
+ }
+}
