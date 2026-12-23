@@ -1,12 +1,12 @@
 {
  "flight": "jupiter",
- "title": "Lightning inside a storm of Jupiter after sunset",
+ "title": "Lightning breaks out of a storm of Jupiter after sunset",
  "lat": 8,
  "east": 30,
  "utc": "2026-12-24T09:46Z",
  "height_km": 36,
  "camera": {
-  "az": 281,
+  "az": 286,
   "el": 4,
   "hfov": 60
  },
@@ -34,9 +34,10 @@
    }
   ],
   "lightning": {
-   "flashes": 3,
+   "flashes": 5,
    "shutter_s": 10,
-   "energy_mj": 6000
+   "energy_mj": 2000,
+   "open": 0.8
   }
  },
  "stops": -2.2

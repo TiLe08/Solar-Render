@@ -137,8 +137,11 @@ bodies/io/scenes/tvashtar.json
 bodies/itokawa/body.json
 bodies/jupiter/body.json
 bodies/jupiter/scenes/between-decks.json
+bodies/jupiter/scenes/jet-streets.json
 bodies/jupiter/scenes/lightning.json
 bodies/jupiter/scenes/storm-canyon.json
+bodies/jupiter/scenes/waves.json
+bodies/jupiter/winds.json
 bodies/mars/body.json
 bodies/mars/scenes/blue-sunset.json
 bodies/mars/scenes/default.json

@@ -81,6 +81,14 @@ class Weather(unittest.TestCase):
         with self.assertRaises(ValueError):
             skies.check_air(dict(gas_optical_depth=.1))
 
+    def test_no_bright_line_over_the_horizon(self):
+        """The rows between level and the horizon of a low camera look like the sky just over them."""
+        a = json.loads((ROOT/'bodies/mars/body.json').read_text())['air']
+        with tempfile.TemporaryDirectory() as t:
+            skies.compute(t, a, 6371000, [((-.62, -.1, .78), 1.)], dict(az=250, el=0, hfov=1.), 64, 48, [.1, .1, .1], dict(clouds=[dict(type='cumulus', cover=.2)]), eye=10., spp=2)
+            rows = skies.picture(t)[..., 1].mean(1)
+        self.assertLess(abs(rows[24:29]/rows[20]-1).max(), .05)
+
     def test_grown_clouds(self):
         kinds = set()
         for f in grown.GROWN.glob('*.cloud'):
@@ -94,7 +102,7 @@ class Weather(unittest.TestCase):
         self.assertEqual(kinds, set(grown.KINDS))
         for i, name in enumerate(grown.shapes('storm')):
             row = skies.layers([dict(type='cumulonimbus', shape=name)], 0.)[0][0]
-            self.assertEqual(len(row), 22)
+            self.assertEqual(len(row), 25)
             self.assertEqual(row[15], i+1)
         self.assertEqual(skies.layers([dict(type='cumulonimbus')], 0.)[0][0][15], 0)
 

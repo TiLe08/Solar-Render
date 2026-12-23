@@ -29,12 +29,16 @@ struct Dome{
 // Air light in front of everything, on a coarse grid of the frame and at fixed distances.
 struct Veil{
  int gw,gh,n;float cell=8;std::vector<double> stops;vector<V> light,pass;
+ vector<float> rise; // Per node: how far its direction lies over the horizon.
  void find(float x,float y,float t,V &L,V &T)const{
    float u=std::clamp(x/cell,0.f,gw-1.001f),v=std::clamp(y/cell,0.f,gh-1.001f);int i=u,j=v;u-=i;v-=j;
+   // Rays that end on the ground know nothing of the sky just over them, so no mixing across the horizon.
+   float w[4]={(1-u)*(1-v),u*(1-v),(1-u)*v,u*v},level=0,left=0;for(int q=0;q<4;q++)level+=w[q]*rise[size_t(j+q/2)*gw+i+q%2];
+   for(int q=0;q<4;q++){if((rise[size_t(j+q/2)*gw+i+q%2]>=0)!=(level>=0))w[q]=0;left+=w[q];}
    int k=std::lower_bound(stops.begin(),stops.end(),double(t))-stops.begin();k=std::min(k,n-1);
    float lo=k?stops[k-1]:0,f=sat((t-lo)/(stops[k]-lo));
    auto get=[&](const vector<V> &a,int k){auto g=[&](int p,int q){return a[(size_t(q)*gw+p)*n+k];};
-     return mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v);};
+     return (g(i,j)*w[0]+g(i+1,j)*w[1]+g(i,j+1)*w[2]+g(i+1,j+1)*w[3])*(1/left);};
    L=mix(k?get(light,k-1):V{},get(light,k),f);T=mix(k?get(pass,k-1):V{1,1,1},get(pass,k),f);
  }
 };
@@ -70,10 +74,10 @@ struct Heaven{
  // Haze in front of everything. aim(x,y) is the direction of a place in the picture.
  template<class F> void frame(const air::Air &a,V eye,const vector<air::Source> &src,int W,int H,F aim){
    veil.gw=W/8+2;veil.gh=H/8+2;for(double t=40;t<(far?5e6:6e5);t*=1.30)veil.stops.push_back(t);veil.stops.push_back(1e7);veil.n=veil.stops.size();
-   veil.light.resize(size_t(veil.gw)*veil.gh*veil.n);veil.pass.resize(veil.light.size());
+   veil.light.resize(size_t(veil.gw)*veil.gh*veil.n);veil.pass.resize(veil.light.size());veil.rise.resize(size_t(veil.gw)*veil.gh);float dip=std::sqrt(2*std::max(0.f,eye.z)/float(a.s.radius));
    #pragma omp parallel for schedule(dynamic,2)
-   for(int j=0;j<veil.gh;j++)for(int i=0;i<veil.gw;i++)
-     a.march(eye.z,aim(i*8,j*8),src,veil.stops,[&](int k,V l,V t){size_t q=(size_t(j)*veil.gw+i)*veil.n+k;veil.light[q]=l;veil.pass[q]=t;});
+   for(int j=0;j<veil.gh;j++)for(int i=0;i<veil.gw;i++){
+     V d=aim(i*8,j*8);veil.rise[size_t(j)*veil.gw+i]=d.z+dip;a.march(eye.z,d,src,veil.stops,[&](int k,V l,V t){size_t q=(size_t(j)*veil.gw+i)*veil.n+k;veil.light[q]=l;veil.pass[q]=t;});}
  }
 };
 }
