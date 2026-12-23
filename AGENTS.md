@@ -28,6 +28,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | To stand on a moon, planet, asteroid or comet | `BODY --at LAT EAST` or `--at NAME`, `--utc TIME`, `--look BODY` |
 | A close look at a planet from there | add `--view detail` |
 | A landscape of present-day Earth, with its real weather | `earth --at LAT EAST --utc TIME`, see [guides/earth.md](guides/earth.md) |
+| A beach with breaking waves | `beach-surf`, or `surf` in any Earth or exomoon scene, see [guides/earth.md](guides/earth.md) |
 | Storms, lightning, rain, snow, fog, special clouds, rings around the Sun, the sky of Mars | `--weather NAME` or `weather` in a scene file, see [guides/weather.md](guides/weather.md) |
 | To know when and where a target is well placed | `scout BODY --look TARGET --utc START --days 30 --online` |
 | A lander or rover in the scene | `--model NAME` stands it in front of the camera. `--model NAME,EAST,NORTH,HEADING` puts it where you say |

@@ -38,8 +38,19 @@ A new place downloads up to about 100 MB and takes one to two minutes. After tha
 | `grass`, `grass_height`, `stones`, `roughness`, `clearing` | amount and size of the modeled detail, and the free radius around the camera |
 | `massive` | 1 for thick sandstone or granite that breaks along tall upright joints, 0 for thin-bedded rock. If absent, 1 in bare dry land and 0.35 elsewhere |
 | `rills`, `crumble`, `shade` | gullies that water cut into slopes (0 to 2, off if absent), extra roughness of loose soil (0 to 4, off if absent), and how far the camera opens the shadows (0 to 0.8) |
+| `surf` | breaking waves at the shore, off if absent: `{"height_m": 1.4}`. Also `period_s` (9), `time_s` to pick another moment and `sand`, the color of dry sand as red, green, blue. See below |
 | `scrub`, `stone_share` | low shrubs on dry ground (0 to 2, from the leaf area in the weather record if absent) and share of the ground under stones (0 to 0.5) |
 | `stops`, `seed`, `width`, `height`, `spp`, `linear` | exposure, variation, size, samples, float output |
+
+## Shores
+
+`"surf": {"height_m": 1.4}` lets swell of that height reach the shore. Waves slow down, steepen and break where they are too tall for the depth. They leave foam that tears into laces and run up the beach over wet sand. `python solar.py beach-surf --online` is a tested shot.
+
+- The shore line comes from the height data. The sea floor is a smooth profile (Dean 1977), the beach near the water is replaced by a gentle slope of sand, and all waves are invented.
+- Where cliffs stand in the sea there is no beach, only foam at their foot.
+- The best view is along the beach from 2 to 10 m above the water. Try `time_s` from 0 to 30 until a breaker stands well.
+- One moment is frozen. Long exposures do not blur the water, and waves do not throw a hollow lip or spray.
+- Sea means ground below 0.35 m that is wider than 200 m. Lakes above sea level get no surf.
 
 ## Measured
 

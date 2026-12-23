@@ -37,7 +37,7 @@ def number(v, lo, hi, name):
 
 def validate(p):
     known = {'name', 'landscape', 'lat', 'east', 'utc', 'camera', 'compose', 'weather', 'color', 'models', 'width', 'height', 'spp', 'seed',
-             'notes', 'linear', 'world', 'plants', 'crop', 'exposure', 'aurora', 'comets', *SETTINGS}
+             'notes', 'linear', 'world', 'plants', 'crop', 'exposure', 'surf', 'aurora', 'comets', *SETTINGS}
     if set(p)-known:
         raise ValueError(f'Unknown Earth settings {sorted(set(p)-known)}')
     if p.get('landscape') != 'earth':
@@ -55,6 +55,8 @@ def validate(p):
     check_weather(w)
     if 'exposure' in p:
         number(p['exposure'], 1e-6, 1e12, 'exposure')
+    if 'surf' in p:
+        surf(p['surf'])
     if 'crop' in p:
         c = p['crop']
         if not isinstance(c, list) or len(c) != 4 or not (0 <= c[0] < c[2] <= 1 and 0 <= c[1] < c[3] <= 1):
@@ -82,6 +84,21 @@ def validate(p):
             if type(p[k]) is not int:
                 raise ValueError(k+' is a whole number')
             number(p[k], lo, hi, k)
+
+
+def surf(s):
+    """Breaking waves at a shore. height_m is the height of the swell before it feels the ground."""
+    if not isinstance(s, dict) or set(s)-{'height_m', 'period_s', 'time_s', 'sand'} or 'height_m' not in s:
+        raise ValueError('surf has height_m, and may have period_s, time_s and sand (red, green and blue of dry sand, 0 to 1)')
+    for k, lo, hi in (('height_m', .1, 4), ('period_s', 4, 18), ('time_s', 0, 3600)):
+        if k in s:
+            number(s[k], lo, hi, 'surf '+k)
+    sand = s.get('sand', [.26, .215, .17])
+    if not isinstance(sand, list) or len(sand) != 3:
+        raise ValueError('surf sand is a list of red, green and blue, 0 to 1')
+    for v in sand:
+        number(v, 0, 1, 'surf sand')
+    return dict(surf=s['height_m'], surf_period=s.get('period_s', 9), surf_time=s.get('time_s', 0), surf_sand=sand)
 
 
 PLANTS = dict(parasol=0, plume=1, fern=2, rosette=3, cushion=5, lantern=7)  # Numbers as in engine/earth/main.cpp.
@@ -320,6 +337,18 @@ def atmosphere(w, elevation, lat, notes):
     return dict(clouds=rows, layers=[{k: v for k, v in c.items() if k != 'rains'} for c in full], fog=skies.fog(mist, elevation), lightning=skies.lightning(w.get('lightning')), drops=[rate, float(w['temperature_c'] < 1)])
 
 
+def beach_facts(p):
+    return ['Breaking waves, foam, wet sand, the color of the sand and the shape of the beach near the water. Only the shore line is measured'] if 'surf' in p else []
+
+
+def beach(levels, sand):
+    """The cover map calls some beaches water. Whatever stands above the sea near it is sand."""
+    for lv in levels[:2]:
+        wrong = (lv['cover'] == earth.WATER) & (lv['z'] >= .35) & (lv['z'] < 12)
+        lv['cover'] = np.where(wrong, 60, lv['cover']).astype(lv['cover'].dtype)
+        lv['rgb'] = np.where(wrong[..., None], np.array(sand, 'f'), lv['rgb']).astype(lv['rgb'].dtype)
+
+
 def dress(levels, flora):
     """Give borrowed land the plants of another world: whatever is green on Earth takes their color, bare rock and soil keep theirs."""
     for lv in levels:
@@ -338,6 +367,8 @@ def ground(p, online, notes):
     """Terrain with the color of the season, or of the yearly mean."""
     levels, singles, land = earth.land(p['lat'], p['east'], online)
     passes = None
+    if 'surf' in p:
+        beach(levels, surf(p['surf'])['surf_sand'])
     if 'world' in p:
         dress(levels, exomoon.load(p['world']['name'])['flora'])
     elif p.get('color', 'season') == 'season':
@@ -552,6 +583,8 @@ def draw(q, out, online=False):
                  soil=levels[2]['rgb'].astype('f').mean((0, 1)), airglow=np.array([1., 1.1, .85])*1.6e-9)
     left, top, right, low = crop = [round(c*n) for c, n in zip(p.get('crop', [0, 0, 1, 1]), (w, h, w, h))]
     lines['crop'] = crop
+    if 'surf' in p:
+        lines.update(surf(p['surf']))
     if moon:
         lines.update(moon=int(moon['el'] > -1), moon_dir=sky.direction(moon['az'], moon['el']), moon_light=moon['solar_enu'], moon_size=radians(moon['diameter']/2),
                      moon_squash=moon['squash'])
@@ -629,7 +662,7 @@ def draw(q, out, online=False):
                     sources=[*q['land']['sources'], dict(credit=source['credit']+' Pattern only.'), dict(credit=q['world']['source'])],
                     measured=['Shape of the land, from a real place on Earth that stands in for this moon'],
                     modeled=['The star, planet and moon, from their masses, sizes and orbits', 'Color of the light, from the temperature of the star, and its path through the air',
-                             'Plants, stones, clouds, waves and relief finer than the elevation data', *q['world']['assumptions'], 'Camera response'])
+                             'Plants, stones, clouds, waves and relief finer than the elevation data', *q['world']['assumptions'], *beach_facts(p), 'Camera response'])
     return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], sky_objects=dict(moon_map=source, stars=heaven and heaven['report']), placed_models=placed,
                 weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'], comets=seen, aurora=polar,
                 settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'], color=q['color'], sources=[*q['land']['sources'], *([dict(credit=q['color']['credit'])] if q['color'] else []), q['weather']['source']],
@@ -637,7 +670,7 @@ def draw(q, out, online=False):
                           'Tree positions and heights within 1 km where the 1 m map has data', 'Cloud amount, wind, temperature, air pressure and ozone per 28 km and hour',
                           'Position, size and phase of Sun and Moon, star positions and brightness'],
                 modeled=['Relief finer than the elevation data', 'Shape and place of every cloud, cloud thickness', 'Species and shape of plants, all grass and stones',
-                         'Amount of haze, unless the scene sets aod', 'Waves, from wind speed only', 'Camera response'])
+                         'Amount of haze, unless the scene sets aod', 'Waves, from wind speed only', *beach_facts(p), 'Camera response'])
 
 
 def expose(a, show=0):

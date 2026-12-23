@@ -23,7 +23,7 @@ int main(int argc,char**argv){
  float wind=num("wind",4),from=num("wind_from",270)*PI/180;V blow{-sin(from),-cos(from),0};
  deck.R=a.radius;deck.src=sources;deck.a=&air;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;deck.read(conf["clouds"]);deck.open(string(argv[1])+"/grown");
  {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
- if(auto &q=conf["lightning"];q.size()==5)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{sin(az),cos(az),0},scramble(seed,71),[](float,float){return 0.f;},float(q[4]));};
+ if(auto &q=conf["lightning"];q.size()>=5)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{sin(az),cos(az),0},scramble(seed,71),[](float,float){return 0.f;},float(q[4]),q.size()>5?float(q[5]):0,eye.z);};
  heaven.make(air,deck,damp,noise,scramble(seed,9),eye,sources,a.soil,[](V){return V{};},{});
  V F{sin(az)*cos(el),cos(az)*cos(el),sin(el)},right{cos(az),-sin(az),0},up=right.cross(F);
  auto aim=[&](float x,float y){return (F+right*((x-.5f*W)*px)+up*((.5f*H-y)*px)).unit();};
@@ -46,22 +46,27 @@ int main(int argc,char**argv){
  }
  // The picture: light added by air and clouds in front of the open sky, and the share of light from beyond that gets through.
  vector<float> sky(size_t(W)*H*6);double cloudy=0;
- auto trace=[&](int i,int j){
-   V sum{},gate{};Rng r{scramble(j*W+i,seed)};int n=heaven.weather?max(1,min(8,spp)):1;
+ vector<float> rays(size_t(W)*H,0);
+ // more: rays on top of those the pixel has already, 0 for the first time.
+ auto trace=[&](int i,int j,int more=0){
+   V sum{},gate{};Rng r{scramble(j*W+i,seed+(more?17:0))};int n=more?more:heaven.weather?max(1,min(8,spp)):1;float a0=r(),b0=r(),c0=r();auto spread=[](float x){return x-floor(x);};
    float one=0,two=0,hidden=0;int done=0; // Mean and spread of brightness: a pixel that is smooth already gets no more rays.
    for(int q=0;q<n;q++){
-     float u=n>1?r():.5f,v=n>1?r():.5f;V d=aim(i+u,j+v),L,T;heaven.veil.find(i+u,j+v,1e7f,L,T);
+     float u=n>1?spread(a0+q*.7548777f):.5f,v=n>1?spread(b0+q*.5698403f):.5f,start=spread(c0+q*.6180340f); // Evenly spread, so fewer rays serve.
+V d=aim(i+u,j+v),L,T;heaven.veil.find(i+u,j+v,1e7f,L,T);
      // Inside a giant planet the view down ends in the glow of deeper air, which lies in the shade of the clouds too.
      float low=0;bool down=abyss&&d.z<0&&deck.ring(eye.z,d,0,low);float dim=1;if(down){L+=T*heaven.dome.under;T={};}
      auto in=[&](const clouds::Result &c){ // Something at c.far that lets part of the light through.
        if(c.through>=.9999f)return;V l,k;heaven.veil.find(i+u,j+v,c.far,l,k);float g=shafts?1:mix(heaven.gloom,dim,c.through);
        V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*(c.through*dim);dim=1;T=T*c.through;hidden+=1-c.through;};
-     if(!deck.layers.empty())in(deck.march(eye,d,1e9,r(),2));
+     if(!deck.layers.empty())in(deck.march(eye,d,1e9,start,2));
      if(heaven.falling)in(damp.march(eye,d,1e9,r()));
      V got=L*dim;sum+=got;done++;float y=got.dot({.2126f,.7152f,.0722f});one+=y;two+=y*y;gate+=T*air.tint; // The disk of the star, drawn white by the renderer, gets its color here.
-     if(done>=3&&done<n){float mean=one/done,error=sqrt(max(0.f,two/done-mean*mean)/(done-1));if(error<.012f*mean)break;}
+     if(!more&&done>=3&&done<n){float mean=one/done,error=sqrt(max(0.f,two/done-mean*mean)/(done-1));if(error<.012f*mean)break;}
    }
-   float *o=&sky[(size_t(j)*W+i)*6];o[0]=sum.x/done;o[1]=sum.y/done;o[2]=sum.z/done;o[3]=gate.x/done;o[4]=gate.y/done;o[5]=gate.z/done;
+   size_t at=size_t(j)*W+i;float *o=&sky[at*6],had=more?rays[at]:0,all=had+done,add[6]={sum.x,sum.y,sum.z,gate.x,gate.y,gate.z};
+   for(int k=0;k<6;k++)o[k]=(o[k]*had+add[k])/all;
+   rays[at]=all;
    return hidden/done;
  };
  // Large pictures of soft clouds: every fourth pixel first. Where its neighbors agree, the pixels between them need no rays.
@@ -81,7 +86,23 @@ int main(int argc,char**argv){
      for(size_t q:from)seen[at]+=.25f*seen[q];
    }
  }
+ // Edges of far decks are thinner than a pixel. Where a pixel stands out from its neighbors, chance decided, so it gets more rays.
+ if(heaven.weather&&spp>=3){
+   auto light=[&](int i,int j){const float *o=&sky[(size_t(j)*W+i)*6];return .2126f*o[0]+.7152f*o[1]+.0722f*o[2];};
+   for(int round=0;round<2;round++){
+     vector<int> odd;
+     for(int j=1;j<H-1;j++)for(int i=1;i<W-1;i++){
+       float n[8];int k=0;for(int b=-1;b<2;b++)for(int a=-1;a<2;a++)if(a||b)n[k++]=light(i+a,j+b);
+       sort(n,n+8);float mid=.5f*(n[3]+n[4]);if(abs(light(i,j)-mid)>.03f*mid)odd.push_back(j*W+i);
+     }
+     #pragma omp parallel for schedule(dynamic,16)
+     for(size_t k=0;k<odd.size();k++){int i=odd[k]%W,j=odd[k]/W;if(rays[odd[k]]==0)rays[odd[k]]=1;trace(i,j,round?12:6);}
+     printf("odd_%d %.4f\n",round,odd.size()/(double(W)*H));
+   }
+ }
  for(float q:seen)cloudy+=q;
+ heaven.storm.draw(sky,6,W,H,eye,F,right,up,px,[&](V d,float t,float x,float y){
+   float k=deck.march(eye,d,t,.5f,1).through;if(heaven.falling)k*=damp.march(eye,d,t,.5f).through;V L,T;heaven.veil.find(x,y,t,L,T);return T*k;});
  // Shade of the clouds on the ground, for the first source.
  constexpr int S=192;const float side=num("shade_m",12000);vector<float> shade(S*S,1);
  if(heaven.weather&&!sources.empty()){

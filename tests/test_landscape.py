@@ -49,6 +49,25 @@ def picture(folder, name, land, sun_el=35., **scene):
     return np.load(Path(folder)/(name+'.npy'))/record['exposure'], record
 
 
+class Shore(unittest.TestCase):
+    def test_surf(self):
+        """Waves bring foam to a beach. Without the setting the same sea has none, and sand stays dry above the water."""
+        land = lambda: levels(z=lambda x, y: np.maximum(0, -y*.1), rgb=(.05, .05, .05), water=lambda x, y: y > 0)
+        with tempfile.TemporaryDirectory() as d:
+            scene = dict(weather='clear', camera=dict(az=0, el=-25, hfov=70), eye=22)
+            calm, _ = picture(d, 'calm', land(), sun_el=50., **scene)
+            surf, record = picture(d, 'surf', land(), sun_el=50., surf=dict(height_m=1.5), **scene)
+        y = np.array([.2126, .7152, .0722])
+        self.assertLess(np.mean(calm[20:40]@y > .35), .02)
+        self.assertGreater(np.mean(surf[20:]@y > .35), .05)
+        self.assertTrue(any('Breaking waves' in x for x in record['modeled']))
+
+    def test_rules(self):
+        for bad in (dict(), dict(height_m=9), dict(height_m=1, color=2), dict(height_m=1, sand=[.1, .2]), 1.5):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                landscape.validate(dict(SCENE, surf=bad))
+
+
 class Archives(unittest.TestCase):
     def test_lz4_with_overlapping_copy_and_long_run(self):
         # Three literals, then copy 20 bytes from 3 back, then five last literals.

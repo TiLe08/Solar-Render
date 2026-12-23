@@ -64,6 +64,7 @@ bodies/earth/hadean/summit.cpp
 bodies/earth/hadean/summit.hpp
 bodies/earth/scenes/alpine-lake.json
 bodies/earth/scenes/anvil-storm.json
+bodies/earth/scenes/beach-surf.json
 bodies/earth/scenes/desert-thunderstorm.json
 bodies/earth/scenes/lightning-dusk.json
 bodies/earth/scenes/merrick-butte.json
@@ -139,8 +140,11 @@ bodies/jupiter/field.json
 bodies/jupiter/scenes/aurora-ultraviolet.json
 bodies/jupiter/scenes/aurora.json
 bodies/jupiter/scenes/between-decks.json
+bodies/jupiter/scenes/jet-streets.json
 bodies/jupiter/scenes/lightning.json
 bodies/jupiter/scenes/storm-canyon.json
+bodies/jupiter/scenes/waves.json
+bodies/jupiter/winds.json
 bodies/mars/body.json
 bodies/mars/scenes/blue-sunset.json
 bodies/mars/scenes/default.json
@@ -329,6 +333,7 @@ engine/earth/plants.hpp
 engine/earth/snow.hpp
 engine/earth/soil.hpp
 engine/earth/stones.hpp
+engine/earth/surf.hpp
 engine/exomoon.py
 engine/flight.py
 engine/flyby.py
@@ -500,6 +505,7 @@ library/exomoons/ember.json
 library/exomoons/scenes/ember-diamond.json
 library/exomoons/scenes/ember-eclipse.json
 library/exomoons/scenes/ember-night.json
+library/exomoons/scenes/ember-shore.json
 library/exomoons/scenes/ember-sunrise.json
 library/exomoons/scenes/ember-sunset.json
 library/gases/hot-sodium.json

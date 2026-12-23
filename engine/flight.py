@@ -3,6 +3,7 @@
 The camera hangs at a height above the level of 1 bar. body.json gives the air and the decks of clouds, engine/weather
 draws them, the ephemeris gives the Sun. See guides/flights.md.
 """
+import json
 import tempfile
 from math import asin, atan2, cos, degrees, log, radians, sin
 from pathlib import Path
@@ -11,6 +12,7 @@ import numpy as np
 from PIL import Image
 
 from engine import skies
+from observations import atlas
 
 KEYS = {'flight', 'lat', 'east', 'utc', 'height_km', 'camera', 'weather', 'light', 'seed', 'stops', 'width', 'height', 'spp', 'gas', 'haze', 'title', 'quality', 'real_light'}
 SPREAD = dict(preview=3, standard=4, final=4)
@@ -18,7 +20,7 @@ SPREAD = dict(preview=3, standard=4, final=4)
 
 def world(name):
     """What a flight has to know about a planet: one of ours, or one of another star with a flight in library/worlds."""
-    from observations import atlas, worlds
+    from observations import worlds
     found = worlds.find(str(name))
     if not found:
         return atlas.body(name)
@@ -81,10 +83,33 @@ def real_light(light, d, q, k):
                 camera_gain=float(lighting.FULL_SUN/16**2*sun), eye_gain=float(k*share))
 
 
-def decks(d, weather):
+def jets(d, lat, hours):
+    """Wind at a latitude from bodies/NAME/winds.json, and how far it slides the clouds past each other in a time.
+
+    Returns the eastward wind in m/s and the shear: 1 if clouds 100 km farther north got 100 km ahead.
+    """
+    f = atlas.ROOT/'bodies'/d['key']/'winds.json'
+    if not f.exists():
+        raise ValueError(f"{d['name']} has no table of winds yet. Add bodies/{d['key']}/winds.json like that of Jupiter, or set shear for each sheet")
+    at, wind = np.array(json.loads(f.read_text())['winds']).T
+    if not at[0]+1 <= lat <= at[-1]-1:
+        raise ValueError(f"winds of {d['name']} are known from {at[0]+1:g} to {at[-1]-1:g} degrees")
+    step = radians(2)*d['air']['radius_m']  # Over two degrees, as single rows of the table scatter.
+    u = np.interp([lat-1, lat, lat+1], at, wind)
+    return float(u[1]), float(np.clip((u[2]-u[0])/step*3600*hours, -6, 6))
+
+
+def decks(d, weather, lat=0.):
     """Clouds of a scene: a list, a preset from library/weather, or the usual ones of this world."""
     a, floor = air(d)
     w = {k: v for k, v in d['weather'].items() if k not in ('lat', 'east', 'height_km')} if weather in (None, 'usual') else {'clouds': []} if weather == 'clear' else skies.preset(weather) if isinstance(weather, str) else weather
+    w = dict(w)
+    hours, blow = w.pop('jets_h', None), {}
+    if hours is not None:
+        skies.number(hours, 0, 200, 'jets_h')
+        u, shear = jets(d, lat, hours)
+        blow = dict(wind_m_s=min(60., abs(u)), wind_from=270. if u >= 0 else 90.)
+        w = {**w, **blow, 'clouds': [dict(c, **({'shear': round(shear)} if skies.kind(c['type'])['form'] == 'sheet' and 'shear' not in c else {})) for c in w.get('clouds', [])]}
     skies.check_weather(w)
     out = []
     for c in w.get('clouds', []):
@@ -133,7 +158,7 @@ def resolve(p, online=False):
     q.setdefault('camera', dict(az=round((q['sun']['az']+75) % 360, 1), el=-3., hfov=65.))
     for k, r in dict(az=(-360, 360), el=(-89, 89), hfov=(1, 120)).items():
         skies.number(q['camera'][k], *r, k)
-    q['weather'] = decks(d, p.get('weather'))
+    q['weather'] = decks(d, p.get('weather'), q['lat'])
     if q.get('real_light') and 'lightning' in q['weather']:
         raise ValueError('--real-light needs daylight. A flash is counted over the whole shutter time')
     q.setdefault('seed', 84)
