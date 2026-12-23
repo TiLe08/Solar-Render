@@ -38,5 +38,6 @@
    "shutter_s": 10,
    "energy_mj": 6000
   }
- }
+ },
+ "stops": -0.8
 }

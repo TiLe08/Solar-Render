@@ -18,7 +18,7 @@ python solar.py jupiter --file bodies/jupiter/scenes/lightning.json --online    
 | `--weather NAME` | a preset instead of the usual decks, or `clear` |
 | `--stops`, `--size`, `--final`, `--save FILE` | as everywhere |
 
-A preview takes half a minute to a minute, a final 5 to 20 minutes.
+On four cores a preview takes half a minute to a minute, a final 2 to 8 minutes.
 
 ## Where to put the camera
 
@@ -26,7 +26,7 @@ A preview takes half a minute to a minute, a final 5 to 20 minutes.
 |---|---|---|
 | Jupiter | 25 to 45 | cream deck, white towers, blue-gray sky |
 | | -5 to 5 | the ammonia deck above you, the brown hydrosulfide deck below |
-| Saturn | 25 to 50 | among golden billows, inside thin haze. 95 is above the haze |
+| Saturn | 25 to 50 | among cream-colored billows, inside thin haze. 95 is above the haze |
 | Uranus | 10 to 25 | between heaps of methane ice |
 | | -25 to -17 | under the haze layer, in blue-green light |
 | Neptune | 0 to 10 | blue haze below, white streaks above |

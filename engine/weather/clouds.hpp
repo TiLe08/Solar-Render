@@ -315,7 +315,7 @@ struct Sky{
      for(int turn=0;turn<(l.kind==HEAPS?3:5);turn++){
        if(l.kind==SHEET)sheet(l,seed+31,share);else if(l.kind==LENS)lenses(l,dice,share);else heaps(l,dice,share);
        l.found=covered(l);if(l.cover>.97f||l.kind>=STORM)break; // Storms and lenses come in whole numbers.
-       float miss=l.cover-l.found;if(std::abs(miss)<.02f+.1f*l.cover||turn==4||(l.kind==HEAPS&&turn==2))break;
+       float miss=l.cover-l.found;if(std::abs(miss)<(l.kind==SHEET?.02f:.02f+.1f*l.cover)||turn==4||(l.kind==HEAPS&&turn==2))break;
        share=std::clamp(share+miss,.005f,.995f);
      }
      vector<float> ext(l.dist.size());size_t floor=size_t(l.n)*l.n;
@@ -382,6 +382,11 @@ struct Sky{
    }
    if(m.fine>1e8f)m.fine=0;if(m.ext>0)m.tint=color*(1/m.ext);return m;
  }
+ // Extinction from the coarse grids, good enough for shadows from farther away.
+ float coarse(V p)const{
+   float e=0,z=heightOf(p);for(auto &l:layers){if(l.kind==ICE||z<l.base||z>l.base+l.thick||absent(l,p))continue;V q=place(p);q.z=z-l.base;e+=grid(l,l.matter,q);}
+   return e;
+ }
  // Optical depth straight up and down through the layers around a place.
  void lids(V p,float &above,float &under)const{
    above=under=0;float z=heightOf(p);
@@ -434,7 +439,7 @@ struct Sky{
        for(int s=0;s<lights;s++){
          V light=mix(beam[s][k],beam[s][k+1],where-k);if(light.top()<=0)continue;
          V dir=src[s].dir;float gone=0,from=0;
-         if(detail)for(float step:{5.f,20.f,62.f,170.f}){float to=step*grit*1.4f,at=.5f*(from+to);gone+=all(p+dir*at,1,std::max(foot*1.2f,at*.10f)).ext*(to-from);from=to;if(gone>30||(detail<2&&step>14))break;}
+         if(detail)for(float step:{5.f,20.f,62.f,170.f}){float to=step*grit*1.4f,at=.5f*(from+to);gone+=(step>30?coarse(p+dir*at):all(p+dir*at,1,std::max(foot*1.2f,at*.10f)).ext)*(to-from);from=to;if(gone>30||(detail<2&&step>14))break;}
          gone+=shade(p+dir*from,s);
          // Orders of scattering: each generation sees the cloud thinner and forgets more of the direction (Wrenninge et al. 2013). The last term is diffusion.
          float many=.66f*std::pow(1+.16f*gone,-1.30f)*(1-.55f*std::exp(-.9f*gone-.10f*std::min(lidA,lidB)))*(.55f+.45f*sat(m.core*1.6f));

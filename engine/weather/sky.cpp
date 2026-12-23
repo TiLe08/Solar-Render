@@ -33,18 +33,21 @@ int main(int argc,char**argv){
  #pragma omp parallel for schedule(dynamic,2) reduction(+:cloudy)
  for(int j=0;j<H;j++)for(int i=0;i<W;i++){
    V sum{},gate{};Rng r{scramble(j*W+i,seed)};int n=heaven.weather?max(1,min(8,spp)):1;
+   float one=0,two=0,hidden=0;int done=0; // Mean and spread of brightness: a pixel that is smooth already gets no more rays.
    for(int q=0;q<n;q++){
      float u=n>1?r():.5f,v=n>1?r():.5f;V d=aim(i+u,j+v),L,T;heaven.veil.find(i+u,j+v,1e7f,L,T);
      // Inside a giant planet the view down ends in the glow of deeper air, which lies in the shade of the clouds too.
      float low=0;bool down=abyss&&d.z<0&&deck.ring(eye.z,d,0,low);float dim=abyss&&d.z<0?heaven.gloom:1;if(down){L+=T*heaven.dome.under;T={};}
      auto in=[&](const clouds::Result &c){ // Something at c.far that lets part of the light through.
        if(c.through>=.9999f)return;V l,k;heaven.veil.find(i+u,j+v,c.far,l,k);float g=mix(heaven.gloom,dim,c.through);
-       V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*(c.through*dim);dim=1;T=T*c.through;cloudy+=(1-c.through)/n;};
+       V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*(c.through*dim);dim=1;T=T*c.through;hidden+=1-c.through;};
      if(!deck.layers.empty())in(deck.march(eye,d,1e9,r(),2));
      if(heaven.falling)in(damp.march(eye,d,1e9,r()));
-     sum+=L*dim;gate+=T*air.tint; // The disk of the star, drawn white by the renderer, gets its color here.
+     V got=L*dim;sum+=got;done++;float y=got.dot({.2126f,.7152f,.0722f});one+=y;two+=y*y;gate+=T*air.tint; // The disk of the star, drawn white by the renderer, gets its color here.
+     if(done>=3&&done<n){float mean=one/done,error=sqrt(max(0.f,two/done-mean*mean)/(done-1));if(error<.012f*mean)break;}
    }
-   float *o=&sky[(size_t(j)*W+i)*6];o[0]=sum.x/n;o[1]=sum.y/n;o[2]=sum.z/n;o[3]=gate.x/n;o[4]=gate.y/n;o[5]=gate.z/n;
+   cloudy+=hidden/done;
+   float *o=&sky[(size_t(j)*W+i)*6];o[0]=sum.x/done;o[1]=sum.y/done;o[2]=sum.z/done;o[3]=gate.x/done;o[4]=gate.y/done;o[5]=gate.z/done;
  }
  // Shade of the clouds on the ground, for the first source.
  constexpr int S=192;const float side=num("shade_m",12000);vector<float> shade(S*S,1);
