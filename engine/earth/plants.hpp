@@ -18,25 +18,43 @@ inline void leaf(Mesh &m,V p,V along,V side,float len,float wide,V color,V soft,
  triangle(m,p,mid+side*(wide*.5f),tip,color,1,soft,ao);triangle(m,p,tip,mid-side*(wide*.5f),color,1,soft,ao);
 }
 inline V ball(Rng &r){V v;do v={2*r()-1,2*r()-1,2*r()-1};while(v.dot(v)>1);return v;}
+constexpr int PAD=8; // Snow that lies on a plant.
+// A cushion of snow along a branch: domed on top, flat below, uneven as it slid and settled.
+inline void pad(Mesh &m,Rng &r,const vector<V> &at,const vector<float> &half,const vector<float> &thick,int across=5){
+ int n=at.size(),w=across+1;if(n<2)return;vector<V> top(size_t(n)*w),low(size_t(n)*w);vector<float> lump(n);for(float &l:lump)l=.72f+.56f*r();
+ for(int i=0;i<n;i++){
+   V d=(at[std::min(n-1,i+1)]-at[std::max(0,i-1)]).unit(),side=d.cross({0,0,1});if(side.dot(side)<1e-6f)side={1,0,0};side=side.unit();V up=side.cross(d);float l=lump[i],lean=.35f*(r()-.5f);
+   for(int k=0;k<w;k++){float a=PI*k/across,c=std::cos(a),e=std::sin(a);top[i*w+k]=at[i]+side*(half[i]*l*(c+lean*e))+up*(thick[i]*l*std::pow(e,.75f)*(.9f+.2f*r()));low[i*w+k]=at[i]+side*(half[i]*l*c)-up*(.12f*thick[i]*e);}
+ }
+ auto sheet=[&](const vector<V> &a,float sign){
+   auto normal=[&](int i,int k){V x=a[std::min(n-1,i+1)*w+k]-a[std::max(0,i-1)*w+k],y=a[i*w+std::min(w-1,k+1)]-a[i*w+std::max(0,k-1)],c=y.cross(x);return c.dot(c)>1e-18f?c.unit()*sign:V{0,0,sign};};
+   for(int i=0;i+1<n;i++)for(int k=0;k+1<w;k++){
+     auto one=[&](int p,int q,int s,int t,int u,int v){V x=a[p*w+q],y=a[s*w+t],z=a[u*w+v];if((y-x).cross(z-x).len()<1e-10f)return;std::array<V,3> nn{normal(p,q),normal(s,t),normal(u,v)};m.normals.push_back(nn);m.tri.push_back({x,y-x,z-x,{1,1,1},(nn[0]+nn[1]+nn[2]).unit(),1,PAD,0,int(m.normals.size())-1});};
+     one(i,k,i+1,k,i+1,k+1);one(i,k,i+1,k+1,i,k+1);}
+ };
+ // Turn both sheets so that the dome looks up.
+ V x=top[w+w/2]-top[w/2],y=top[w/2+1]-top[w/2-1];float s=y.cross(x).z>0?1.f:-1.f;sheet(top,s);sheet(low,-s);
+}
 // Stretch a finished mesh to a given height and crown radius, standing on the ground.
 inline void fit(Mesh &m,float height,float radius){
  bvh::Box b;for(auto &t:m.tri){b.add(t.a);b.add(t.a+t.u);b.add(t.a+t.v);}
  float k=height/std::max(.01f,b.hi.z),w=radius/std::max({.01f,(b.hi.x-b.lo.x)/2,(b.hi.y-b.lo.y)/2});
  V s{w,w,k};for(auto &t:m.tri){t.a=t.a*s;t.u=t.u*s;t.v=t.v*s;}
 }
+// load is the snow on the branches, 0 to 1. Branches sink under it.
 // Spruce-like: whorls of drooping branches with sprays of needles. 18 m high, crown radius 2.6 m.
-inline Mesh conifer(uint32_t seed){
+inline Mesh conifer(uint32_t seed,float load=0){
  Rng r{seed};Mesh m;const float H=18,R=2.6f;V bark{.10f,.075f,.055f};
  limb(m,{0,0,-.5f},{0,0,H*.55f},.21f,.11f,8,bark);limb(m,{0,0,H*.55f},{0,0,H*.99f},.11f,.012f,6,bark);
  float slim=.85f+.3f*r();
- for(float z=1.2f+1.4f*r();z<H-.15f;z+=.27f+.13f*r()){
-   float u=z/H,L=R*slim*std::pow(1-u,.78f)*(u<.12f?.65f+3*u:1.f)+.12f;int n=5+int(3*r());float a0=6.283f*r();
+ for(float z=load>0?.5f+.8f*r():1.2f+1.4f*r();z<H-.15f;z+=load>0?.24f+.10f*r():.27f+.13f*r()){
+   float u=z/H,L=R*slim*std::pow(1-u,.78f)*(u<.12f?.65f+3*u:1.f)+.12f;int n=5+int(3*r());float a0=6.283f*r();if(load>0){L*=.72f+.50f*r();n++;}
    for(int i=0;i<n;i++){
-     float a=a0+6.283f*(i+.6f*r())/n,len=L*(.62f+.5f*r()),fall=mix(.42f,-.35f,u)+.12f*(r()-.5f);
+     float a=a0+6.283f*(i+.6f*r())/n,len=L*(.62f+.5f*r()),fall=mix(.42f,-.35f,u)+.12f*(r()-.5f)+(load>0?load*(.30f+.25f*r()):0);
      V out{std::cos(a),std::sin(a),0},side{-out.y,out.x,0},from{0,0,z};
      auto curve=[&](float t){return from+out*(len*t)+V{0,0,-len*(fall*t-.28f*t*t)};};
      limb(m,from,curve(.55f),.022f*len/2+.006f,.008f,3,bark);
-     int k=std::max(5,int(len*26));
+     int k=std::max(5,int(len*(load>0?44:26)));
      for(int j=0;j<k;j++){
        float t=.10f+.9f*std::sqrt((j+r())/k);V p=curve(t),dir=(curve(std::min(1.f,t+.05f))-curve(t-.05f)).unit();
        float s=(j&1?1.f:-1.f)*(.5f+.6f*r()),reach=(.16f+.30f*(1-t)*len/2)*(.7f+.6f*r());
@@ -44,19 +62,30 @@ inline Mesh conifer(uint32_t seed){
        V rad=(V{p.x,p.y,.45f*len}).unit();
        float ao=.22f+.78f*sq(t)*(.75f+.25f*u);float tone=.75f+.5f*r();
        leaf(m,p,go,flat,reach+.10f,.075f+.03f*r(),V{tone,tone,tone*.95f},rad,ao);
+       if(load>0)leaf(m,p+go*(reach*.3f),(go*.5f+V{0,0,-.9f}+ball(r)*.3f).unit(),flat,.10f+.16f*r(),.045f,V{tone,tone,tone*.95f}*.8f,rad,ao*.7f); // Hanging twigs close the gaps.
        leaf(m,p+go*(reach*.4f),(go+side*(-s*.9f)+V{0,0,-.2f}).unit(),flat,reach*.6f+.06f,.06f,V{tone,tone,tone*.95f}*1.08f,rad,ao);
+     }
+     if(load>0&&r()<.35f+.75f*load){
+       vector<V> at;vector<float> half,thick;float from=.12f+.35f*r()*(1-load),till=.80f+.24f*r();int parts=std::max(4,int(len*4)+2);
+       for(int j=0;j<=parts;j++){float e=float(j)/parts,t=mix(from,till,e),round=std::sqrt(std::max(0.f,1-sq(sq(2*e-1))))+.02f;at.push_back(curve(t)+V{0,0,.015f});half.push_back((.07f+.16f*load+.14f*(1-t)*len/2)*round);thick.push_back((.045f+.15f*load)*(.7f+.6f*r())*round);}
+       pad(m,r,at,half,thick);
      }
    }
  }
  for(int i=0;i<14;i++){V g=(V{0,0,1.2f}+ball(r)).unit();leaf(m,{0,0,H-.35f*r()},g,g.cross({1,0,.2f}).unit(),.25f,.05f,{1,1,1},{0,0,1},1);}
  fit(m,H,R);m.finish();return m;
 }
-struct Growth{int levels,leaves;float spread,length,shrink,width,leafSize;bool bare;V bark;};
+struct Growth{int levels,leaves;float spread,length,shrink,width,leafSize;bool bare;V bark;float load=0;};
 inline void grow(Mesh &m,Rng &r,V p,V d,float len,float rad,int level,const Growth &g,V heart,float size){
  int parts=level<2?3:2;V q=p,dir=d;
  for(int i=0;i<parts;i++){
    V next=q+dir*(len/parts);
    if(level<=g.levels-1||g.bare||i==0)limb(m,q,next,rad*(1-.28f*i/parts),rad*(1-.28f*(i+1)/parts),level<2?7:level<4?4:3,g.bark);
+   if(g.load>0&&level>0&&std::abs(dir.z)<.80f&&r()<.45f+.6f*g.load){ // Snow stays on what leans.
+     float w=rad*(.9f+.5f*g.load)+.0015f,up=(.012f+1.5f*rad)*g.load*(1.1f-std::abs(dir.z)),lift=rad*.55f;V o{0,0,lift};
+     if(level<5)pad(m,r,{q+o,mix(q,next,.33f)+o,mix(q,next,.67f)+o,next+o},{w*.6f,w,w,w*.5f},{up*.6f,up,up,up*.5f},4);
+     else{V side=dir.cross({0,0,1}).unit(),top{0,0,lift+up};auto c=V{1,1,1};triangle(m,q-side*w+o,next-side*w+o,mix(q,next,.5f)+top,c,PAD,(V{0,0,1}-side*.7f).unit());triangle(m,q+side*w+o,next+side*w+o,mix(q,next,.5f)+top,c,PAD,(V{0,0,1}+side*.7f).unit());}
+   }
    q=next;dir=(dir+ball(r)*.17f+V{0,0,.05f}).unit();
  }
  if(level>=g.levels-2&&!g.bare){
@@ -77,14 +106,14 @@ inline void grow(Mesh &m,Rng &r,V p,V d,float len,float rad,int level,const Grow
  }
 }
 // 14 m high with a crown radius of 4 m, or bare in winter.
-inline Mesh broadleaf(uint32_t seed,bool bare){
- Rng r{seed};Mesh m;Growth g{8,bare?0:26,.62f,3.1f,.80f,0,.17f,bare,{.13f,.11f,.09f}};
+inline Mesh broadleaf(uint32_t seed,bool bare,float load=0){
+ Rng r{seed};Mesh m;Growth g{8,bare?0:26,.62f,3.1f,.80f,0,.17f,bare,{.13f,.11f,.09f},load};
  grow(m,r,{0,0,-.3f},V{.05f*(r()-.5f),.05f*(r()-.5f),1}.unit(),3.6f,.22f,0,g,{0,0,8.6f},6.2f);
  fit(m,14,4);m.finish();return m;
 }
 // 1.5 m high, 1 m in radius.
-inline Mesh shrub(uint32_t seed,bool bare){
- Rng r{seed};Mesh m;Growth g{4,bare?0:16,.55f,.4f,.80f,0,.055f,bare,{.16f,.13f,.10f}};
+inline Mesh shrub(uint32_t seed,bool bare,float load=0){
+ Rng r{seed};Mesh m;Growth g{4,bare?0:16,.55f,.4f,.80f,0,.055f,bare,{.16f,.13f,.10f},load};
  int stems=7;
  for(int i=0;i<stems;i++){
    float a=6.283f*(i+r())/stems,t=.25f+.6f*r();

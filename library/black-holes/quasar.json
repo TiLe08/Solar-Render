@@ -1,0 +1,43 @@
+{
+ "title": "A quasar like 3C 273: a hot blue disk with two jets",
+ "words": "quasar 3c273 jet stream beam plasma active galaxy blue",
+ "kind": "disk",
+ "mass_suns": 260000000.0,
+ "spin": 0.9,
+ "tilt": 72,
+ "width": 190,
+ "distance": 230,
+ "disk": {
+  "share_of_limit": 0.3,
+  "outer": 45,
+  "thickness": 0.03,
+  "depth": 12,
+  "rough": 0.7
+ },
+ "jet": {
+  "width": 3.0,
+  "flare": 0.58,
+  "length": 400,
+  "brightness": 5,
+  "slope": 0.8,
+  "speed": 0.75,
+  "edge": 0.2,
+  "spiral": 3,
+  "color": [
+   0.45,
+   0.68,
+   1.0
+  ]
+ },
+ "source": [
+  "Mass: GRAVITY Collaboration 2018, doi 10.1038/s41586-018-0731-9",
+  "Temperature of the disk by radius: Page and Thorne 1974, doi 10.1086/152990",
+  "Shape of the jet, as in M87: Hada et al. 2013, doi 10.1088/0004-637X/775/1/70"
+ ],
+ "assumptions": [
+  "Spin and tilt are chosen. From Earth we look almost straight into the jet of 3C 273",
+  "How bright the foot of the jet is in visible light has never been seen. It is set by hand here, and brighter than expected",
+  "The eddies of the gas, knots and spiral of the jet are invented",
+  "The disk outshines the stars, so none show"
+ ]
+}

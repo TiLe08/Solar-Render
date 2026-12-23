@@ -45,13 +45,16 @@ def index():
     from black_holes.portrait import portrait
     for k, h in portrait.holes().items():
         yield 'black hole', k, h['title']+' '+h['words']+' blackhole black hole', h['title'], f'python solar.py blackhole {k}'
-    from engine import aurora, plume
+    from engine import aurora, ovals, plume
     from observations import comets
     for k, c in comets.comets().items():
         yield 'comet', k, c['title']+' '+c.get('words', '')+' comet tail', c['title'], f'python solar.py earth --look {k} --utc TIME --online'
     for k in aurora.names():
         c = aurora.preset(k)
         yield 'aurora', k, c['title']+' '+c.get('words', '')+' aurora northern southern lights polar', c['title'], f'add --aurora {k} to an earth landscape at night'
+    for k in ovals.names():
+        c = ovals.preset(k)
+        yield 'giant aurora', k, c['title']+' '+c.get('words', '')+' aurora northern southern lights polar', c['title'], f"python solar.py flyby --file bodies/{known[c['body']]['key']}/scenes/aurora.json --online"
     for k, c in plume.plumes().items():
         yield 'plume', k, c['title']+' '+c.get('words', '')+' volcano eruption plume geyser jet', c['title'], f"python solar.py {known[c['body']]['key']} --plume {k} --online"
     for p in sorted(models.LIBRARY.glob('*/model.json')):

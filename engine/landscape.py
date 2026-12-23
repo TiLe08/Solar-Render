@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT/'engine/earth'
 BEND = 1/.87  # Average refraction makes the ground look this much less curved.
 EVERGREEN, NEEDLES, DECIDUOUS = {3, 6}, {3: 1., 4: 1., 5: 0., 6: 0., 18: .5, 19: .5}, {4, 5, 18, 19}
-SETTINGS = dict(aod=(0, 3), eye=(.05, 500), grass_height=(0, 3), grass=(0, 2), stones=(0, 4), roughness=(0, 3), snowfall=(0, 1),
+SETTINGS = dict(aod=(0, 3), eye=(.05, 500), grass_height=(0, 3), grass=(0, 2), stones=(0, 4), roughness=(0, 3), snowfall=(0, 1), winter=(0, 1), snow_load=(0, 1),
                 needle=(0, 1), leafless=(0, 1), tree_height=(2, 80), clearing=(0, 100), stops=(-20, 20), stone_share=(0, .5), rills=(0, 2), crumble=(0, 4), shade=(0, .8), cloud_seed=(0, 2**32-1), massive=(0, 1), scrub=(0, 2))
 WEATHER = dict(cloud_low=(0, 1), cloud_mid=(0, 1), cloud_high=(0, 1), cloud_base_m=(50, 12000), wind_m_s=(0, 60), wind_from=(0, 360),
                temperature_c=(-90, 60), humidity=(0, 1), pressure_hpa=(300, 1100), ozone_du=(50, 700), snow_depth_m=(0, 20), rain_mm_h=(0, 200),
@@ -456,12 +456,20 @@ def plan(p, online=False):
     asked = skies.preset(asked) if isinstance(asked, str) and asked not in ('real', 'clear') else asked
     if passes and passes['covered'][1] > .5 and not passes['other_year'] and not (isinstance(asked, dict) and 'snow_depth_m' in asked):
         fresh = 0.  # The satellite saw whether there was snow.
+    # Winter: bare trees, drifts, and a load of snow on the branches while it freezes and the wind is weak.
+    white = max(fresh, float(np.clip((passes['snow'][0]-.35)/.25, 0, 1)) if passes and fresh == 0 else 0.)
+    if white > 0 and p['lat'] > 35 and w['temperature_c'] < 8:
+        bare = True
+    burden = white*float(np.clip((1-w['temperature_c'])/6, 0, 1))*float(np.clip(1.25-w['wind_m_s']/12, .3, 1))*.7
     set_ = dict(aod=round(aod, 4), angstrom=.35 if dusty else .7 if sea else 1.3, blue_absorb=.02 if dusty else 0., eye=p.get('eye', 1.6),
                 grass_height=p.get('grass_height', .10 if elevation > 2200 or abs(p['lat']) > 62 else .24), grass=p.get('grass', 1.), stones=p.get('stones', 1.),
                 roughness=p.get('roughness', 1.), snowfall=p.get('snowfall', round(fresh, 3)), needle=p.get('needle', needle),
                 leafless=p.get('leafless', float(bare)), clearing=p.get('clearing', 4.), bare_earth=int(land['bare_earth_product']), massive=p.get('massive', 1. if arid else .35), rills=p.get('rills', 0.), crumble=p.get('crumble', 0.),
                 # Desert plants too small for the cover map show up in the leaf area of the climate record.
                 scrub=p.get('scrub', float(np.clip(2*(w.get('low_leaf_area') or 0), 0, 1))*min(1, p.get('grass', 1)) if arid else 0.), stone_share=p.get('stone_share', .05*min(1, p.get('stones', 1)) if arid else 0.), fetch=1. if sea else .4)
+    set_.update(winter=p.get('winter', round(white, 3)), snow_load=p.get('snow_load', round(burden, 3)), snow_depth=round(max(.25, w['snow_depth_m']), 2), frozen=int(fresh > .5 and w['temperature_c'] < -2))
+    if set_['snow_load'] > 0:
+        notes.append('how much snow lies on the trees is a guess from temperature and wind')
     here = near['trees'][near['trees'] > 3]
     set_['tree_height'] = p.get('tree_height', float(np.clip(np.median(here), 6, 40)) if len(here) > 400 else 14. if abs(p['lat']) < 60 else 9.)
     wet = atmosphere(w, elevation, p['lat'], notes)

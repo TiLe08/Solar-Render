@@ -44,10 +44,10 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | A whole galaxy from any side | `galaxy m51 --tilt 60 --turn 30`, about 20 seconds. `galaxy` alone lists the names, see [galaxies/README.md](galaxies/README.md) |
 | A body seen from a spacecraft or a planet's center | `flyby --file job.json`, see [observations/README.md](observations/README.md) |
 | A comet with its tails | `earth --look hale-bopp --utc TIME`, `find comet` lists them, see [guides/spectacles.md](guides/spectacles.md) |
-| Aurora | `earth --at LAT EAST --utc TIME --aurora curtains`, on a dark night, same guide |
+| Aurora | `earth --at LAT EAST --utc TIME --aurora curtains`, on a dark night, same guide. Jupiter and Saturn: `jupiter-aurora`, `jupiter-aurora-ultraviolet`, `saturn-aurora`, tested shots |
 | A volcano of Io, the jets of Enceladus | `io --plume prometheus`, from space with `flyby`, same guide |
 | Zodiacal light | It is in every dark sky near the Sun. `false-dusk` is a tested shot |
-| A black hole | `blackhole m87`, also `--tilt`, `--turn`, `--zoom`. `blackhole` alone lists them, see [black_holes/README.md](black_holes/README.md) |
+| A black hole, with jets if you like | `blackhole m87`, `blackhole m87-jet`, `blackhole quasar`, also `--tilt`, `--turn`, `--zoom`. `blackhole` alone lists them, see [black_holes/README.md](black_holes/README.md) |
 | Lava, ancient Earth, a fall into a black hole, a galaxy cluster | a study from `list` |
 | A 3D model of their own | `adopt FILE.glb NAME --length METERS`, see [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Something else | extend the toolkit, see below |
