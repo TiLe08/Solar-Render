@@ -134,6 +134,20 @@ def orient(p,sun,parent):
     p.update(pole_enu=pole.tolist(),radii_km=[re,rp],distance_km=p['au']*149597870.7,
              solar_enu=(u*sin(radians(p['phase']))-d*cos(radians(p['phase']))).tolist())
 
+def passes(req,target,sun,p,online):
+    """True if a long asteroid leaves the Sun free although the globe around it would hide it."""
+    from observations import ephemeris,orbits,shape
+    d=orbits.small().get(target,{})
+    if 'shape' not in d:return False
+    s=direction(sun['az'],sun['el'])
+    if degrees(acos(np.clip(s@direction(p['az'],p['el']),-1,1)))>(p['diameter']+sun['diameter'])/2:return False
+    e=ephemeris.shared(online);et=ephemeris.seconds(req['utc'])
+    pos,enu=ephemeris.stand(req['body'],e.radii(req['body']),req['lat'],req['east'],0.,online)
+    m=e.frame(req['body'],et);n=e.frame(target,et)
+    eye=n@(e.state(req['body'],et)[0]-e.state(target,et)[0]+m.T@pos)
+    v,t,_=shape.coarse(d,online)
+    return not shape.hits(v,t,eye,n@m.T@enu.T@s)
+
 def custom(req,online):
     body=req['body'];lat=req['lat'];lon=req['east'];utc=req['utc']
     if body in [10,599,699,799,899]:raise ValueError('This renderer needs a solid surface.')
@@ -144,6 +158,7 @@ def custom(req,online):
         p=table(body,target,lat,lon,1.6,utc,online)
         orient(p,sun,target)
         p.update(config)
+        if passes(req,target,sun,p,online):p['misses_sun']=True
         objects.append(p)
     return dict(site='custom',station=0,lat=lat,east=lon,radius=1000*np.mean(sun['observer_axes_km']),utc=utc,
       body=body,parent=objects[0]['id'] if objects else None,observer_m=1.6,vent_xy_m=None,sun=sun,

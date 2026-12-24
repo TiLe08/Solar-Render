@@ -1,0 +1,86 @@
+{
+ "id": 120000216,
+ "name": "AlexHelios",
+ "visit": "2008-09-19",
+ "parent": 2000216,
+ "aliases": [
+  "kleopatra i"
+ ],
+ "radii_km": [
+  5.16,
+  4.45,
+  3.87
+ ],
+ "disk": {
+  "color": [
+   0.155,
+   0.148,
+   0.138
+  ]
+ },
+ "orbit": {
+  "around": 2000216,
+  "elements": {
+   "a_km": 655.0,
+   "e": 0.0,
+   "i": 48.209,
+   "node": 158.274,
+   "peri": 44.144,
+   "peri_jd": 2454728.761806,
+   "period_d": 2.684579
+  },
+  "known": [
+   "2008-09-01",
+   "2008-10-31"
+  ],
+  "from": "1950-01-01",
+  "to": "2099-12-01",
+  "credit": "Period and phase fitted for this toolkit to the 2008 Keck positions of Descamps et al. 2011 (Icarus 211, 1022), 0.014 arcsec rms or better, with distance and plane from Broz et al. 2021 (A&A 653, A56)"
+ },
+ "spin": {
+  "pole_ra": 68.274,
+  "pole_dec": 41.791,
+  "meridian": [
+   244.1098,
+   134.09923865
+  ],
+  "credit": "Assumed: turns once per orbit with the same side to Kleopatra. Nobody has measured it"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [
+   0.13,
+   0.124,
+   0.115
+  ],
+  "roughness": 0.85,
+  "fragment_density": 1.5,
+  "craters": 0.8,
+  "exposure": 3.1,
+  "boulders": 0.35
+ },
+ "surface": {
+  "cliffs": 0.0
+ },
+ "shape": {
+  "invented": {
+   "radii_km": [
+    5.16,
+    4.45,
+    3.87
+   ],
+   "seed": 4
+  },
+  "relief": {
+   "craters": 0.8,
+   "largest_km": 3.34,
+   "rough": 1.2,
+   "seed": 4
+  },
+  "credit": "Invented shape with the diameter that Descamps et al. 2011 derive from its brightness, 8.9 km with an error of 1.6 km",
+  "gm_km3s2": 8.447e-05
+ },
+ "assumptions": [
+  "Same density and color as Kleopatra"
+ ]
+}

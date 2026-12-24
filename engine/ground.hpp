@@ -501,5 +501,5 @@ V color(V d,V key,DiskCount *counts,unsigned long long &seenGround,V behind){
  for(auto &f:features)if(f.kind==0)col=plume(col,d,foreground?t:1.e10,f);
  return col;
 }
-void start(){if(style.air)hue=hue*1.5;light();lens=color;natural=[](V p,V to){return shaded(p,to);};}
+void start(){if(style.air)hue=hue*1.5;light();lens=color;dusty=reflect;natural=[](V p,V to){return shaded(p,to);};}
 }

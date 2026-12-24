@@ -1,0 +1,38 @@
+# Asteroids and their moons
+
+```sh
+python3 solar.py hover kleopatra                                   # from space, in good light
+python3 solar.py hover hektor --beside skamandrios                 # past the moon at the asteroid
+python3 solar.py hover kleopatra --utc 2008-09-20T06:00Z --tilt 60 --turn 40 --zoom 1.5
+python3 solar.py kleopatra-from-its-moon                           # standing on the moon, a tested shot
+python3 solar.py cleoselene --at -45 -20 --utc 2008-09-24T06:00Z --look kleopatra --online
+```
+
+`hover` works for every small body with a shape: `python3 solar.py hover mars` answers with their names. Sun, spin and orbits are true for the minute. Only the camera is chosen.
+
+- Without `--utc` it takes a good minute near the `visit` date of the body.
+- `--tilt` is the angle from the north pole of the asteroid, `--turn` its longitude under the camera. Left out, the Sun stands 50 degrees to the side.
+- `--beside MOON` puts the camera beyond the moon. The moon then looks far too large next to the asteroid, as in a photograph with something close in front. Say how far each one is. The output lists it.
+- The picture is turned so that the light comes from above. Lit from below, craters look like domes.
+- In a file: `{"hover": "kleopatra", "beside": "cleoselene", "utc": "...", "share": 0.2, "hfov": 40}`. `share` is the size of the moon in the frame, `away_km` the distance without `beside`.
+
+From the ground of a moon, a long asteroid stands upright near the equator and lies along the horizon near a pole. Latitudes from 45 to 75 degrees on the side that faces the asteroid (east longitude near 0) give the best views.
+
+## What is known
+
+| | Shape | Orbit |
+|---|---|---|
+| Kleopatra | measured from Earth, facets of about 9 km | JPL |
+| AlexHelios, CleoSelene | only the size | measured. Place on the orbit trusted in September and October 2008 |
+| Hektor | from its changing brightness, convex, so a waist between two lobes would not show. Published mean diameters run from 175 to 256 km, JPL's 225 km is used | JPL |
+| Skamandrios | only the size | refitted here to 13 Keck positions, trusted from July 2006 to 2011 |
+
+No spacecraft has been to any of them. Every crater is invented. Its number follows counts on surfaces full of craters, its place comes from dice, and it is the same in every picture.
+
+## Another asteroid
+
+1. `python3 solar.py new asteroid NAME`.
+2. Models of thousands of asteroids are at [DAMIT](https://damit.cuni.cz) (CC BY 4.0), with pole, turn and paper. Many come without a size. Scale them to a measured diameter and say which.
+3. Save corners in km and triangles as `data/shapes/NAME.npz`. Very long or thin triangles leave creases, so resample such a model on an even ball first.
+4. Set `shape.relief`, see [CONTRIBUTING.md](../CONTRIBUTING.md#bodies). Without it a coarse model looks like a cut gem.
+5. For a moon, give `elements` and check them against telescope positions, not only against the table of the paper.

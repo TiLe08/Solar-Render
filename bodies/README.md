@@ -55,6 +55,11 @@ Asteroids, dwarf planets and a comet. Their orbits are small tables in `data/orb
 | `itokawa` | 2025143 | uniform color | shape model | muses-sea |  |
 | `apophis` | 2099942 | uniform color | shape model |  |  |
 | `dimorphos` | 120065803 | uniform color | shape model | dart-impact |  |
+| `kleopatra` | 2000216 | uniform color | shape model from Earth, small relief invented |  |  |
+| `alexhelios` | 120000216 | uniform color | invented |  |  |
+| `cleoselene` | 220000216 | uniform color | invented |  |  |
+| `hektor` | 2000624 | uniform color | shape model from Earth, small relief invented |  |  |
+| `skamandrios` | 120000624 | uniform color | invented |  |  |
 
 Synthetic terrain means that no global elevation product was found in the public archives. The relief is then plausible, not real, and the evidence file says so. Elevation of Pluto and Charon covers only the side New Horizons saw.
 

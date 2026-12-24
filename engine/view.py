@@ -120,17 +120,19 @@ def night_sky(g,params,air,online,cam=None):
 
 def neighbor(g,p,index,online,pixel=None):
     """Plate model of a small body that hangs close overhead, as triangles in local meters."""
-    from observations import ephemeris,orbits,shape
+    from observations import ephemeris,orbits,relief,shape
     d=orbits.small().get(p['id'],{})
-    if 'shape' not in d or p['diameter']<1 or 'body' not in g or 'eye_kpc' in g:return None
-    v,t,source=shape._cached(d['shape']['url'],online)
+    if 'shape' not in d or 'body' not in g or 'eye_kpc' in g:return None
+    made='relief' in d['shape']
+    # Below some ten pixels nobody can tell its shape from a globe.
+    if p['diameter']<(1 if not made or not pixel else 8*degrees(pixel)):return None
+    if made and pixel:v,t,source=shape.fine(d,p['distance_km']*pixel*1.1,online)
+    else:v,t,source=shape.coarse(d,online)
     e=ephemeris.shared(online);et=ephemeris.seconds(g['utc'])
     pos,enu=ephemeris.stand(g['body'],e.radii(g['body']),g['lat'],g['east'],0.,online)
     far=e.state(p['id'],et)[0]-e.state(g['body'],et)[0]
     q=((v@e.frame(p['id'],et)+far)@e.frame(g['body'],et).T-pos)@enu.T*1000
-    f=q[t];n=np.cross(f[:,1]-f[:,0],f[:,2]-f[:,0]);corner=np.zeros_like(q)
-    for k in range(3):np.add.at(corner,t[:,k],n)
-    corner/=np.maximum(np.linalg.norm(corner,axis=1,keepdims=True),1e-30)
+    corner=relief.normals(q,t);f=q[t]
     corner=corner[t];strewn=0;tone=np.zeros(0)
     if pixel and 'blocks' in d['shape']:
         near=np.linalg.norm(q,axis=1).min()
@@ -138,11 +140,13 @@ def neighbor(g,p,index,online,pixel=None):
         more,turned,tone,strewn=rubble.strew(q,t,d['shape']['blocks'],np.zeros(3),pole,max(4.,2.5*near*pixel))
         f=np.concatenate((f,more));corner=np.concatenate((corner,turned))
     m=len(f);color=p.get('color') or d['disk']['color']
-    rows=np.concatenate((f.reshape(m,9),np.tile([*color,0,1e9,index],(m,1))),1)
+    rows=np.empty((m,15),'f');rows[:,:9]=f.reshape(m,9);rows[:,9:]=[*color,0,1e9,index]
+    if made:  # Shaded by the law of the ground, so its color is that of the ground too.
+        rows[:,9:12]=np.multiply.outer(relief.shade(v,t,d['shape']['relief']),p.get('color') or d['ground']['albedo']);rows[:,12]=2
     rows[len(t):,9:12]*=tone[:,None];rows[len(t):,12]=1  # Marks blocks, which carry no smaller stones.
-    rows=rows.astype('f')
-    skin=np.concatenate((corner.reshape(m,9),np.zeros((m,6)),np.full((m,1),-1.)),1).astype('f')
-    return rows,skin,dict(name=d['name'],triangles=m,modeled_blocks=strewn,blocks_credit=d['shape'].get('blocks',{}).get('credit'),credit=d['shape']['credit'],url=source['url'],sha256=source['sha256'])
+    skin=np.zeros((m,16),'f');skin[:,:9]=corner.reshape(m,9);skin[:,15]=-1
+    return rows,skin,dict(name=d['name'],triangles=m,modeled_blocks=strewn,blocks_credit=d['shape'].get('blocks',{}).get('credit'),credit=d['shape']['credit'],url=source['url'],sha256=source['sha256'],
+                          **(dict(relief='The whole shape is invented' if 'invented' in d['shape'] else 'Craters and hills smaller than the shape model are invented') if made else {}))
 
 
 def draw(g,params,exe,out,online=False):
@@ -260,7 +264,7 @@ def draw(g,params,exe,out,online=False):
             if close:
                 skin=dressed[1] if dressed else np.tile(np.array([0.]*15+[-1],'f'),(len(rows),1))
                 dressed=np.concatenate((dressed[0] if dressed else rows,close[0])),np.concatenate((skin,close[1])),dressed[2] if dressed else []
-                placed.append(close[2]);break
+                placed.append(close[2])
         if dressed:rows=dressed[0]
         rows.tofile(path.parent/'mesh');values.append(len(rows))
         if len(rows):

@@ -1,0 +1,87 @@
+{
+ "id": 120000624,
+ "name": "Skamandrios",
+ "visit": "2006-07-16",
+ "parent": 2000624,
+ "aliases": [
+  "hektor i"
+ ],
+ "radii_km": [
+  7.0,
+  5.9,
+  5.2
+ ],
+ "disk": {
+  "color": [
+   0.05,
+   0.0455,
+   0.0395
+  ]
+ },
+ "orbit": {
+  "around": 2000624,
+  "elements": {
+   "a_km": 963.2,
+   "e": 0.3153,
+   "i": 163.153,
+   "node": 178.174,
+   "peri": 122.272,
+   "peri_jd": 2453928.29964,
+   "period_d": 2.96283,
+   "swing_deg_day": 0.46498
+  },
+  "known": [
+   "2006-07-01",
+   "2011-12-31"
+  ],
+  "from": "1950-01-01",
+  "to": "2099-12-01",
+  "credit": "Fitted for this toolkit to the 13 Keck positions of 2006 to 2011 in Marchis et al. 2014 (ApJL 783, L37), 0.012 arcsec rms. The distance printed there, 623.5 km, does not fit these positions nor the mass in the same table. About 960 km fits both, and Descamps 2015 (Icarus 245, 64) also uses 957.5 km"
+ },
+ "spin": {
+  "pole_ra": 88.174,
+  "pole_dec": -73.153,
+  "meridian": [
+   158.3707,
+   121.50545256
+  ],
+  "credit": "Assumed: turns once per orbit with the same side to Hektor. Nobody has measured it"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [
+   0.048,
+   0.0435,
+   0.0375
+  ],
+  "roughness": 0.85,
+  "fragment_density": 1.5,
+  "craters": 0.8,
+  "exposure": 8.0,
+  "boulders": 0.35
+ },
+ "surface": {
+  "cliffs": 0.0
+ },
+ "shape": {
+  "invented": {
+   "radii_km": [
+    7.0,
+    5.9,
+    5.2
+   ],
+   "seed": 14
+  },
+  "relief": {
+   "craters": 0.8,
+   "largest_km": 4.5,
+   "rough": 1.2,
+   "seed": 14
+  },
+  "credit": "Invented shape with the diameter that Marchis et al. 2014 derive from its brightness, 12 km with an error of 3 km",
+  "gm_km3s2": 6.004e-05
+ },
+ "assumptions": [
+  "Same color as Hektor"
+ ]
+}

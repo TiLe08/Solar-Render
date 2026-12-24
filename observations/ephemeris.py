@@ -164,14 +164,20 @@ class Ephemeris:
         return p, v
 
     def until(self, *bodies):
-        """Last day of the orbit tables that these bodies need, as a timestamp."""
-        return min([orbits.small()[b]['orbit']['to'] for b in bodies if b in orbits.small()]+['2099-12-31'])+'T00:00Z'
+        """Last day for which the orbits of these bodies are known, as a timestamp."""
+        own = [orbits.small()[b]['orbit'] for b in bodies if b in orbits.small()]
+        return min([o['known'][1] if 'known' in o else o['to'] for o in own]+['2099-12-31'])+'T00:00Z'
 
     def minor(self, d, et):
-        """Asteroids and comets from their shipped table, a tidally locked moon from its partner."""
+        """Asteroids and comets from their shipped table, their moons from the partner and a small orbit."""
         o = d['orbit']
         if 'around' not in o:
             return orbits.state(d, et)
+        if 'elements' in o:
+            p, v = self.state(o['around'], et)
+            pole = self.frame(o['around'], et)[2]
+            at = lambda t: orbits.moon(o['elements'], t, pole)
+            return p+at(et), v+(at(et+60)-at(et-60))/120
         # The prime meridian of a locked moon faces the body it circles.
         at = lambda t: self.frame(d['id'], t).T@[-o['distance_km'], 0., 0.]
         p, v = self.state(o['around'], et)

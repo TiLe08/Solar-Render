@@ -9,7 +9,7 @@ import json
 
 import numpy as np
 
-from observations import atlas, comets, ephemeris, galaxy, scout, stars, worlds
+from observations import atlas, comets, ephemeris, galaxy, orbits, scout, stars, worlds
 from engine import lights, plume, surface
 from engine.models import LIBRARY
 from observations.sky import custom, table
@@ -289,6 +289,10 @@ def scene(name, at=None, utc=None, look=None, also=(), view='landscape', lens=No
     parent = d['parent']
     if parent != 10 and parent not in ids:
         ids.append(parent)  # Always present, because it can eclipse the Sun or light the night.
+    # An asteroid and its moons always belong together. They are close, and any of them can hide the Sun.
+    family = orbits.small()
+    if d['id'] in family:
+        ids += [i for i, b in sorted(family.items()) if i not in (*ids, d['id']) and b['orbit'].get('around') in ({d['id']} | {parent}-{10})]
     p['targets'] = [] if air else [dict(id=i) for i in ids]
     if lens:
         p['camera'] = dict(zip(('az', 'el', 'hfov'), lens))

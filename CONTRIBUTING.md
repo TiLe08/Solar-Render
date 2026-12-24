@@ -72,10 +72,13 @@ Copy star radius and temperature, planet radii, periods, distances and epochs fr
 
 The numeric ID is the JPL one. `disk.color` is the mean linear albedo color seen from space. `ground` holds defaults for a camera on the surface. `surface` changes how the ground between measured heights looks, see [ground-scenes.md](guides/ground-scenes.md). An irregular body uses `shape` with a SPICE DSK plate model, a round one uses `elevation`. After adding a map, run `python -m observations.atlas NAME`, which ships a reduced copy so that others can render without a download. Positions come from the kernels in `observations/ephemeris.py`. A small body outside those brings an `orbit` and a `spin`:
 
-- `orbit.horizons` is the Horizons name, such as `DES=2101955;`. `from`, `to` and `step_days` set the table, `close` adds a dense part for a near pass. `python -m observations.orbits NAME` fetches it once and ships about 100 KB. A moon of an asteroid uses `around` and `distance_km` instead.
+- `orbit.horizons` is the Horizons name, such as `DES=2101955;`. `from`, `to` and `step_days` set the table, `close` adds a dense part for a near pass. `python -m observations.orbits NAME` fetches it once and ships about 100 KB. A moon of an asteroid uses `around` instead, with `distance_km` for a circle over the equator, or `elements` for a measured orbit, as in [skamandrios](bodies/skamandrios/body.json). `known` gives the first and last day on which the place on that orbit can be trusted. Outside them every caption says so.
 - `spin` is the pole in degrees (J2000) and `meridian`, the angle at J2000 and the turn in degrees per day, both from the same source as the shape.
 - `shape.gm_km3s2` is the gravity parameter. The toolkit computes which way is down from it.
 - `shape.blocks` strews boulders over the body when it hangs in the sky of a neighbor: `per_km2` blocks larger than `size_m`, the `slope` of the counts, the `largest_m` one and the paper as `credit`. Shape models leave them out, and without them a rubble pile looks like polished stone.
+- `shape.file` names a small mesh in `data/shapes` with `v` (corners in km) and `t` (triangles), for models that are not SPICE files, such as those of DAMIT. The surface must be closed. `shape.invented` makes a whole shape for a moon that nobody has resolved.
+- `shape.relief` adds invented craters and rough ground to a coarse model: `craters` 0 to 1, `largest_km`, `rough` 0 to 3 and `seed`. Set `largest_km` no larger than what the model resolves, so that nothing measured is covered. See [guides/asteroids.md](guides/asteroids.md).
+- `assumptions` is a list of sentences for the caption: what nobody has measured.
 - `visit` is a date when somebody was there. Searches without `--utc` start then.
 - `ground.boulders` from 0 to 4 adds rocks of 3 to 30 m, for rubble piles.
 

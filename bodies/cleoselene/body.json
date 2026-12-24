@@ -1,0 +1,86 @@
+{
+ "id": 220000216,
+ "name": "CleoSelene",
+ "visit": "2008-09-19",
+ "parent": 2000216,
+ "aliases": [
+  "kleopatra ii"
+ ],
+ "radii_km": [
+  4.0,
+  3.45,
+  3.0
+ ],
+ "disk": {
+  "color": [
+   0.155,
+   0.148,
+   0.138
+  ]
+ },
+ "orbit": {
+  "around": 2000216,
+  "elements": {
+   "a_km": 499.0,
+   "e": 0.0,
+   "i": 48.209,
+   "node": 158.274,
+   "peri": 356.31,
+   "peri_jd": 2454728.761806,
+   "period_d": 1.758269
+  },
+  "known": [
+   "2008-09-01",
+   "2008-10-31"
+  ],
+  "from": "1950-01-01",
+  "to": "2099-12-01",
+  "credit": "Period and phase fitted for this toolkit to the 2008 Keck positions of Descamps et al. 2011 (Icarus 211, 1022), 0.014 arcsec rms or better, with distance and plane from Broz et al. 2021 (A&A 653, A56)"
+ },
+ "spin": {
+  "pole_ra": 68.274,
+  "pole_dec": 41.791,
+  "meridian": [
+   271.1801,
+   204.7468277
+  ],
+  "credit": "Assumed: turns once per orbit with the same side to Kleopatra. Nobody has measured it"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [
+   0.13,
+   0.124,
+   0.115
+  ],
+  "roughness": 0.85,
+  "fragment_density": 1.5,
+  "craters": 0.8,
+  "exposure": 3.1,
+  "boulders": 0.35
+ },
+ "surface": {
+  "cliffs": 0.0
+ },
+ "shape": {
+  "invented": {
+   "radii_km": [
+    4.0,
+    3.45,
+    3.0
+   ],
+   "seed": 10
+  },
+  "relief": {
+   "craters": 0.8,
+   "largest_km": 2.59,
+   "rough": 1.2,
+   "seed": 10
+  },
+  "credit": "Invented shape with the diameter that Descamps et al. 2011 derive from its brightness, 6.9 km with an error of 1.6 km",
+  "gm_km3s2": 3.935e-05
+ },
+ "assumptions": [
+  "Same density and color as Kleopatra"
+ ]
+}

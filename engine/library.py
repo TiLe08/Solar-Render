@@ -6,7 +6,7 @@ import re
 from black_holes.portrait import portrait
 from engine import aurora, exomoon, models, ovals, plume, skies, surface
 from engine.bundle import ROOT, inventory
-from observations import atlas, comets, galaxy, worlds
+from observations import atlas, comets, galaxy, orbits, shape, worlds
 
 SLUG = re.compile('[a-z0-9]+(-[a-z0-9]+)*')
 MATERIALS = ('rock', 'ice')
@@ -52,7 +52,16 @@ def check_body(name):
     for e in d.get('elevation', []):
         text(e, 'url', 'credit')
     if 'shape' in d:
-        text(d['shape'], 'url', 'credit')
+        text(d['shape'], 'credit', *(() if 'invented' in d['shape'] else ('url',)))
+        need('orbit' not in d or d['shape'].get('gm_km3s2', 0) > 0, 'a shape needs gm_km3s2 for its gravity')
+        if 'file' in d['shape']:
+            need((shape.FOLDER/d['shape']['file']).exists(), 'the shape file belongs in data/shapes')
+        if 'invented' in d['shape']:
+            need(set(d['shape']['invented']) == {'radii_km', 'seed'}, 'an invented shape needs radii_km and seed')
+        if 'relief' in d['shape']:
+            r = d['shape']['relief']
+            need(set(r) <= {'craters', 'largest_km', 'rough', 'seed'} and 0 < r.get('largest_km', 0) < max(d['radii_km']), 'relief needs largest_km, smaller than the body')
+            need(0 <= r.get('craters', .6) <= 1 and 0 <= r.get('rough', 1) <= 3, 'relief craters runs from 0 to 1, rough from 0 to 3')
         if 'blocks' in d['shape']:
             b = d['shape']['blocks']
             text(b, 'credit')
@@ -63,7 +72,15 @@ def check_body(name):
         if 'horizons' in o:
             need((ROOT/'data/orbits'/(d['key']+'.npz')).exists(), f"run python -m observations.orbits {d['key']} to ship its orbit")
         else:
-            need('around' in o and o.get('distance_km', 0) > 0, 'an orbit needs horizons, from and to, or around and distance_km')
+            need('around' in o and (o.get('distance_km', 0) > 0 or 'elements' in o), 'an orbit needs horizons, from and to, or around with distance_km or elements')
+        if 'elements' in o:
+            q = o['elements']
+            need(set(q)-{'swing_deg_day'} == {'a_km', 'e', 'i', 'node', 'peri', 'peri_jd', 'period_d'}, 'elements are a_km, e, i, node, peri, peri_jd, period_d and swing_deg_day')
+            need(0 <= q['e'] < 1 and len(o.get('known', [])) == 2, 'check e, and give known: the first and last day on which the moon stands where the orbit says')
+            # Kepler's third law ties the orbit to the mass in the partner's file. Papers have misprints.
+            gm = orbits.small()[o['around']]['shape']['gm_km3s2']
+            mass = 39.478*q['a_km']**3/(q['period_d']*86400)**2/gm
+            need(.8 < mass < 1.25, f'distance and period of the orbit give {mass:.2f} times the mass of the body it circles')
         need('spin' in d and len(d.get('radii_km', [])) == 3, 'a body with its own orbit needs spin and radii_km')
         need(-90 <= d['spin']['pole_dec'] <= 90 and 0 <= d['spin']['pole_ra'] < 360 and len(d['spin']['meridian']) >= 2, 'spin needs pole_ra, pole_dec and meridian')
         text(d['spin'], 'credit')
@@ -278,6 +295,11 @@ def check_shot(name):
     if a.command == 'blackhole':
         need(a.argument in portrait.holes(), f'unknown black hole {a.argument}')
         return s['title']
+    if a.command == 'hover':
+        from engine import hover
+        d = hover.body(a.argument)
+        need(not a.beside or a.beside in {b['key'] for b in hover.family(d)[1:]}, f'unknown moon {a.beside}')
+        return s['title']
     for k in a.plume or []:
         plume.check(k)
     if a.aurora:
@@ -304,7 +326,7 @@ def check(only=None):
     if only and not seen:
         raise ValueError(f'Nothing called {only} in bodies or library')
     known = set(inventory())
-    loose = [str(p.relative_to(ROOT)) for folder in ('bodies', 'library', 'galaxies', 'data/disks', 'data/orbits', 'data/clouds') for p in sorted((ROOT/folder).rglob('*'))
+    loose = [str(p.relative_to(ROOT)) for folder in ('bodies', 'library', 'galaxies', 'data/disks', 'data/orbits', 'data/shapes', 'data/clouds') for p in sorted((ROOT/folder).rglob('*'))
              if p.is_file() and '__pycache__' not in p.parts and str(p.relative_to(ROOT)) not in known]
     if loose:
         problems.append('not in bundle.txt: '+', '.join(loose[:8]))

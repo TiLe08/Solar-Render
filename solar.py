@@ -132,7 +132,8 @@ def surface_plan(p, online):
     heaven=run.night_sky(g,p,air,online,cam)
     light=run.lighting.resolve(g,{},air,heaven and heaven['ambient'])
     ground=None
-    notes=[]
+    from observations import orbits
+    notes=orbits.doubts([g['body'],*(t['id'] for t in bodies)],g['utc'])
     if p.get('terrain')=='auto':
         p['terrain']='real'
         try:
@@ -205,6 +206,8 @@ def plan(args):
     if isinstance(model,dict) and 'landscape' in model or name=='earth' and not args.file:
         return landscape_plan(args,model)
     from engine import flight
+    if name=='hover' or isinstance(model,dict) and 'hover' in model:
+        return hover_plan(args,model)
     if isinstance(model,dict) and 'flight' in model or not args.file and flight.flies(name):
         return flight_plan(args,model)
     if args.file and not isinstance(model,dict):
@@ -295,7 +298,30 @@ def flight_plan(args,model):
     return dict(flight=flight.resolve(p,args.online),asked=p)
 
 
+def hover_plan(args,model):
+    """A camera in space beside an asteroid and its moons."""
+    from engine import hover
+    if any((args.at,args.look,args.also,args.model,args.aurora,args.plume,args.view,args.target,args.strict,args.linear,args.lens,args.weather,camera_settings(args))):
+        raise ValueError('hover takes a body, --beside MOON, --utc, --tilt, --turn, --zoom, --stops and --size')
+    if not model and not args.argument:
+        raise ValueError('Use: hover BODY, such as hover kleopatra --beside cleoselene')
+    p=dict(model or dict(hover=args.argument))
+    for k,v in (('utc',args.utc),('beside',args.beside),('tilt',args.tilt),('turn',args.turn),('stops',args.stops)):
+        if v is not None:
+            p[k]=v
+    if args.zoom!=1:
+        p['zoom']=args.zoom
+    if args.size:
+        p['width'],p['height']=args.size
+    p.setdefault('width',1920 if args.quality=='final' else 960)
+    p.setdefault('height',round(p['width']*.625))
+    return dict(hover=hover.resolve(p,args.online),asked=p,quality=args.quality,notes=[])
+
+
 def summary(p):
+    if 'hover' in p:
+        from engine import hover
+        return hover.summary(p['hover'])
     if 'flight' in p:
         from engine import flight
         return flight.summary(p['flight'])
@@ -376,6 +402,8 @@ def review(p, stats, meta):
             warnings.append('very wide lens stretches the picture. A site with the target lower in the sky looks more natural')
         if p['scene'].get('survey_m') and audit['ground_fraction']!=1:
             warnings.append('ground coverage incomplete')
+    if 'hover' in p:
+        warnings+=p['hover']['doubts']
     if 'observer' in p and not p['observer']['disk_fits']:
         warnings.append('disk may be cropped')
     return warnings
@@ -432,6 +460,10 @@ def run_job(args,p):
                         from engine import landscape
                         meta=landscape.draw(p,stage/'image.png',args.online)
                         write(stage/'image.json',meta)
+                    elif 'hover' in p:
+                        from engine import hover
+                        meta=hover.draw(p['hover'],stage/'image.png',p['quality'],args.online)
+                        write(stage/'image.json',meta)
                     elif 'flight' in p:
                         from engine import flight
                         meta=flight.draw(p['flight'],stage/'image.png',p['flight']['quality'],args.online)
@@ -460,6 +492,10 @@ def run_job(args,p):
                 from engine import guide
                 text=guide.notes(p,meta,report,args.repeat) if 'scene' in p else guide.earth_notes(meta,report,args.repeat)
                 (stage/'notes.md').write_text(text,encoding='utf-8')
+                report['files']['notes.md']=digest(stage/'notes.md')
+            if 'hover' in p:
+                from engine import hover
+                (stage/'notes.md').write_text(hover.notes(p['hover'],meta,report,args.repeat),encoding='utf-8')
                 report['files']['notes.md']=digest(stage/'notes.md')
             if 'flight' in p:
                 from engine import flight
@@ -507,10 +543,11 @@ def parser():
     q.add_argument('--iso',type=float,help='sensitivity. Left out, it is chosen for a well exposed picture')
     q.add_argument('--track',action='store_true',help='let the camera follow the stars during a long exposure')
     q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
-    q.add_argument('--tilt',type=float,help='galaxy, blackhole: 0 from above, 90 edge-on. Left out with --turn: as seen from Earth')
-    q.add_argument('--zoom',type=float,default=1.,help='galaxy, blackhole: closer')
+    q.add_argument('--beside',metavar='MOON',help='hover: the camera floats beyond this moon and looks past it at the asteroid')
+    q.add_argument('--tilt',type=float,help='galaxy, blackhole, hover: 0 from above, 90 edge-on. Left out with --turn: as seen from Earth')
+    q.add_argument('--zoom',type=float,default=1.,help='galaxy, blackhole, hover: closer')
     q.add_argument('--length',type=float,metavar='METERS',help='adopt: real length of the model')
-    q.add_argument('--turn',type=float,metavar='DEGREES',help='galaxy, blackhole: walk around it. adopt: turn the model so that its front points to +y')
+    q.add_argument('--turn',type=float,metavar='DEGREES',help='galaxy, blackhole, hover: walk around it. adopt: turn the model so that its front points to +y')
     q.add_argument('--days',type=float,default=180.)
     q.add_argument('--size',nargs=2,type=int,metavar=('W','H'))
     q.add_argument('--out',type=Path)
@@ -566,6 +603,7 @@ def main(words=None):
         print('  python solar.py phobos --at 30 300 --utc 2027-05-01T10:34Z --look mars --online')
         print('Whole galaxies | python solar.py galaxy m51 --tilt 60 --turn 30 | names: python solar.py galaxy')
         print('Black holes | python solar.py blackhole m87 | names: python solar.py blackhole')
+        print('Asteroids from space | python solar.py hover kleopatra --beside cleoselene')
         print('Models |',' '.join(sorted(p.parent.name for p in models.LIBRARY.glob('*/model.json'))),'| add --model NAME')
         print('Surface presets |',' '.join(SURFACES),'| survey | surface --file JOB.json | flyby | voyager | artemis [online first run]')
         for k,v in studies.NOTES.items():
@@ -641,7 +679,7 @@ def main(words=None):
     if a.command in ('plan','render'):
         a.plan |= a.command=='plan'
         a.name=a.argument or 'surface'
-    elif a.argument:
+    elif a.argument and a.command!='hover':
         q.error('Unexpected argument '+a.argument)
     else:
         a.name=a.command
@@ -649,7 +687,7 @@ def main(words=None):
         a.quality='final'
     p=plan(a)
     if a.save:
-        write(a.save,p['landscape'] if 'landscape' in p else p['asked'] if 'flight' in p else p['scene'])
+        write(a.save,p['landscape'] if 'landscape' in p else p['asked'] if 'asked' in p else p['scene'])
     if a.plan:
         print(json.dumps(p,separators=(',',':')) if a.json else summary(p))
         return 0
