@@ -30,6 +30,7 @@ black_holes/portrait/__init__.py
 black_holes/portrait/kerr.cpp
 black_holes/portrait/portrait.py
 bodies/README.md
+bodies/alexhelios/body.json
 bodies/apophis/body.json
 bodies/ariel/body.json
 bodies/bennu/body.json
@@ -37,6 +38,7 @@ bodies/callisto/body.json
 bodies/ceres/body.json
 bodies/charon/body.json
 bodies/churyumov-gerasimenko/body.json
+bodies/cleoselene/body.json
 bodies/deimos/body.json
 bodies/didymos/body.json
 bodies/dimorphos/body.json
@@ -97,6 +99,7 @@ bodies/eros/body.json
 bodies/europa/body.json
 bodies/europa/scenes/default.json
 bodies/ganymede/body.json
+bodies/hektor/body.json
 bodies/iapetus/body.json
 bodies/io/body.json
 bodies/io/dis_mons/README.md
@@ -145,6 +148,7 @@ bodies/jupiter/scenes/lightning.json
 bodies/jupiter/scenes/storm-canyon.json
 bodies/jupiter/scenes/waves.json
 bodies/jupiter/winds.json
+bodies/kleopatra/body.json
 bodies/mars/body.json
 bodies/mars/scenes/blue-sunset.json
 bodies/mars/scenes/default.json
@@ -169,6 +173,7 @@ bodies/saturn/body.json
 bodies/saturn/scenes/aurora.json
 bodies/saturn/scenes/golden-hall.json
 bodies/saturn/scenes/over-the-haze.json
+bodies/skamandrios/body.json
 bodies/starter.json
 bodies/sun/arcade.hpp
 bodies/sun/body.json
@@ -294,10 +299,14 @@ data/orbits/ceres.npz
 data/orbits/churyumov-gerasimenko.npz
 data/orbits/didymos.npz
 data/orbits/eros.npz
+data/orbits/hektor.npz
 data/orbits/itokawa.npz
+data/orbits/kleopatra.npz
 data/orbits/ryugu.npz
 data/orbits/vesta.npz
 data/patch_7c1e9cfa146173b4.npz
+data/shapes/hektor.npz
+data/shapes/kleopatra.npz
 data/stars/build.py
 data/stars/catalog.npz
 data/stars/gaia.py
@@ -344,6 +353,8 @@ engine/globe.hpp
 engine/ground.hpp
 engine/grown.py
 engine/guide.py
+engine/hover.cpp
+engine/hover.py
 engine/imaging.py
 engine/landscape.py
 engine/library.py
@@ -433,6 +444,7 @@ galaxies/ngc1300/light.jpg
 galaxies/portrait.py
 galaxies/sky/galaxy.cpp
 gallery/footprint-results.txt
+guides/asteroids.md
 guides/earth.md
 guides/exomoons.md
 guides/flights.md
@@ -616,6 +628,7 @@ observations/maps.py
 observations/orbits.py
 observations/prepare.py
 observations/raster.py
+observations/relief.py
 observations/remote.py
 observations/satellite.py
 observations/scout.py
@@ -641,6 +654,7 @@ tests/test_ground.py
 tests/test_guide.py
 tests/test_hadean.py
 tests/test_handoff.py
+tests/test_hover.py
 tests/test_landscape.py
 tests/test_lensing.py
 tests/test_limb.py

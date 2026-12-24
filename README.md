@@ -20,13 +20,13 @@ python solar.py find curiosity rover                                    # what i
 
 | Folder | Contents |
 |---|---|
-| [`bodies/`](bodies/README.md) | One folder per world: the Sun, eight planets, Pluto, 22 moons, eight asteroids and dwarf planets and comet 67P, with maps, terrain sources, ground and named places. Special physics such as Io's lava or ancient Earth sits with its body |
+| [`bodies/`](bodies/README.md) | One folder per world: the Sun, eight planets, Pluto, 22 moons, ten asteroids and dwarf planets, the moons of three of them and comet 67P, with maps, terrain sources, ground and named places. Special physics such as Io's lava or ancient Earth sits with its body |
 | [`library/`](library/README.md) | 3D models such as the Apollo Lunar Module and five Mars missions, planets around other stars such as TRAPPIST-1, nebulas, and [tested shots](library/shots.json) to start from |
 | [`observations/`](observations/README.md) | Sky geometry, elevation, mosaics and shape models from public archives, and how to adopt more |
 | `engine/` | The renderers and camera |
 | [`galaxies/`](galaxies/README.md) | Real galaxies in 3D from telescope images, for pictures from any side. Gravitational lensing by clusters |
 | `black_holes/` | Black holes from any side, with bent light and glowing disks ([guide](black_holes/README.md)) |
-| `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [weather](guides/weather.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
+| `guides/` | [Scene settings](guides/ground-scenes.md), [Earth landscapes](guides/earth.md), [weather](guides/weather.md), [asteroids and their moons](guides/asteroids.md), [science notes](guides/science.md), [review checklist](guides/review.md) |
 | `gallery/` | Archived finished pictures |
 
 ## Quick start

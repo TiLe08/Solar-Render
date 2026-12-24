@@ -1,0 +1,72 @@
+{
+ "id": 2000624,
+ "name": "Hektor",
+ "visit": "2006-07-16",
+ "parent": 10,
+ "aliases": [
+  "624 hektor",
+  "hector",
+  "trojan asteroid"
+ ],
+ "radii_km": [
+  189.0,
+  94.0,
+  81.6
+ ],
+ "disk": {
+  "color": [
+   0.05,
+   0.0455,
+   0.0395
+  ]
+ },
+ "orbit": {
+  "horizons": "DES=2000624;",
+  "from": "1950-01-01",
+  "to": "2099-12-01",
+  "step_days": 10,
+  "credit": "JPL Horizons"
+ },
+ "spin": {
+  "pole_ra": 348.7322,
+  "pole_dec": -38.8535,
+  "meridian": [
+   99.605,
+   1248.463083
+  ],
+  "credit": "Hanus et al. 2015 through DAMIT model 232. The pole is good to about 5 degrees"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [
+   0.048,
+   0.0435,
+   0.0375
+  ],
+  "roughness": 0.85,
+  "fragment_density": 1.3,
+  "craters": 0.8,
+  "exposure": 8.0,
+  "boulders": 0.25
+ },
+ "surface": {
+  "cliffs": 0.0
+ },
+ "shape": {
+  "file": "hektor.npz",
+  "url": "https://damit.cuni.cz/projects/damit/asteroid_models/view/232",
+  "credit": "Hanus et al. 2015 and Kaasalainen et al. 2002, DAMIT model 232, CC BY 4.0. From light curves, scaled here to the 225 km mean diameter that JPL lists",
+  "gm_km3s2": 0.5273,
+  "relief": {
+   "craters": 0.7,
+   "largest_km": 42,
+   "rough": 1.9,
+   "seed": 4
+  }
+ },
+ "assumptions": [
+  "Light curves cannot show hollows, so the model is the tight wrapping of the true body. Hektor may well be two lobes in contact (Marchis et al. 2014)",
+  "Published mean diameters run from 175 to 256 km",
+  "The color is that of its spectral class, the same all over. Nobody has a color map"
+ ]
+}

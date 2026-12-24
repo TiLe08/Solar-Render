@@ -1,6 +1,9 @@
-"""Plate models of irregular bodies, read straight from SPICE DSK type 2 files."""
+"""Plate models of irregular bodies: SPICE DSK type 2 files, small shipped meshes, or an invented shape."""
 from functools import lru_cache
+import hashlib
+import json
 from math import floor
+from pathlib import Path
 import struct
 
 import numpy as np
@@ -52,7 +55,12 @@ def plates(url, online=False):
     return v, t, f.provenance()
 
 
-def surface_radius(v, t, direction):
+def hits(v, t, start, ray):
+    """Whether a ray from outside meets the shape."""
+    return surface_radius(v-start, t, ray, None) is not None
+
+
+def surface_radius(v, t, direction, *default):
     """Outermost radius of the shape along one direction from its center."""
     d = np.asarray(direction, float)/np.linalg.norm(direction)
     a = v[t[:, 0]]
@@ -66,6 +74,8 @@ def surface_radius(v, t, direction):
         r = (f*q).sum(1)*inv
         hit = (abs(det) > 1e-14) & (u >= -1e-9) & (w >= -1e-9) & (u+w <= 1+1e-9) & (r > 0)
     if not hit.any():
+        if default:
+            return default[0]
         raise ValueError('Direction misses the shape model')
     return float(r[hit].max())
 
@@ -98,14 +108,46 @@ def patch(v, t, origin, enu, n, spacing_km):
     return out
 
 
+FOLDER = Path(__file__).resolve().parents[1]/'data/shapes'
+
+
+@lru_cache(4)
+def _read(text, online):
+    s = json.loads(text)
+    if 'file' in s:
+        path = FOLDER/s['file']
+        with np.load(path, allow_pickle=False) as f:
+            return f['v'].astype(float), f['t'].astype(np.int64), dict(url=s['url'], sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    if 'invented' in s:
+        from observations import relief
+        v, t = relief.invented(**s['invented'])
+        return v, t, dict(url=None, sha256=None)
+    return plates(s['url'], online)
+
+
+def coarse(d, online=False):
+    """Vertices in km, triangles and provenance of a body's shape as it was measured."""
+    return _read(json.dumps({k: d['shape'][k] for k in ('url', 'file', 'invented') if k in d['shape']}, sort_keys=True), online)
+
+
+def fine(d, edge_km, online=False):
+    """The same with small invented relief where body.json asks for it, in triangles of about edge_km."""
+    if 'relief' not in d['shape']:
+        return coarse(d, online)
+    from observations import relief
+    return *relief.mesh(d, edge_km, online), coarse(d, online)[2]
+
+
+def ground(d, online=False):
+    """The mesh that a camera on the body stands on. Its fineness is fixed, so that the ground is the same in every scene."""
+    a, b, c = _corners(d, online)
+    area = np.linalg.norm(np.cross(b-a, c-a), axis=1).sum()/2
+    return fine(d, float(np.sqrt(2.31*area/250000)), online)
+
+
 def _corners(d, online):
-    v, t, _ = _cached(d['shape']['url'], online)
+    v, t, _ = coarse(d, online)
     return v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
-
-
-@lru_cache(2)
-def _cached(url, online):
-    return plates(url, online)
 
 
 def _spin(d):
@@ -135,8 +177,9 @@ def pull(v, t, at, gm):
 
 
 @lru_cache(8)
-def _stand(key, url, gm, spin, lat, east, online):
-    v, t, _ = _cached(url, online)
+def _stand(text, gm, spin, lat, east, online):
+    d = json.loads(text)
+    v, t, _ = coarse(d, online)
     p, q = np.radians(lat), np.radians(east)
     ray = np.array([np.cos(p)*np.cos(q), np.cos(p)*np.sin(q), np.sin(p)])
     pos = ray*surface_radius(v, t, ray)
@@ -148,6 +191,9 @@ def _stand(key, url, gm, spin, lat, east, online):
     up /= np.linalg.norm(up)
     side = np.cross([0., 0., 1.], up)
     side /= max(np.linalg.norm(side), 1e-12)
+    if 'relief' in d['shape']:
+        # Gravity comes from the measured body, the height of the ground from its detailed copy.
+        pos = ray*surface_radius(*ground(d, online)[:2], ray)
     return pos, np.array([side, np.cross(up, side), up])
 
 
@@ -157,7 +203,7 @@ def stand(d, lat, east, online=False):
     Up is where a plumb line points. On a long body such as Eros it leans far from the line through
     the center. Gravity assumes uniform density and includes the centrifugal force.
     """
-    return _stand(d['key'], d['shape']['url'], d['shape']['gm_km3s2'], _spin(d), float(lat), float(east), online)
+    return _stand(json.dumps(dict(shape=d['shape']), sort_keys=True), d['shape']['gm_km3s2'], _spin(d), float(lat), float(east), online)
 
 
 def sites(d, lats, easts, online=False):

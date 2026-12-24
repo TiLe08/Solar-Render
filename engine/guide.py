@@ -147,25 +147,38 @@ def notes(plan, meta, report, command):
         sources.append(g['source'])
     else:
         real.append('Direction, size, phase and tilt of the Sun and everything named in the sky, from JPL ephemerides')
+    from observations import orbits
+    small = orbits.small()
     if t:
-        real.append(f"Terrain: {t['kind']}, finest real detail about {t['spacing_m']:.3g} m")
-        sources += [f"{s['credit']}. {s['url']}" for s in t['sources']]
+        if small.get(g['body'], {}).get('shape', {}).get('relief'):  # Told below, with what is invented about it.
+            pass
+        else:
+            real.append(f"Terrain: {t['kind']}, finest real detail about {t['spacing_m']:.3g} m")
+            sources += [f"{s['credit']}. {s['url']}" for s in t['sources']]
         model.append('Rocks, pebbles, small craters and all relief finer than that')
     elif plan['dem']:
         real.append('Terrain from orbital elevation data down to the grid of the product')
         model.append('Rocks and all relief finer than the data')
     else:
         model.append('The whole landscape. No elevation data were used')
-    if t and t.get('note'):
+    if t and t.get('note') and 'relief' not in small.get(g['body'], {}).get('shape', {}):
         model.append(t['note'])
     if 'surface' in p and g['body'] in known and not p.get('world'):
         from engine import place
         body = known[g['body']]
         sources += ['Shape of the ground: '+x for x in [*body.get('basis', []), *(r['basis'] for r in place.regions(body, [g['lat'], g['east']]) if 'basis' in r)]]
+    near = [small[i] for i in dict.fromkeys([g['body'], *(x['id'] for x in plan['framing']['targets'] if x['state'] in ('inside frame', 'possibly clipped'))])
+            if 'relief' in small.get(i, {}).get('shape', {}) or 'elements' in small.get(i, {}).get('orbit', {})]
+    if near:
+        from engine import hover
+        for rows, more in zip((real, model, sources), hover.evidence(near, g['utc'])):
+            rows += [x[2:] for x in more if 'Direction of the Sun' not in x]
     if p.get('weather') or p.get('air'):
         model.append('The air, its dust and its clouds. Light in them is computed, the amounts are a chosen weather, not that day'+"'s record")
     model.append('Ground color between mapped points, camera response and exposure')
     for m in meta.get('placed_models') or []:
+        if near and m['name'] in {b['name'] for b in near}:
+            continue
         sources.append(f"Model {m['name']}: {m['credit']}. {m.get('url') or origin(m['name'])}".strip())
         if m.get('modeled_blocks'):
             model.append(f"The places and shapes of {m['modeled_blocks']} blocks on {m['name']}. How many there are of each size is measured")
@@ -187,7 +200,7 @@ def notes(plan, meta, report, command):
         if stars.get('statistical_stars'):
             model.append('Faint stars drawn at random from measured counts')
     seen = [known.get(x['id'], {}).get('name') or next((q.get('name') for q in g.get('targets') or [] if q.get('id') == x['id']), None) or str(x['id'])
-            for x in plan['framing']['targets'] if x['state'] == 'inside frame']
+            for x in plan['framing']['targets'] if x['state'] in ('inside frame', 'possibly clipped')]
     lines = [f"# {here}, {g['utc']}", '',
              f"Latitude {g['lat']:.3f}, east longitude {g['east']:.3f}. Camera toward azimuth {cam['az']:.1f}, {cam['el']:.1f} degrees up, {cam['hfov']:.1f} degrees wide. "
              f"The {'star' if p.get('world') else 'Sun'} stands {g['sun']['el']:.1f} degrees high. In frame: {', '.join(seen) or 'no other body'}.", '']

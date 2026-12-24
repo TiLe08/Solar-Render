@@ -22,6 +22,8 @@ def eclipse(sun, targets):
     rays /= np.linalg.norm(rays, axis=-1, keepdims=True)
     left, blockers = flux.copy(), []
     for t in targets:
+        if t.get('misses_sun'):
+            continue
         d = direction(t['az'], t['el'])
         # Silhouette of an oblate body, squashed along its projected pole.
         a, b = t['radii_km']

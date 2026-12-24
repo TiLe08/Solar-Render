@@ -374,7 +374,7 @@ def _mapped(d, lat, east, radius, online, n):
 
 def _irregular(d, lat, east, radius, axes, online, n):
     """Terrain of a small body from its plate model. Smoothing removes the flat facets."""
-    v, t, source = shape.plates(d['shape']['url'], online)
+    v, t, source = shape.ground(d, online)
     p, q = radians(lat), radians(east)
     edge = np.linalg.norm(v[t[:, 0]]-v[t[:, 1]], axis=1).mean()*1000
     whole, deep = 2.2*radius/(n-1), 1.4*radius
@@ -400,8 +400,16 @@ def _irregular(d, lat, east, radius, axes, online, n):
         y, x = np.mgrid[-(n//2):n//2+1, -(n//2):n//2+1]*step
         fine = cubic(z, y/coarse+m//2, x/coarse+m//2)
         heights.append(np.minimum(fine, z.max())+(x*x+y*y)/(2*radius))
-    return steps, heights, dict(kind='shape model', spacing_m=round(float(edge), 1), grid_m=[round(float(max(edge, s)), 1) for s in steps],
-                                sources=[dict(credit=d['shape']['credit'], **source)])
+    meta = dict(kind='shape model', spacing_m=round(float(edge), 1), grid_m=[round(float(max(edge, s)), 1) for s in steps],
+                sources=[dict(credit=d['shape']['credit'], **source)])
+    if 'relief' in d['shape']:
+        # The numbers above steer the renderer. What was measured is coarser, or nothing at all.
+        a, b, _ = shape.coarse(d, online)
+        wide = float(np.linalg.norm(a[b[:, 0]]-a[b[:, 1]], axis=1).mean())
+        invented = 'invented' in d['shape']
+        meta.update(kind='invented shape' if invented else 'shape model with invented small relief', note='Nobody has seen the shape of this body. Only its size is estimated, from its brightness.' if invented else
+                    f"The shape model has facets of about {wide:.0f} km. All craters and hills smaller than {max(wide, d['shape']['relief']['largest_km']):.0f} km are invented.")
+    return steps, heights, meta
 
 
 if __name__ == '__main__':

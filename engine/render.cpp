@@ -482,13 +482,15 @@ V modelLight(int index,V d,double t,V sun){
    if(aether.on)return paint*(beam*(light*aether.sunny(p.x,p.y))+aetherUp*(.6+.4*n.z))+beam*white*glint;
  return beam*(paint*(white*light+fill)+white*glint);
 }
+double (*dusty)(V n,V to,V d,double dark)=nullptr; // The law of the ground in ground.hpp.
+vector<V> anchors; // For each triangle: where its model stands, or a huge number and the number of its sky object.
 int nearby=0,neighbor=-1; // Triangles from the first number on belong to this sky object.
 V neighborLight(mesh::Hit solid,V d,V sun,DiskCount *counts){
    // A neighbor so close that its real shape shows, such as Didymos above Dimorphos.
    const auto &f=models.faces[solid.index];V p=V{0,0,eye}+d*solid.t,n=models.normal(solid.index,d);
-   models.paint(solid.index,p,solid.t*px,n,d);
+   int neighbor=anchors[f.id].y;models.paint(solid.index,p,solid.t*px,n,d);
    double fine=solid.t*px,shaded=1;V smoothed=n;
-   for(double s:{26.,9.,3.2,1.1})if(s>2*fine){V q=p*(1/s);n=n+V{vol(q,3),vol(q+V{9,2,4},3),vol(q+V{3,8,1},3)}*.30;}
+   if(f.gloss<1.5)for(double s:{26.,9.,3.2,1.1})if(s>2*fine){V q=p*(1/s);n=n+V{vol(q,3),vol(q+V{9,2,4},3),vol(q+V{3,8,1},3)}*.30;}
    n=n.unit();
    // Stones too small for triangles: balls in the cells of three grids, with the shadows they cast.
    if(f.gloss<.5)for(double s:{9.,4.4,2.1}){
@@ -504,9 +506,12 @@ V neighborLight(mesh::Hit solid,V d,V sun,DiskCount *counts){
    }
    if(n.dot(d)>0)n=(n-d*(1.02*n.dot(d))).unit();
    double mu0=max(0.,n.dot(sun))*shaded,mu=max(0.,-n.dot(d));
-   if(mu0>0&&models.blocks(p+models.normal(solid.index,d)*.6,sun))mu0=0;
+   if(mu0>0&&models.blocks(p+models.normal(solid.index,d)*max(.6,.3*fine),sun))mu0=0;
    counts[neighbor].all++;counts[neighbor].clear++;counts[neighbor].lit+=mu0>0;
-   return beam*f.color*(1+.10*vol(p*(1/60.),4)+.12*vol(p*(1/5.),3))*(.5*mu0+mu0/(mu+mu0+.05)*.5);
+   if(f.gloss>1.5&&dusty)return beam*f.color*(mu0>0?dusty(n,sun,d,1):0); // The same dusty ground as under the camera.
+   // Spots smaller than a pixel would only be noise.
+   double broad=sat(120/fine-1),small=sat(10/fine-1);
+   return beam*f.color*(1+(broad>0?.10*broad*vol(p*(1/60.),4):0)+(small>0?.12*small*vol(p*(1/5.),3):0))*(.5*mu0+mu0/(mu+mu0+.05)*.5);
 }
 V pixel(V d,V sun,DiskCount *counts,unsigned long long &ground,V behind){
  double t=trace(d);
@@ -628,7 +633,6 @@ double readnum();V readv();
 #endif
 double readnum(){double a;if(scanf("%lf",&a)!=1)exit(4);return a;}
 V readv(){return {readnum(),readnum(),readnum()};}
-vector<V> anchors;
 bool load(const string &path,void *to,size_t bytes){
  FILE *f=fopen(path.c_str(),"rb");if(!f)return false;
  bool ok=fread(to,1,bytes,f)==bytes;fclose(f);return ok;
@@ -666,7 +670,7 @@ int extend(string folder,V &key,double &keyRad){
      V a{q[0],q[1],q[2]},b{q[3],q[4],q[5]},c{q[6],q[7],q[8]};
      models.faces.push_back({a,b-a,c-a,{q[9],q[10],q[11]},q[12],i});
      anchors.push_back({q[13],q[14],0});
-     if(q[13]>1e8&&neighbor<0){nearby=i;neighbor=int(q[14]);planets[neighbor].solid=true;}
+     if(q[13]>1e8){if(neighbor<0){nearby=i;neighbor=int(q[14]);}planets[int(q[14])].solid=true;}
    }
    int images=readnum();
    if(images>=0){ // Smooth corner normals, texture coordinates and an image number for each triangle.

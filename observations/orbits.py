@@ -66,6 +66,43 @@ def state(d, et):
     return p[i]+s*(a+s*(c+s*e)), (a+s*(2*c+3*s*e))/h
 
 
+def moon(q, et, pole):
+    """Position of a moon from its asteroid (km, ICRF), et in TDB seconds. pole: the axis its orbit swings around.
+
+    `a_km`, `e`, and the angles `i`, `node`, `peri` in degrees on the J2000 equator hold at the moment `peri_jd`,
+    when the moon stands at its closest point. `period_d` runs from one closest point to the next, or once around
+    the sky if the orbit is a circle. A long asteroid turns the orbit of its moon quickly: `swing_deg_day` is the
+    speed for an orbit over the equator, and `node` and `peri` move by the usual share of it.
+    """
+    i, node, w = np.radians([q['i'], q['node'], q['peri']])
+    axis = np.array([np.sin(i)*np.sin(node), -np.sin(i)*np.cos(node), np.cos(i)])
+    x = np.array([np.cos(node), np.sin(node), 0.])
+    near = x*np.cos(w)+np.cross(axis, x)*np.sin(w)
+    days = et/86400+2451545-q['peri_jd']
+    e, m = q['e'], 2*np.pi*((days/q['period_d']) % 1)
+    u = m+e*np.sin(m)
+    for _ in range(30):
+        u -= (u-e*np.sin(u)-m)/(1-e*np.cos(u))
+    r = q['a_km']*((np.cos(u)-e)*near+np.sqrt(1-e*e)*np.sin(u)*np.cross(axis, near))
+    swing, c = np.radians(q.get('swing_deg_day', 0.))*days, axis@pole
+    if not swing:
+        return r
+    def turn(v, k, a):
+        return v*np.cos(a)+np.cross(k, v)*np.sin(a)+k*(k@v)*(1-np.cos(a))
+    return turn(turn(r, axis, swing*(2-2.5*(1-c*c))), pole, -swing*c)
+
+
+def doubts(ids, utc):
+    """Moons whose place on their orbit is not known at this date, in words for a caption."""
+    out = []
+    for i in ids:
+        d = small().get(i, {})
+        known = d.get('orbit', {}).get('known')
+        if known and not known[0] <= utc[:10] <= known[1]:
+            out.append(f"{d['name']}: orbit measured, but its place on the orbit is only known from {known[0]} to {known[1]}")
+    return out
+
+
 def vectors(command, start, stop, step, center='@0'):
     """Rows of TDB seconds past J2000, position and velocity from Horizons."""
     q = dict(format='json', COMMAND=f"'{command}'", OBJ_DATA='NO', EPHEM_TYPE='VECTORS', CENTER=f"'{center}'", REF_PLANE='FRAME',

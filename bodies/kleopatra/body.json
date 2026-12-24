@@ -1,0 +1,70 @@
+{
+ "id": 2000216,
+ "name": "Kleopatra",
+ "visit": "2008-09-19",
+ "parent": 10,
+ "aliases": [
+  "216 kleopatra",
+  "dog bone asteroid"
+ ],
+ "radii_km": [
+  134.5,
+  50.7,
+  39.8
+ ],
+ "disk": {
+  "color": [
+   0.155,
+   0.148,
+   0.138
+  ]
+ },
+ "orbit": {
+  "horizons": "DES=2000216;",
+  "from": "1950-01-01",
+  "to": "2099-12-01",
+  "step_days": 10,
+  "credit": "JPL Horizons"
+ },
+ "spin": {
+  "pole_ra": 69.4984,
+  "pole_dec": 42.3072,
+  "meridian": [
+   42.2,
+   1604.372807
+  ],
+  "credit": "Hanus et al. 2017 through DAMIT model 1826. The pole is good to about 2 degrees"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [
+   0.13,
+   0.124,
+   0.115
+  ],
+  "roughness": 0.85,
+  "fragment_density": 1.3,
+  "craters": 0.8,
+  "exposure": 3.1,
+  "boulders": 0.25
+ },
+ "surface": {
+  "cliffs": 0.0
+ },
+ "shape": {
+  "file": "kleopatra.npz",
+  "url": "https://damit.cuni.cz/projects/damit/asteroid_models/view/1826",
+  "credit": "Hanus et al. 2017 (A&A 601, A114), DAMIT model 1826, CC BY 4.0. From light curves, adaptive optics pictures and star occultations, 269 km long, facets of about 9 km",
+  "gm_km3s2": 0.1982,
+  "relief": {
+   "craters": 0.7,
+   "largest_km": 16,
+   "rough": 1.3,
+   "seed": 3
+  }
+ },
+ "assumptions": [
+  "The color is that of its spectral class and JPL albedo, the same all over. Nobody has a color map",
+  "Mass from the orbits of the moons, Broz et al. 2021. Newer pictures (Marchis et al. 2021) give a slightly thinner body of the same length"
+ ]
+}

@@ -90,6 +90,8 @@ A disk map takes `url`, `west` (longitude of the left edge), `credit`, and optio
 
 Rotation follows the 2015 IAU report through `data/kernels/pck00011.tpc`. When NAIF publishes a newer set, replace that file and repeat the comparison, because old prime meridians turn whole moons by degrees. The reported sub-observer latitude on Amalthea and Thebe differs from Horizons although their positions and the sky seen from them agree. The cause is not known, so do not quote that number. Kernels and Horizons measure `pole_pa` and `solar_pa` from different norths. Only their difference is used, and that agrees within 0.02 degrees. Spacecraft positions, comets and asteroids need Horizons itself, which requires access to ssd.jpl.nasa.gov.
 
+Moons of asteroids are not in Horizons. Their orbits are fits to telescope positions, described in the `orbit.credit` of each `body.json`. Check a published orbit against the positions in the same paper before using it: the distance of Skamandrios printed in 2014 (623.5 km) fits neither those positions nor the mass of Hektor, 960 km fits both.
+
 # Mission data and flybys
 
 ## Spacecraft geometry

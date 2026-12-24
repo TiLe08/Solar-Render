@@ -43,6 +43,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | A sky far from the Sun | `trappist-1-e --look milky-way`. Also `above-the-disk-b`, `galactic-halo-b`, `andromeda-disk-b`, `orion-neighbor-b`, which are invented planets. Say so |
 | A whole galaxy from any side | `galaxy m51 --tilt 60 --turn 30`, about 20 seconds. `galaxy` alone lists the names, see [galaxies/README.md](galaxies/README.md) |
 | A body seen from a spacecraft or a planet's center | `flyby --file job.json`, see [observations/README.md](observations/README.md) |
+| An asteroid and its moons from space | `hover kleopatra --beside cleoselene`, also `--utc`, `--tilt`, `--turn`, `--zoom`, see [guides/asteroids.md](guides/asteroids.md) |
 | A comet with its tails | `earth --look hale-bopp --utc TIME`, `find comet` lists them, see [guides/spectacles.md](guides/spectacles.md) |
 | Aurora | `earth --at LAT EAST --utc TIME --aurora curtains`, on a dark night, same guide. Jupiter and Saturn: `jupiter-aurora`, `jupiter-aurora-ultraviolet`, `saturn-aurora`, tested shots |
 | A volcano of Io, the jets of Enceladus | `io --plume prometheus`, from space with `flyby`, same guide |
