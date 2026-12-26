@@ -44,6 +44,10 @@ Pictures of a gleaming metal world are art. What is measured says dust and rubbl
 
 So it is drawn with the light law of Lutetia, a similar asteroid that Rosetta passed ([Hasselmann et al. 2016](https://arxiv.org/abs/1710.01356)). NASA's Psyche spacecraft arrives in summer 2029. Replace the shape and this section when it does.
 
+`--what-if bare-metal`, or the shots `psyche-bare-metal` and `psyche-bare-metal-low-orbit`, show the opposite on purpose: a third of the ground bare iron, and craters as deep and sharp as in solid iron. These pictures carry the word SPECULATIVE inside the image. Never crop it off and never present them as the likely look.
+
+A `what_if` in `body.json` has a `label` for the picture, `says`, changes to `relief` (`depth`, `rim`, `wear` compare with craters in rock), `metal`, `assumptions` and `sources`. `metal` holds `base` and `regions` (LAT, EAST, radius in degrees, strength) for how much lies bare, `reflects` (color at a right angle), `rough` (0.1 polished, 0.5 sandblasted) and `crust` (how much darker the inside of young craters is).
+
 ## Craters by age
 
 With `"history": true` in `shape.relief`, craters are laid down in the order of their age (`engine/history.cpp`). New ones come as 1/D^3 and one of diameter D wears away after a time that grows with D, which leaves the 1/D^2 of surfaces full of craters. A young large crater wipes out all older ones inside it, of any size, so some places are crowded and others nearly bare. A fresh crater is 0.19 of its width deep from floor to rim. Only the ground in the picture is fine, down to one triangle per pixel, and a closer look shows the same craters and more. Hektor and Kleopatra still use the older, simpler craters.

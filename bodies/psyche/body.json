@@ -100,5 +100,63 @@
   "How the ground reflects light is that measured on asteroid Lutetia. Only the overall brightness and color are Psyche's own (JPL: albedo 0.12, B-V 0.73). Published albedos run from 0.10 to 0.19",
   "Craters are as deep as those on rocky asteroids, one fifth of their width with a sharp rim. In pure cold iron they would be deeper (Marchi et al. 2020)",
   "Slight brightening around young craters is invented"
- ]
+ ],
+ "what_if": {
+  "bare-metal": {
+   "label": "SPECULATIVE: what if Psyche had bare metal? Not its most likely look.",
+   "says": "It shows Psyche if much of its metal lay bare and its craters were dug into solid iron. The measurements do not point to this look. For the likely one leave out --what-if.",
+   "relief": {
+    "depth": 2.1,
+    "rim": 1.9,
+    "wear": 0.75
+   },
+   "metal": {
+    "base": 0.06,
+    "regions": [
+     [
+      37,
+      303,
+      30,
+      0.22
+     ],
+     [
+      -46,
+      30,
+      28,
+      0.22
+     ],
+     [
+      -46,
+      125,
+      20,
+      0.18
+     ],
+     [
+      -45,
+      270,
+      30,
+      0.18
+     ]
+    ],
+    "reflects": [
+     0.53,
+     0.51,
+     0.49
+    ],
+    "rough": 0.36,
+    "crust": 0.35
+   },
+   "assumptions": [
+    "Speculative: about a third of the ground is bare iron-nickel, most of it on steep walls and around young craters. Nobody has seen any",
+    "Regions with a strong radar echo (Shepard et al. 2021: Panthia, Golf, Hotel, India) get somewhat more bare metal. The single patches are invented",
+    "Speculative: young craters are 0.4 of their width deep with sharp high rims, as computed for solid iron. The rolled-over lips of real craters in iron can not be drawn",
+    "Bare metal is as rough as sandblasted steel, a guess. Inside young craters it is a third darker, because impacts coat iron with a thin crust of molten rock"
+   ],
+   "sources": [
+    "Craters in solid iron, 0.41 of their width deep, in rock 0.26: Raducan et al. 2020, https://doi.org/10.1029/2020JE006466",
+    "Craters in iron meteorites, 0.3 to 0.4: https://www.hou.usra.edu/meetings/metsoc2025/pdf/5277.pdf",
+    "Dark glassy crust in craters in iron: Libourel et al. 2019, https://pmc.ncbi.nlm.nih.gov/articles/PMC6713493"
+   ]
+  }
+ }
 }

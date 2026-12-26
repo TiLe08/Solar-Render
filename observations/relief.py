@@ -11,6 +11,7 @@ is the same in every scene, from the ground and from far away.
     largest_km  diameter of the largest invented crater, at most the resolution of the shape model
     rough       height of the uneven ground between craters, 1 as on large asteroids
     seed        another number gives other craters
+    depth, rim, wear   with history: how much deeper, higher at the rim and more worn craters are than in rock (1)
     history     true lays every crater down in the order of its age (engine/history.cpp). Young ones erase old ones
                 of any size, so some places are full of small craters and others nearly bare, as on real asteroids
 
@@ -233,7 +234,8 @@ def scars(base, tri, smallest, share, largest, seed, finest):
 
 
 def lived(v, t, relief, edge_km, view=None):
-    """The rounded model with its whole impact history, and how fresh the ground is at each corner.
+    """The rounded model with its whole impact history. The last result holds two numbers for each corner:
+    how fresh the ground is, and how far it leans from the smooth body, in degrees.
 
     `view` holds eye, axes (ahead, right, up), wide, high (half sizes of the frame as tangents) and pixel, all in the
     frame of the body. Then only the ground in the picture is fine: one triangle per pixel, down to edge_km.
@@ -287,11 +289,36 @@ def lived(v, t, relief, edge_km, view=None):
     # Craters are dealt out on the flat facets. Move them to the rounded ground.
     if len(marks):
         marks[:, :3] = p[cKDTree(p).query(marks[:, :3], workers=-1)[1]]
-    z, fresh = _dig(np.column_stack((p, out, step)), z, marks)
-    return p+z[:, None]*out, fine, fresh
+    z, fresh = _dig(np.column_stack((p, out, step)), z, marks, [relief.get(k, 1.) for k in ('depth', 'rim', 'wear')])
+    p = p+z[:, None]*out
+    lean = np.degrees(np.arccos(np.clip((normals(p, fine)*out).sum(1), -1, 1)))
+    return p, fine, np.column_stack((fresh, lean))
 
 
-def _dig(corners, z, craters):
+def bare(d, v, ground):
+    """For a body with `shape.metal`: how much of the ground is bare metal at each corner, and how bright that metal is.
+
+    Dust slides off steep walls and rims and is blown away around young craters. `regions` (LAT, EAST, radius in degrees,
+    strength) are places with more metal. Inside young craters a crust of molten rock darkens it.
+    """
+    m = d['shape']['metal']
+    fresh, lean = ground.T
+    size = d['shape']['relief']['largest_km']
+    unit = v/np.linalg.norm(v, axis=1)[:, None]
+    score = np.full(len(v), float(m['base']))
+    for lat, east, wide, much in m['regions']:
+        a, b = np.radians([lat, east])
+        apart = np.degrees(np.arccos(np.clip(unit@[np.cos(a)*np.cos(b), np.cos(a)*np.sin(b), np.sin(a)], -1, 1)))
+        score += much*np.exp(-(apart/wide)**2)
+    for k, much in enumerate((.62, .40, .20, .10)):
+        score += much*noise(v/(size*.9/2.7**k)+31.7*k, 951+k)
+    slide = np.clip((lean-20)/18, 0, 1)
+    score += .62*slide*slide*(3-2*slide)+.30*fresh
+    share = np.clip((score-.42)/.26, 0, 1)
+    return .96*share*share*(3-2*share), 1-m['crust']*fresh
+
+
+def _dig(corners, z, craters, look):
     import subprocess
     import tempfile
     from engine import hover
@@ -301,7 +328,7 @@ def _dig(corners, z, craters):
             corners.astype('f').tofile(f)
             z.astype('f').tofile(f)
         craters.astype('f').tofile(d+'/craters')
-        subprocess.run([str(exe), d+'/corners', d+'/craters', d+'/out', str(len(corners)), str(len(craters))], check=True)
+        subprocess.run([str(exe), d+'/corners', d+'/craters', d+'/out', str(len(corners)), str(len(craters)), *map(str, look)], check=True)
         a = np.fromfile(d+'/out', 'f').astype(float)
     return a[:len(z)], a[len(z):]
 
@@ -344,7 +371,7 @@ def shade(v, t, relief, albedo=None, fresh=None):
         w = np.exp(-(near/wide)**2)+1e-12
         tone *= (w*value[k]).sum(1)/w.sum(1)
     if fresh is not None:
-        tone *= 1+.10*fresh[t[:, 0]]
+        tone *= 1+.10*fresh[t[:, 0], 0]
     return tone
 
 

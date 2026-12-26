@@ -16,13 +16,13 @@ import subprocess
 import tempfile
 
 import numpy as np
-from PIL import Image, PngImagePlugin
+from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
 from engine import imaging, rubble
 from observations import atlas, ephemeris, orbits, relief, shape
 
 ROOT = Path(__file__).resolve().parents[1]
-KEYS = {'hover', 'utc', 'tilt', 'turn', 'zoom', 'beside', 'side', 'share', 'width', 'height', 'spp', 'stops', 'seed', 'hfov', 'away_km', 'at', 'altitude_km', 'lens', 'roll'}
+KEYS = {'hover', 'utc', 'tilt', 'turn', 'zoom', 'beside', 'side', 'share', 'width', 'height', 'spp', 'stops', 'seed', 'hfov', 'away_km', 'at', 'altitude_km', 'lens', 'roll', 'what_if'}
 FMT = '%Y-%m-%dT%H:%MZ'
 
 
@@ -40,6 +40,16 @@ def body(name):
         names = ' '.join(b['key'] for b in orbits.small().values() if 'shape' in b)
         raise ValueError(f'hover needs a small body with a shape model: {names}. For planets and large moons use flyby')
     return d
+
+
+def variant(d, name):
+    """The body as it would be if `what_if` NAME of its file were true. Always labeled in the picture."""
+    known = d.get('what_if', {})
+    if name not in known:
+        raise ValueError(f"{d['name']} has no what-if called {name}. Known: "+(' '.join(known) or 'none'))
+    w = known[name]
+    s = dict(d['shape'], relief={**d['shape']['relief'], **w['relief']}, metal=w['metal'])
+    return dict(d, shape=s, assumptions=w['assumptions'], speculation=w)
 
 
 def places(e, bodies, et):
@@ -141,6 +151,8 @@ def resolve(p, online=False):
     if set(p)-KEYS:
         raise ValueError(f'Unknown hover settings {sorted(set(p)-KEYS)}. Known: '+' '.join(sorted(KEYS)))
     d = body(p['hover'])
+    if 'what_if' in p:
+        variant(d, p['what_if'])
     bodies = family(d)
     e = ephemeris.shared(online)
     if 'utc' not in p:
@@ -196,7 +208,8 @@ def resolve(p, online=False):
 
 def summary(q):
     seen = ', '.join(f"{b['name']} {b['distance_km']:.4g} km away" for b in q['bodies'] if b['in_frame'])
-    return f"{q['utc']} | camera in space | phase {q['bodies'][0]['phase_deg']:.0f} deg | {seen}"
+    told = f"SPECULATIVE, what if {q['what_if']} | " if 'what_if' in q else ''
+    return f"{told}{q['utc']} | camera in space | phase {q['bodies'][0]['phase_deg']:.0f} deg | {seen}"
 
 
 def build(work, name='hover'):
@@ -211,9 +224,29 @@ def build(work, name='hover'):
 
 
 def law(b):
+    m = b['shape'].get('metal')
+    return _dust(b)+([*m['reflects'], m['rough']] if m else [0]*4)
+
+
+def _dust(b):
     """How the ground sends light back: Hapke's parameters where the body file has them, zeros for the simple law."""
     h = b['shape'].get('hapke')
     return [h['w'], h['g'], h['rise'], h['wide'], radians(h['slope_deg'])] if h else [0]*5
+
+
+def cast(q):
+    bodies = [orbits.small()[b['id']] for b in q['bodies']]
+    if 'what_if' in q:
+        bodies[0] = variant(bodies[0], q['what_if'])
+    return bodies
+
+
+def label(rgb, text):
+    """Words in the lower left corner, so that a speculative picture stays marked when it is passed on."""
+    im = Image.fromarray(rgb)
+    size = max(9, round(im.width/95))
+    ImageDraw.Draw(im).text((1.6*size, im.height-1.4*size), text, fill=(205, 205, 205), font=ImageFont.load_default(size), anchor='ls')
+    return np.asarray(im)
 
 
 def draw(q, out, quality, online=False):
@@ -221,7 +254,7 @@ def draw(q, out, quality, online=False):
     work.mkdir(exist_ok=True)
     exe = build(work)
     e, et = ephemeris.shared(online), ephemeris.seconds(q['utc'])
-    bodies = [orbits.small()[b['id']] for b in q['bodies']]
+    bodies = cast(q)
     at, axes, _ = places(e, bodies, et)
     pixel = 2*tan(radians(q['hfov']/2))/q['width']
     meshes, skins, sources = [], [], []
@@ -253,6 +286,10 @@ def draw(q, out, quality, online=False):
         skin = np.zeros((len(f), 16), 'f')
         skin[:, :9] = corner.reshape(-1, 9)
         skin[:, 15] = -1
+        if 'metal' in b['shape']:
+            share, bright = relief.bare(b, v, relief.mesh(b, edge, online, view)[2])
+            skin[:, 9:15:2], skin[:, 10:15:2] = share[t], bright[t]
+            source = dict(source, bare_metal_share=float(share[t[:, 0]].mean()))
         meshes.append(rows)
         skins.append(skin)
         sources.append(dict(name=b['name'], triangles=len(f), credit=b['shape']['credit'], **source))
@@ -263,7 +300,8 @@ def draw(q, out, quality, online=False):
                 b.tofile(g)
         count = sum(map(len, meshes))
         del meshes, skins
-        spp = q.get('spp', 25 if quality == 'final' else 4)
+        shiny = any('metal' in b['shape'] for b in bodies)  # Glints and what they light need more rays.
+        spp = q.get('spp', (64 if shiny else 25) if quality == 'final' else 4)
         values = [q['width'], q['height'], spp, q.get('seed', 1), pixel, *(x for a in q['axes'] for x in a), *q['sun'], atan(.00465047/q['sun_au']), len(bodies), count, *(x for b in bodies for x in law(b))]
         r = subprocess.run([str(exe), t, t+'/rgb'], input=' '.join(map(str, values)), text=True, capture_output=True, check=True)
         a = np.fromfile(t+'/rgb', 'f').reshape(q['height'], q['width'], 3)
@@ -273,18 +311,21 @@ def draw(q, out, quality, online=False):
     # Expose for the sunlit ground, as a camera would. The sky then stays black, as in photographs of asteroids.
     exposure = .56/float(np.percentile(light[light > .2*light.max()], 95))*2**q.get('stops', 0)
     rgb = imaging.develop(a*exposure, q.get('seed', 1))
+    if 'what_if' in q:
+        rgb = label(rgb, bodies[0]['speculation']['label'])
     info = PngImagePlugin.PngInfo()
     info.add(b'sRGB', b'\x00')
-    info.add_text('Description', 'Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
+    info.add_text('Description', ('SPECULATIVE. ' if 'what_if' in q else '')+'Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
     Image.fromarray(rgb).save(out, pnginfo=info)
     hits = [list(map(int, x.split())) for x in r.stdout.splitlines()]
     return dict(settings=q, exposure=exposure, samples=spp, bodies=[dict(s, share_of_frame=h[0]/(spp*a.shape[0]*a.shape[1]), share_lit=h[1]/max(1, h[0])) for s, h in zip(sources, hits)])
 
 
 def notes(q, meta, report, repeat):
-    bodies = [orbits.small()[b['id']] for b in q['bodies']]
+    bodies = cast(q)
     real, model, sources = evidence(bodies, q['utc'])
-    lines = [f"# {bodies[0]['name']} from space, {q['utc']}", '', report['summary'], '', '## Measured', '', *real, '', '## Modeled or assumed', '', *model,
+    odd = ['**This picture is speculative. '+bodies[0]['speculation']['says']+'**', ''] if 'what_if' in q else []
+    lines = [f"# {bodies[0]['name']} from space, {q['utc']}", '', *odd, report['summary'], '', '## Measured', '', *real, '', '## Modeled or assumed', '', *model,
              '- Where the camera floats, its lens and exposure. No spacecraft has been there' if 'visit' in bodies[0] and not bodies[0].get('visited') else '- Where the camera floats, its lens and exposure', '',
              '## Sources', '', *sources, '', '## Again', '', f'`{repeat}`', '']
     return '\n'.join(lines)
@@ -305,6 +346,8 @@ def evidence(bodies, utc):
             real.append(f"- Which wide regions of {b['name']} are brighter or darker, from telescope pictures")
         if 'hapke' in s:
             sources.append(f"- {b['name']}, how the ground reflects light: {s['hapke']['credit']}")
+        if 'speculation' in b:
+            sources += [f'- {x}' for x in b['speculation']['sources']]
         if 'blocks' in s:
             model.append(f"- The places and shapes of the blocks on {b['name']}. How many there are of each size is measured")
             sources.append(f"- {b['name']}, blocks: {s['blocks']['credit']}")

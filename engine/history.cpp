@@ -23,7 +23,10 @@ double noise(V p,uint32_t s){
  return out;
 }
 int main(int argc,char **argv){
- if(argc!=6)return 1;
+ if(argc!=6&&argc!=9)return 1;
+ // How much deeper, higher at the rim and more worn than in rock. 1 is rock.
+ const double deeper=argc>6?atof(argv[6]):1,higher=argc>6?atof(argv[7]):1,older=argc>6?atof(argv[8]):1;
+
  size_t n=atoll(argv[4]),m=atoll(argv[5]);
  vector<Corner> p(n);vector<Crater> all(m);vector<float> z(n),fresh(n);
  FILE *f=fopen(argv[1],"rb");if(!f||fread(p.data(),sizeof(Corner),n,f)!=n||fread(z.data(),4,n,f)!=n)return 2;fclose(f);
@@ -43,7 +46,7 @@ int main(int argc,char **argv){
  }
  struct Near{uint32_t i;double a,b,r;};vector<Near> near;vector<uint32_t> seen;
  for(auto &c:all){
-   const double R=c.radius,wear=c.wear,reach=2.6*R;const uint32_t id=uint32_t(c.id);V o{c.x,c.y,c.z};
+   const double R=c.radius,wear=c.wear*older,reach=2.6*R;const uint32_t id=uint32_t(c.id);V o{c.x,c.y,c.z};
    const Grid *g=&grids[0];for(auto &q:grids){g=&q;if(q.wide>=reach)break;}
    near.clear();seen.clear();V up{0,0,0};double best=1e30,step=1;
    int64_t lo[3]={int64_t(floor((o.x-reach)/g->wide)),int64_t(floor((o.y-reach)/g->wide)),int64_t(floor((o.z-reach)/g->wide))},
@@ -78,7 +81,7 @@ int main(int argc,char **argv){
    double D=det(s),plane[3];if(abs(D)<1e-9)continue;
    for(int k=0;k<3;k++){double a[9];copy(s,s+9,a);for(int i=0;i<3;i++)a[i*3+k]=b[i];plane[k]=det(a)/D;}
    // Depth and rim of a young crater in units of its radius, and what wear leaves of them.
-   double deep=.31*mix(.8,1.2,part(id+3))*pow(1-wear,.8)+.012,rim=.075*mix(.7,1.3,part(id+4))*pow(1-wear,1.4)+.002;
+   double deep=deeper*.31*mix(.8,1.2,part(id+3))*pow(1-wear,.8)+.012,rim=higher*.075*mix(.7,1.3,part(id+4))*pow(1-wear,1.4)+.002;
    double floor_=mix(.80,1.,part(id+5)),bend=mix(2.,2.7,part(id+6))+.6*wear,soft=.025+.30*wear,young=ease(.45,.0,wear);
    for(auto &q:near){
      double r=q.r,w=atan2(q.b,q.a);V u{q.a,q.b,0};

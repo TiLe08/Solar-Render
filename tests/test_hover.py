@@ -86,14 +86,15 @@ class History(unittest.TestCase):
 
     def test_close_view_is_fine_only_in_the_frame_and_closed(self):
         view = dict(eye=[0, -400, 0], axes=[[0, 1, 0], [1, 0, 0], [0, 0, 1]], wide=.1, high=.1, pixel=.005)
-        p, t, fresh = relief.lived(self.v, self.t, self.body['shape']['relief'], .5, view)
+        p, t, ground = relief.lived(self.v, self.t, self.body['shape']['relief'], .5, view)
         self.assertTrue(closed(p, t))
         self.assertAlmostEqual(volume(p, t)/volume(self.v, self.t), 1, delta=.03)
         edge = np.linalg.norm(p[t[:, 0]]-p[t[:, 1]], axis=1)
         front, back = p[t[:, 0]][:, 1] < -80, p[t[:, 0]][:, 1] > 60
         seen = front & (abs(p[t[:, 0]][:, 0]) < 15) & (abs(p[t[:, 0]][:, 2]) < 15)
         self.assertGreater(np.median(edge[back]), 3*np.median(edge[seen]))
-        self.assertTrue(0 <= fresh.min() and .3 < fresh.max() <= 1)
+        fresh, lean = ground.T
+        self.assertTrue(0 <= fresh.min() and .3 < fresh.max() <= 1 and 20 < lean.max() < 90)
 
     @needs_sun
     def test_season_agrees_with_the_mission_plan(self):
@@ -161,6 +162,24 @@ class Hover(unittest.TestCase):
                 hover.resolve(wrong)
 
     @needs_sun
+    def test_what_if_is_labeled_and_leaves_the_real_body_alone(self):
+        p = dict(hover='psyche', utc='2029-08-15T03:03Z', tilt=115, turn=250, width=160, height=100, spp=1)
+        with tempfile.TemporaryDirectory() as folder:
+            q = hover.resolve(dict(p, what_if='bare-metal'))
+            meta = hover.draw(q, Path(folder)/'a.png', 'preview')
+            plain = hover.draw(hover.resolve(p), Path(folder)/'b.png', 'preview')
+            image = Image.open(Path(folder)/'a.png')
+            corner = np.asarray(image.convert('L'))[-14:, :90]
+        self.assertIn('SPECULATIVE', image.info['Description'])
+        self.assertGreater(corner.max(), 90)  # The words in the picture.
+        self.assertTrue(.15 < meta['bodies'][0]['bare_metal_share'] < .5)
+        self.assertNotIn('bare_metal_share', plain['bodies'][0])
+        self.assertIn('speculative', hover.notes(q, meta, dict(summary=''), 'again').split('## Measured')[0])
+        self.assertTrue(hover.summary(q).startswith('SPECULATIVE'))
+        with self.assertRaises(ValueError):
+            hover.resolve(dict(p, what_if='gold'))
+
+    @needs_sun
     def test_roll_turns_the_picture_and_nothing_else(self):
         a, b = (hover.resolve(dict(hover='psyche', utc='2029-08-15T03:03Z', tilt=115, turn=250, away_km=1000, roll=r)) for r in (0, 90))
         np.testing.assert_allclose(a['eye_km'], b['eye_km'])
@@ -181,7 +200,7 @@ class Hover(unittest.TestCase):
         self.assertIn('The whole shape of Skamandrios', modeled)
 
     def test_tested_shots_are_valid(self):
-        for name in ('kleopatra-and-cleoselene', 'hektor-and-skamandrios', 'psyche-portrait', 'psyche-low-orbit'):
+        for name in ('kleopatra-and-cleoselene', 'hektor-and-skamandrios', 'psyche-portrait', 'psyche-low-orbit', 'psyche-bare-metal', 'psyche-bare-metal-low-orbit'):
             library.check_shot(name)
 
 
