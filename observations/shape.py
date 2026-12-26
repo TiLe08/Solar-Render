@@ -130,12 +130,20 @@ def coarse(d, online=False):
     return _read(json.dumps({k: d['shape'][k] for k in ('url', 'file', 'invented') if k in d['shape']}, sort_keys=True), online)
 
 
-def fine(d, edge_km, online=False):
+def tones(d):
+    """Centers of the facets and their measured relative brightness, for models that come with an albedo map."""
+    if 'file' not in d['shape']:
+        return None
+    with np.load(FOLDER/d['shape']['file'], allow_pickle=False) as f:
+        return (f['v'].astype(float)[f['t']].mean(1), f['albedo'].astype(float)) if 'albedo' in f else None
+
+
+def fine(d, edge_km, online=False, view=None):
     """The same with small invented relief where body.json asks for it, in triangles of about edge_km."""
     if 'relief' not in d['shape']:
         return coarse(d, online)
     from observations import relief
-    return *relief.mesh(d, edge_km, online), coarse(d, online)[2]
+    return *relief.mesh(d, edge_km, online, view)[:2], coarse(d, online)[2]
 
 
 def ground(d, online=False):

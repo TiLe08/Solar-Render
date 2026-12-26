@@ -11,6 +11,11 @@ is the same in every scene, from the ground and from far away.
     largest_km  diameter of the largest invented crater, at most the resolution of the shape model
     rough       height of the uneven ground between craters, 1 as on large asteroids
     seed        another number gives other craters
+    depth, rim, wear   with history: how much deeper, higher at the rim and more worn craters are than in rock (1)
+    history     true lays every crater down in the order of its age (engine/history.cpp). Young ones erase old ones
+                of any size, so some places are full of small craters and others nearly bare, as on real asteroids
+
+A shape file may carry `albedo`, one measured relative brightness per facet. It is used where it exists.
 
 `shape.invented` replaces a model that does not exist: `radii_km` and `seed`.
 """
@@ -22,6 +27,7 @@ from scipy import sparse
 from scipy.spatial import cKDTree
 
 LIMIT = 3_000_000  # Triangles. More than this does not fit into the memory of a small computer.
+MOST = 7_000_000  # The same for a view from space, where only the ground in the picture is fine.
 
 
 def ball(times):
@@ -101,11 +107,15 @@ def normals(v, t):
 
 
 def even(v, t, longest):
-    """Halve every edge that is longer than this, again and again. Long thin facets become triangles of equal size."""
+    """Halve every edge that is longer than this, again and again. Long thin facets become triangles of equal size.
+
+    `longest` is a length, or a function that takes places and normals and answers with a length for each.
+    """
     n = normals(v, t)
     while True:
         pair = np.sort(np.stack((t, t[:, [1, 2, 0]]), 2), 2)
-        cut = np.linalg.norm(v[pair[:, :, 0]]-v[pair[:, :, 1]], axis=2) > longest
+        cut = np.linalg.norm(v[pair[:, :, 0]]-v[pair[:, :, 1]], axis=2)
+        cut = cut > (longest((v[t]+v[t[:, [1, 2, 0]]]).reshape(-1, 3)/2, (n[t]+n[t[:, [1, 2, 0]]]).reshape(-1, 3)/2).reshape(cut.shape) if callable(longest) else longest)
         if not cut.any():
             return v, t
         keys, inverse = np.unique(pair[cut][:, 0]*np.int64(len(v))+pair[cut][:, 1], return_inverse=True)
@@ -197,6 +207,132 @@ def craters(base, tri, p, spacing, share, largest, seed):
     return z
 
 
+def scars(base, tri, smallest, share, largest, seed, finest):
+    """Places, radii, wear and numbers of all craters between two sizes, oldest first. `finest` is the spacing of the ground on each facet.
+
+    New craters come as 1/D^3, and one of diameter D is worn away after a time that grows with D. What is left is
+    the 1/D^2 of surfaces full of craters. Its age follows from its wear, and that is the order they are laid down in.
+    """
+    f = base[tri]
+    area = np.linalg.norm(np.cross(f[:, 1]-f[:, 0], f[:, 2]-f[:, 0]), axis=1)/2
+    out, size, octave = [], largest, 0
+    while size > smallest:
+        # Each facet has its own dice, so that a close view shows the craters of the distant one, and more.
+        for k in np.flatnonzero(finest < size/2.6):
+            rng = np.random.default_rng([seed, octave, int(k)])
+            many = rng.poisson(.25*share*area[k]*3/size**2)
+            a, b, c, d, e = rng.uniform(size=(5, many))
+            a, b = np.where(a+b > 1, 1-a, a), np.where(a+b > 1, 1-b, b)
+            r = .25*size/np.sqrt(1-.75*c)
+            place = f[k, 0]+a[:, None]*(f[k, 1]-f[k, 0])+b[:, None]*(f[k, 2]-f[k, 0])
+            # Wear is fast at first and slow later, so most craters are shallow.
+            out.append(np.column_stack((place, r, d**.55, np.floor(e*2**23), d*r)))
+        size /= 2
+        octave += 1
+    out = np.concatenate(out) if out else np.zeros((0, 7))
+    return out[np.argsort(-out[:, 6], kind='stable'), :6]
+
+
+def lived(v, t, relief, edge_km, view=None):
+    """The rounded model with its whole impact history. The last result holds two numbers for each corner:
+    how fresh the ground is, and how far it leans from the smooth body, in degrees.
+
+    `view` holds eye, axes (ahead, right, up), wide, high (half sizes of the frame as tangents) and pixel, all in the
+    frame of the body. Then only the ground in the picture is fine: one triangle per pixel, down to edge_km.
+    """
+    f = v[t]
+    area = np.linalg.norm(np.cross(f[:, 1]-f[:, 0], f[:, 2]-f[:, 0]), axis=1).sum()/2
+    largest = relief['largest_km']
+    if view:
+        eye, (ahead, right, up) = np.array(view['eye']), np.array(view['axes'])
+
+        def spacing(p, n):
+            q = p-eye
+            far = np.linalg.norm(q, axis=1)
+            z = np.maximum(q@ahead, 1e-9)
+            slack = 1.5*largest/3  # Ground just outside the frame still throws shadows into it.
+            inside = (q@ahead > 0) & (abs(q@right) < view['wide']*z+slack) & (abs(q@up) < view['high']*z+slack)
+            hidden = np.einsum('ij,ij->i', n, q) > .22*far
+            fine = np.maximum(edge_km, view['pixel']*far)
+            return np.where(inside & ~hidden, fine, np.where(hidden, 14, 5)*np.maximum(fine, .0004*largest))
+    else:
+        edge_km = max(edge_km, float(np.sqrt(2.31*area/(.7*LIMIT))))
+
+        def spacing(p, n):
+            return np.full(len(p), edge_km)
+    # A close view of a wide landscape can ask for more triangles than the memory holds. Then all of them grow.
+    p, fine = even(*rounded(v, t, 2), .02*np.sqrt(area))
+    corner = p[fine]
+    size = np.linalg.norm(np.cross(corner[:, 1]-corner[:, 0], corner[:, 2]-corner[:, 0]), axis=1)/2
+    many = (size/(.6*spacing(corner.mean(1), normals(p, fine)[fine[:, 0]])**2)).sum()
+    grow = max(1., float(np.sqrt(many/MOST)))
+    p, fine = even(p, fine, lambda p, n: 1.4*grow*spacing(p, n))
+    out = normals(p, fine)
+    step = grow*spacing(p, out)
+    seed = relief.get('seed', 1)
+    # Old uneven ground, which the craters then cut into.
+    wave, k, z = 1.6*largest, 0, np.zeros(len(p))
+    while wave > 2*step.min():
+        turn = np.linalg.qr(np.random.default_rng([seed, 77, k]).normal(size=(3, 3)))[0]
+        on = np.flatnonzero(wave > 2*step)
+        bump = noise(p[on]@turn/wave+k*17.3, seed*31+k)
+        z[on] += relief.get('rough', 1.)*wave*(.034*bump if k < 2 else .036*(.42-np.abs(bump)))
+        wave /= 2.03
+        k += 1
+
+    # The finest spacing on a facet or next to it decides whether craters of a size show there.
+    middle = f.mean(1)
+    finest = np.full(len(f), step.max())
+    for k in cKDTree(middle).query(p, 4, workers=-1)[1].T:
+        np.minimum.at(finest, k, step)
+    marks = scars(v, t, 2.6*float(step.min()), relief.get('craters', .6), largest, seed, finest)
+    # Craters are dealt out on the flat facets. Move them to the rounded ground.
+    if len(marks):
+        marks[:, :3] = p[cKDTree(p).query(marks[:, :3], workers=-1)[1]]
+    z, fresh = _dig(np.column_stack((p, out, step)), z, marks, [relief.get(k, 1.) for k in ('depth', 'rim', 'wear')])
+    p = p+z[:, None]*out
+    lean = np.degrees(np.arccos(np.clip((normals(p, fine)*out).sum(1), -1, 1)))
+    return p, fine, np.column_stack((fresh, lean))
+
+
+def bare(d, v, ground):
+    """For a body with `shape.metal`: how much of the ground is bare metal at each corner, and how bright that metal is.
+
+    Dust slides off steep walls and rims and is blown away around young craters. `regions` (LAT, EAST, radius in degrees,
+    strength) are places with more metal. Inside young craters a crust of molten rock darkens it.
+    """
+    m = d['shape']['metal']
+    fresh, lean = ground.T
+    size = d['shape']['relief']['largest_km']
+    unit = v/np.linalg.norm(v, axis=1)[:, None]
+    score = np.full(len(v), float(m['base']))
+    for lat, east, wide, much in m['regions']:
+        a, b = np.radians([lat, east])
+        apart = np.degrees(np.arccos(np.clip(unit@[np.cos(a)*np.cos(b), np.cos(a)*np.sin(b), np.sin(a)], -1, 1)))
+        score += much*np.exp(-(apart/wide)**2)
+    for k, much in enumerate((.62, .40, .20, .10)):
+        score += much*noise(v/(size*.9/2.7**k)+31.7*k, 951+k)
+    slide = np.clip((lean-20)/18, 0, 1)
+    score += .62*slide*slide*(3-2*slide)+.30*fresh
+    share = np.clip((score-.42)/.26, 0, 1)
+    return .96*share*share*(3-2*share), 1-m['crust']*fresh
+
+
+def _dig(corners, z, craters, look):
+    import subprocess
+    import tempfile
+    from engine import hover
+    exe = hover.build(hover.ROOT/'.build', 'history')
+    with tempfile.TemporaryDirectory() as d:
+        with open(d+'/corners', 'wb') as f:
+            corners.astype('f').tofile(f)
+            z.astype('f').tofile(f)
+        craters.astype('f').tofile(d+'/craters')
+        subprocess.run([str(exe), d+'/corners', d+'/craters', d+'/out', str(len(corners)), str(len(craters)), *map(str, look)], check=True)
+        a = np.fromfile(d+'/out', 'f').astype(float)
+    return a[:len(z)], a[len(z):]
+
+
 def detailed(v, t, relief, edge_km):
     """The model with triangles of about edge_km, rounded and covered with invented small relief."""
     f = v[t]
@@ -221,20 +357,41 @@ def detailed(v, t, relief, edge_km):
     return (p+z[:, None]*out), fine
 
 
-def shade(v, t, relief):
-    """Brightness of each triangle. Asteroids differ by a few percent from place to place. Where is invented."""
+def shade(v, t, relief, albedo=None, fresh=None):
+    """Brightness of each triangle. Asteroids differ by a few percent from place to place. Where is invented,
+    except for `albedo`: (centers, values) of the facets of a measured map."""
     p, size = v[t[:, 0]], relief['largest_km']
-    return 1+.07*noise(p/(2.5*size), 901)+.06*noise(p/(.6*size), 902)+.05*noise(p/(.13*size), 903)
+    tone = 1+.07*noise(p/(2.5*size), 901)+.06*noise(p/(.6*size), 902)+.05*noise(p/(.13*size), 903)
+    if albedo is not None:
+        at, value = albedo
+        tree = cKDTree(at)
+        near, k = tree.query(p, 12, workers=-1)
+        # Facets are as wide as what the map resolves, so blend over about one of them.
+        wide = np.median(tree.query(at, 2)[0][:, 1])
+        w = np.exp(-(near/wide)**2)+1e-12
+        tone *= (w*value[k]).sum(1)/w.sum(1)
+    if fresh is not None:
+        tone *= 1+.10*fresh[t[:, 0], 0]
+    return tone
 
 
 @lru_cache(2)
-def _made(text, edge_km, online):
+def _made(text, edge_km, online, view):
     from observations import shape
     d = json.loads(text)
     v, t, _ = shape.coarse(d, online)
-    return detailed(v, t, d['shape']['relief'], edge_km)
+    if d['shape']['relief'].get('history'):
+        return lived(v, t, d['shape']['relief'], edge_km, view and json.loads(view))
+    return *detailed(v, t, d['shape']['relief'], edge_km), None
 
 
-def mesh(d, edge_km, online=False):
-    """Detailed mesh of a body with `shape.relief`. The last two stay in memory."""
-    return _made(json.dumps(dict(shape=d['shape']), sort_keys=True), round(float(edge_km), 4), online)
+def mesh(d, edge_km, online=False, view=None):
+    """Detailed mesh of a body with `shape.relief`, and the freshness of its ground if known. The last two stay in memory."""
+    return _made(json.dumps(dict(shape=d['shape']), sort_keys=True), round(float(edge_km), 4), online, json.dumps(view) if view and d['shape']['relief'].get('history') else None)
+
+
+def skin(d, edge_km, online=False, view=None):
+    """Brightness of each triangle of that mesh."""
+    from observations import shape
+    v, t, fresh = mesh(d, edge_km, online, view)
+    return shade(v, t, d['shape']['relief'], shape.tones(d), fresh)
