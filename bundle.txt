@@ -294,6 +294,7 @@ data/horizons/f6a094d5420a6561960c.json
 data/horizons/ff17ea826ae21403163f.json
 data/kernels/pck00011.tpc
 data/mahilani.npz
+data/optics/minerals.json
 data/orbits/apophis.npz
 data/orbits/bennu.npz
 data/orbits/ceres.npz
@@ -629,6 +630,7 @@ observations/earth.py
 observations/ephemeris.py
 observations/galaxy.py
 observations/maps.py
+observations/minerals.py
 observations/orbits.py
 observations/prepare.py
 observations/raster.py

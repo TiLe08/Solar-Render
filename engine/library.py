@@ -6,7 +6,7 @@ import re
 from black_holes.portrait import portrait
 from engine import aurora, exomoon, models, ovals, plume, skies, surface
 from engine.bundle import ROOT, inventory
-from observations import atlas, comets, galaxy, orbits, shape, worlds
+from observations import atlas, comets, galaxy, minerals, orbits, shape, worlds
 
 SLUG = re.compile('[a-z0-9]+(-[a-z0-9]+)*')
 MATERIALS = ('rock', 'ice')
@@ -63,7 +63,11 @@ def check_body(name):
             need(set(r) <= {'craters', 'largest_km', 'rough', 'seed', 'history', 'depth', 'rim', 'wear'} and 0 < r.get('largest_km', 0) < max(d['radii_km']), 'relief needs largest_km, smaller than the body')
             need(0 <= r.get('craters', .6) <= 1 and 0 <= r.get('rough', 1) <= 3, 'relief craters runs from 0 to 1, rough from 0 to 3')
         for k, w in d.get('what_if', {}).items():
-            need(SLUG.fullmatch(k) and set(w) == {'label', 'says', 'relief', 'metal', 'assumptions', 'sources'}, f'what_if {k} needs label, says, relief, metal, assumptions and sources')
+            need(SLUG.fullmatch(k) and {'label', 'says', 'assumptions', 'sources'} <= set(w) <= {'label', 'says', 'relief', 'metal', 'compounds', 'dust', 'assumptions', 'sources'}, f'what_if {k} needs label, says, assumptions and sources, and may set relief, metal, compounds and dust')
+            color(w.get('dust', d['disk']['color']), f'dust of what_if {k}')
+            for c in w.get('compounds', []):
+                need({'mineral', 'base', 'most', 'scale_km'} <= set(c) <= {'mineral', 'base', 'most', 'scale_km', 'soft', 'steep', 'fresh', 'dark'} and 0 < c['most'] <= 1 and c['scale_km'] > 0, f'compounds of what_if {k} need mineral, base, most (0 to 1) and scale_km, and may set soft, steep, fresh and dark')
+                minerals.powder(c['mineral'])
             need(w['label'].startswith('SPECULATIVE'), f'the label of what_if {k} starts with SPECULATIVE')
             need(d['shape'].get('relief', {}).get('history'), 'what_if needs shape.relief with history')
         if 'hapke' in d['shape']:

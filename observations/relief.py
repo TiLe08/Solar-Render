@@ -314,8 +314,60 @@ def bare(d, v, ground):
         score += much*noise(v/(size*.9/2.7**k)+31.7*k, 951+k)
     slide = np.clip((lean-20)/18, 0, 1)
     score += .62*slide*slide*(3-2*slide)+.30*fresh
-    share = np.clip((score-.42)/.26, 0, 1)
+    share = np.clip((score-.42)/m.get('soft', .26), 0, 1)
     return .96*share*share*(3-2*share), 1-m['crust']*fresh
+
+
+def painted(d, p, ground):
+    """For a body with `shape.compounds`: its colored dust at these points, compared with the plain dust of the body.
+
+    Each entry covers up to `most` of the ground with a mineral of observations/minerals.py. `base` sets how much of the
+    body it touches (.42 is about half), `scale_km` the size of its patches, `soft` how slowly they
+    fade out. `steep`, `fresh` and `dark` pull it to
+    steep walls, to young craters and to regions that a measured map shows darker.
+    """
+    from observations import minerals, shape
+    fresh, lean = ground.T
+    dust = np.array(d['disk']['color'])
+    full = minerals.fullness(d['shape']['hapke']) if 'hapke' in d['shape'] else 1.
+    slide = np.clip((lean-20)/18, 0, 1)
+    slide = slide*slide*(3-2*slide)
+    dark = np.zeros(len(p))
+    if shape.tones(d) is not None:
+        at, value = shape.tones(d)
+        near, k = cKDTree(at).query(p, 12, workers=-1)
+        w = np.exp(-(near/(.12*np.linalg.norm(at, axis=1).mean()))**2)+1e-12
+        dark = 1-(w*value[k]).sum(1)/w.sum(1)
+    out, shares = np.tile(dust, (len(p), 1)), {}
+    for i, c in enumerate(d['shape']['compounds']):
+        score = c['base']+c.get('steep', 0)*slide+c.get('fresh', 0)*fresh+c.get('dark', 0)*dark
+        for k, much in enumerate((.5, .36, .24, .15)):
+            score = score+much*noise(p/(c['scale_km']/2.7**k)+17.3*k+71.9*i, 1301+17*i+k)
+        share = np.clip((score-.42)/c.get('soft', .3), 0, 1)
+        share = (c['most']*share*share*(3-2*share))[:, None]
+        out = out*(1-share)+share*np.maximum(minerals.powder(c['mineral']), 0)*full
+        for x in shares:
+            shares[x] = shares[x]*(1-share)
+        shares[c['mineral']] = shares.get(c['mineral'], 0)+share
+    return out/dust, {k: float(x.mean()) for k, x in shares.items()}
+
+
+def tarnish(d, p, fresh):
+    """Color of the bare metal at these points under its oxide film. `shape.metal.film` holds the oxide, the usual
+    thickness `least` and the greatest `nm`, reached where a young crater was hottest. The film is uneven within each
+    point too, by a sixth of its thickness, which mixes the colors."""
+    from observations import minerals
+    m = d['shape']['metal']['film']
+    size = d['shape']['relief']['largest_km']
+    thick = np.arange(0, 2*m['nm']+1, 1.)
+    table = minerals.film(m['oxide'], thick)
+    blur = np.exp(-.5*((thick[:, None]-thick)/np.maximum(2, thick[:, None]/6))**2)
+    table = blur@table/blur.sum(1)[:, None]
+    heat = .75*fresh
+    for k, much in enumerate((.26, .24, .2, .16)):
+        heat = heat+much*noise(p/(.6*size/2.9**k)+23.1*k, 1711+k)
+    nm = m['least']+(m['nm']-m['least'])*np.clip(heat, 0, 1.5)
+    return np.column_stack([np.interp(nm, thick, table[:, k]) for k in range(3)])
 
 
 def _dig(corners, z, craters, look):

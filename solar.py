@@ -306,7 +306,7 @@ def hover_plan(args,model):
     if not model and not args.argument:
         raise ValueError('Use: hover BODY, such as hover kleopatra --beside cleoselene')
     p=dict(model or dict(hover=args.argument))
-    for k,v in (('utc',args.utc),('beside',args.beside),('tilt',args.tilt),('turn',args.turn),('stops',args.stops),('roll',args.roll),('what_if',args.what_if),('altitude_km',args.altitude),('lens',args.lens),('at',args.at and [float(x) for x in args.at])):
+    for k,v in (('utc',args.utc),('beside',args.beside),('tilt',args.tilt),('turn',args.turn),('stops',args.stops),('roll',args.roll),('what_if',args.what_if),('stretch',args.stretch),('altitude_km',args.altitude),('lens',args.lens),('at',args.at and [float(x) for x in args.at])):
         if v is not None:
             p[k]=v
     if args.zoom!=1:
@@ -545,7 +545,8 @@ def parser():
     q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
     q.add_argument('--beside',metavar='MOON',help='hover: the camera floats beyond this moon and looks past it at the asteroid')
     q.add_argument('--tilt',type=float,help='galaxy, blackhole, hover: 0 from above, 90 edge-on. Left out with --turn: as seen from Earth')
-    q.add_argument('--what-if',metavar='NAME',help='hover: a speculative look from body.json, such as bare-metal for psyche. The picture is labeled')
+    q.add_argument('--what-if',metavar='NAME',help='hover: a speculative look from body.json, such as bare-metal or metal-compounds for psyche. The picture is labeled')
+    q.add_argument('--stretch',type=float,metavar='TIMES',help='hover: make colors this much stronger, as space agencies do to tell materials apart. The picture says so')
     q.add_argument('--roll',type=float,metavar='DEGREES',help='hover: turn the picture to the left')
     q.add_argument('--zoom',type=float,default=1.,help='galaxy, blackhole, hover: closer')
     q.add_argument('--length',type=float,metavar='METERS',help='adopt: real length of the model')

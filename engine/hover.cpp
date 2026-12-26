@@ -33,7 +33,8 @@ double reflect(V n,V in,V out){
 }
 // Hapke's law for a dusty surface: single scattering albedo w, lean g of the grains (below 0 back to the light), the
 // brightening close to full light (height and width) and the mean slope of roughness below a pixel. Per body.
-struct Hapke{double w,g,rise,wide,slope;V metal;double rough,mean;};
+struct Hapke{double w,g,rise,wide,slope,rough,mean;};
+vector<float> tints; // What the bare metal of each triangle reflects at a right angle.
 vector<Hapke> laws; // mean is the brightness of flat ground seen and lit from straight above, w=0 means the simple law.
 double hapke(const Hapke &q,V n,V in,V out){
  double i0=n.dot(in),e0=n.dot(out);if(i0<=0||e0<=0)return 0;
@@ -59,13 +60,14 @@ V sunward(Dice &dice){ // One point on the disk of the Sun.
  V a=(abs(sun.z)<.8?sun.cross({0,0,1}):sun.cross({1,0,0})).unit(),b=sun.cross(a);double r=sunRadius*sqrt(dice()),t=2*PI*dice();
  return (sun+a*(r*cos(t))+b*(r*sin(t))).unit();
 }
-struct Ground{V p,n,flat,color;double t;int body;bool hit;double bare=0,bright=1;};
+struct Ground{V p,n,flat,color;double t;int body;bool hit;double bare=0,bright=1;V metal{0,0,0};};
 Ground meet(V o,V d,double foot){
  auto h=scene.trace(o,d,1e12);if(h.index<0)return {{},{},{},{},0,-1,false};
  const auto &f=scene.faces[h.index];V flat=scene.normal(h.index,d),n=flat,p=o+d*h.t;scene.paint(h.index,p,foot*h.t,n,d);
  Ground g{p,n,flat,f.color,h.t,int(f.gloss),true};
  if(laws[g.body].rough>0){ // Share and brightness of bare metal, given at the corners.
    const float *c=scene.skins[f.id].uv;V q=p-f.a;double aa=f.e1.dot(f.e1),ab=f.e1.dot(f.e2),bb=f.e2.dot(f.e2),qa=q.dot(f.e1),qb=q.dot(f.e2),den=aa*bb-ab*ab;
+   const float *m=&tints[size_t(f.id)*3];g.metal={m[0],m[1],m[2]};
    if(den>0){double u=clamp((bb*qa-ab*qb)/den,0.,1.),v=clamp((aa*qb-ab*qa)/den,0.,1.-u);g.bare=c[0]+u*(c[2]-c[0])+v*(c[4]-c[0]);g.bright=c[1]+u*(c[3]-c[1])+v*(c[5]-c[1]);}
  }
  return g;
@@ -92,7 +94,7 @@ V glow(const Ground &g,V d,Dice &dice,int depth){
    c=c*(1-g.bare);
  }
  if(g.bare>0){
-   double a=q.rough,nv=h.n.dot(v);V f=q.metal*g.bright,s=sunward(dice);double ns=h.n.dot(s);
+   double a=q.rough,nv=h.n.dot(v);V f=g.metal*g.bright,s=sunward(dice);double ns=h.n.dot(s);
    if(ns>0&&g.flat.dot(s)>0&&scene.trace(o,s,1e12,true).index<0){
      V m=(s+v).unit();double k=h.n.dot(m),e=k*k*(a*a-1)+1;
      c=c+fresnel(f,m.dot(v))*(g.bare*a*a/(e*e)*hides(nv,a)*hides(ns,a)/(4*nv));
@@ -108,11 +110,12 @@ int main(int argc,char **argv){
  if(argc!=3)return 1;string folder=argv[1];
  int W,H,spp,bodies;uint32_t seed;V F,A,U;size_t n;
  cin>>W>>H>>spp>>seed>>px;for(V *v:{&F,&A,&U,&sun})cin>>v->x>>v->y>>v->z;cin>>sunRadius>>bodies>>n;
- laws.resize(bodies);for(auto &q:laws){cin>>q.w>>q.g>>q.rise>>q.wide>>q.slope>>q.metal.x>>q.metal.y>>q.metal.z>>q.rough;V up{0,0,1};q.mean=1;if(q.w>0)q.mean=hapke(q,up,V{1e-4,0,1}.unit(),V{-1e-4,0,1}.unit());}
+ laws.resize(bodies);for(auto &q:laws){cin>>q.w>>q.g>>q.rise>>q.wide>>q.slope>>q.rough;V up{0,0,1};q.mean=1;if(q.w>0)q.mean=hapke(q,up,V{1e-4,0,1}.unit(),V{-1e-4,0,1}.unit());}
  {vector<float> raw(n*15);FILE *f=fopen((folder+"/mesh").c_str(),"rb");if(!f||fread(raw.data(),60,n,f)!=n)return 2;fclose(f);
   scene.faces.reserve(n);
   for(size_t i=0;i<n;i++){float *q=&raw[i*15];V a{q[0],q[1],q[2]};scene.faces.push_back({a,V{q[3],q[4],q[5]}-a,V{q[6],q[7],q[8]}-a,{q[9],q[10],q[11]},q[14],int(i)});}
-  scene.skins.resize(n);f=fopen((folder+"/skin").c_str(),"rb");if(!f||fread(scene.skins.data(),sizeof(mesh::Skin),n,f)!=n)return 3;fclose(f);}
+  scene.skins.resize(n);f=fopen((folder+"/skin").c_str(),"rb");if(!f||fread(scene.skins.data(),sizeof(mesh::Skin),n,f)!=n)return 3;fclose(f);
+  tints.resize(n*3);f=fopen((folder+"/tint").c_str(),"rb");if(!f||fread(tints.data(),12,n,f)!=n)return 4;fclose(f);}
  scene.finish();
  vector<float> out(size_t(W)*H*3);vector<long long> seen(bodies*2);
  #pragma omp parallel

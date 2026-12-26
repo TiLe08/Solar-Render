@@ -46,7 +46,11 @@ So it is drawn with the light law of Lutetia, a similar asteroid that Rosetta pa
 
 `--what-if bare-metal`, or the shots `psyche-bare-metal` and `psyche-bare-metal-low-orbit`, show the opposite on purpose: a third of the ground bare iron, and craters as deep and sharp as in solid iron. These pictures carry the word SPECULATIVE inside the image. Never crop it off and never present them as the likely look.
 
-A `what_if` in `body.json` has a `label` for the picture, `says`, changes to `relief` (`depth`, `rim`, `wear` compare with craters in rock), `metal`, `assumptions` and `sources`. `metal` holds `base` and `regions` (LAT, EAST, radius in degrees, strength) for how much lies bare, `reflects` (color at a right angle), `rough` (0.1 polished, 0.5 sandblasted) and `crust` (how much darker the inside of young craters is).
+`--what-if metal-compounds`, or `psyche-metal-compounds` and `psyche-metal-compounds-low-orbit`, answers what the compounds of its metal would look like in patches: brown iron sulfide, the same baked violet black, orange rust, pale pyroxene, and bare iron under straw, purple and blue films of oxide. The colors are measured, the places invented, and the average stays Psyche's own. Add `--stretch 3` to make faint colors three times stronger. The picture then says so.
+
+A `what_if` in `body.json` has a `label` for the picture, `says`, changes to `relief` (`depth`, `rim`, `wear` compare with craters in rock), `metal`, `assumptions` and `sources`. `metal` holds `base` and `regions` (LAT, EAST, radius in degrees, strength) for how much lies bare, `reflects` (color at a right angle), `rough` (0.1 polished, 0.5 sandblasted) and `crust` (how much darker the inside of young craters is). `film` puts an oxide on the metal: `oxide`, `least` and `nm` (usual and greatest thickness in nanometers). `compounds` lists colored patches: `mineral`, `base` (.42 touches about half of the ground), `most` (greatest cover), `scale_km`, `soft`, and what pulls them, `steep`, `fresh` and `dark`. `dust` is the color of what lies between. Choose it so that the whole keeps the measured color.
+
+`python -m observations.minerals` lists the minerals with their color, computed from laboratory spectra in `data/optics/minerals.json`. NASA's RELAB archive holds thousands more. Add the reflectance from 400 to 700 nm with its spectrum number.
 
 ## Craters by age
 
