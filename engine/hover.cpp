@@ -31,6 +31,30 @@ double reflect(V n,V in,V out){
  double a=n.dot(in),b=max(.0,n.dot(out));if(a<=0)return 0;
  return .35*a+.65*a/(a+b+.03);
 }
+// Hapke's law for a dusty surface: single scattering albedo w, lean g of the grains (below 0 back to the light), the
+// brightening close to full light (height and width) and the mean slope of roughness below a pixel. Per body.
+struct Hapke{double w,g,rise,wide,slope,mean;};
+vector<Hapke> laws; // mean is the brightness of flat ground seen and lit from straight above, w=0 means the simple law.
+double hapke(const Hapke &q,V n,V in,V out){
+ double i0=n.dot(in),e0=n.dot(out);if(i0<=0||e0<=0)return 0;
+ double a=acos(clamp(in.dot(out),-1.,1.)),tb=tan(q.slope),f=1/sqrt(1+PI*tb*tb),si=sqrt(max(0.,1-i0*i0)),se=sqrt(max(0.,1-e0*e0)),mi=i0,me=e0,S=1;
+ if(tb>1e-4){
+   double ci=i0/max(si,1e-6)/tb,ce=e0/max(se,1e-6)/tb; // Cotangents over the slope of roughness.
+   double E1i=exp(-2/PI*ci),E1e=exp(-2/PI*ce),E2i=exp(-ci*ci/PI),E2e=exp(-ce*ce/PI);
+   double ni=f*(i0+si*tb*E2i/(2-E1i)),ne=f*(e0+se*tb*E2e/(2-E1e));
+   double cp=si*se<1e-9?1:clamp((cos(a)-i0*e0)/(si*se),-1.,1.),psi=acos(cp),s2=(1-cp)/2,F=exp(-2*tan(min(psi,PI-1e-6)/2));
+   if(i0>=e0){ // The light stands higher than the camera.
+     double d=2-E1e-psi/PI*E1i;mi=f*(i0+si*tb*(cp*E2e+s2*E2i)/d);me=f*(e0+se*tb*(E2e-s2*E2i)/d);
+     S=me/ne*i0/ni*f/(1-F+F*f*i0/ni);
+   }else{
+     double d=2-E1i-psi/PI*E1e;mi=f*(i0+si*tb*(E2i-s2*E2e)/d);me=f*(e0+se*tb*(cp*E2i+s2*E2e)/d);
+     S=me/ne*i0/ni*f/(1-F+F*f*e0/ne);
+   }
+ }
+ double root=sqrt(1-q.w);auto H=[&](double x){return (1+2*x)/(1+2*x*root);};
+ double p=(1-q.g*q.g)/pow(1+2*q.g*cos(a)+q.g*q.g,1.5),b=q.rise/(1+tan(a/2)/q.wide);
+ return max(0.,q.w/4*mi/(mi+me)*((1+b)*p+H(mi)*H(me)-1)*S);
+}
 V sunward(Dice &dice){ // One point on the disk of the Sun.
  V a=(abs(sun.z)<.8?sun.cross({0,0,1}):sun.cross({1,0,0})).unit(),b=sun.cross(a);double r=sunRadius*sqrt(dice()),t=2*PI*dice();
  return (sun+a*(r*cos(t))+b*(r*sin(t))).unit();
@@ -42,7 +66,7 @@ Ground meet(V o,V d,double foot){
  return {p,n,flat,f.color,h.t,int(f.gloss),true};
 }
 V sunlit(const Ground &g,V d,Dice &dice){
- V s=sunward(dice);double f=reflect(g.n,s,d*-1);
+ V s=sunward(dice);const Hapke &q=laws[g.body];double f=q.w>0?hapke(q,g.n,s,d*-1)/q.mean:reflect(g.n,s,d*-1);
  if(f<=0||g.flat.dot(s)<=0)return {0,0,0};
  // Start a little above the triangle, so that its rounded copy does not shade itself.
  V o=g.p+g.flat*max(1e-6,g.t*px*.35);
@@ -52,6 +76,7 @@ int main(int argc,char **argv){
  if(argc!=3)return 1;string folder=argv[1];
  int W,H,spp,bodies;uint32_t seed;V F,A,U;size_t n;
  cin>>W>>H>>spp>>seed>>px;for(V *v:{&F,&A,&U,&sun})cin>>v->x>>v->y>>v->z;cin>>sunRadius>>bodies>>n;
+ laws.resize(bodies);for(auto &q:laws){cin>>q.w>>q.g>>q.rise>>q.wide>>q.slope;V up{0,0,1};q.mean=1;if(q.w>0)q.mean=hapke(q,up,V{1e-4,0,1}.unit(),V{-1e-4,0,1}.unit());}
  {vector<float> raw(n*15);FILE *f=fopen((folder+"/mesh").c_str(),"rb");if(!f||fread(raw.data(),60,n,f)!=n)return 2;fclose(f);
   scene.faces.reserve(n);
   for(size_t i=0;i<n;i++){float *q=&raw[i*15];V a{q[0],q[1],q[2]};scene.faces.push_back({a,V{q[3],q[4],q[5]}-a,V{q[6],q[7],q[8]}-a,{q[9],q[10],q[11]},q[14],int(i)});}
@@ -71,7 +96,7 @@ int main(int argc,char **argv){
      V c=sunlit(g,d,dice);mine[g.body*2]++;mine[g.body*2+1]+=c.y>0;
      // Light that other sunlit ground throws into the shadows: from the opposite lobe, crater walls and neighbors.
      V x=(abs(g.n.z)<.8?g.n.cross({0,0,1}):g.n.cross({1,0,0})).unit(),y=g.n.cross(x),o=g.p+g.flat*max(1e-6,g.t*px*.35);
-     const int rays=max(1,16/spp);
+     const int rays=laws[g.body].w>0?max(3,16/spp):max(1,16/spp);
      for(int k=0;k<rays;k++){
        double r=sqrt((k+dice())/rays),t=2*PI*dice();V w=x*(r*cos(t))+y*(r*sin(t))+g.n*sqrt(1-r*r);if(w.dot(g.flat)<=0)continue;
        Ground e=meet(o,w,.05);if(e.hit){e.t=g.t;c=c+g.color*sunlit(e,w,dice)*(1./rays);}

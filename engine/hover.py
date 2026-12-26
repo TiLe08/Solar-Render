@@ -2,6 +2,7 @@
 
     python solar.py hover kleopatra --utc 2008-09-20T06:00Z --tilt 60 --turn 40
     python solar.py hover kleopatra --beside cleoselene
+    python solar.py hover psyche --at -30 60 --altitude 190 --lens 270 -50 45
 
 Sun, shapes, spins and orbits come from the body files. Only the place of the camera is chosen.
 """
@@ -21,7 +22,7 @@ from engine import imaging, rubble
 from observations import atlas, ephemeris, orbits, relief, shape
 
 ROOT = Path(__file__).resolve().parents[1]
-KEYS = {'hover', 'utc', 'tilt', 'turn', 'zoom', 'beside', 'side', 'share', 'width', 'height', 'spp', 'stops', 'seed', 'hfov', 'away_km'}
+KEYS = {'hover', 'utc', 'tilt', 'turn', 'zoom', 'beside', 'side', 'share', 'width', 'height', 'spp', 'stops', 'seed', 'hfov', 'away_km', 'at', 'altitude_km', 'lens', 'roll'}
 FMT = '%Y-%m-%dT%H:%MZ'
 
 
@@ -109,11 +110,31 @@ def around(p, bodies, axes, sun, online):
         up = m[0]
     up = up/np.linalg.norm(up)
     v = shape.coarse(bodies[0], online)[0]@m
-    fill = max(abs(v@np.cross(ray, up)).max(), abs(v@up).max()*p.get('width', 960)/p.get('height', 600))
+    side = np.cross(ray, up)
+    c, w = cos(radians(p.get('roll', 0.))), sin(radians(p.get('roll', 0.)))
+    side, up = side*c+up*w, up*c-side*w
+    fill = max(abs(v@side).max(), abs(v@up).max()*p.get('width', 960)/p.get('height', 600))
     away = p.get('away_km', fill/(.80*tan(radians(hfov/2)))/p.get('zoom', 1.))
     if away < 1.05*size:
         raise ValueError(f"The camera would be inside the space the body turns through. Stay beyond {1.05*size:.4g} km")
     return ray*away, -ray, hfov
+
+
+def low(p, d, axes, online):
+    """Camera above a place on the body, as from a low orbit. `lens` is azimuth, elevation and field in degrees."""
+    if len(p['at']) != 2 or 'altitude_km' not in p:
+        raise ValueError('A low camera needs at: [LAT, EAST] and altitude_km')
+    a, b = np.radians(p['at'])
+    out = np.array([cos(a)*cos(b), cos(a)*sin(b), sin(a)])
+    v, t, _ = shape.coarse(d, online)
+    if p['altitude_km'] < .02*reach(d, online)[1]:
+        raise ValueError('That is closer than this camera can draw. Stand on the ground instead: python solar.py '+d['key']+' --at LAT EAST')
+    eye = out*(shape.surface_radius(v, t, out)+p['altitude_km'])
+    east = np.array([-sin(b), cos(b), 0])
+    az, el, hfov = p.get('lens', (0., -45., 45.))
+    az, el = radians(az), radians(el)
+    level = np.cross(out, east)*cos(az)+east*sin(az)
+    return eye@axes[0], (level*cos(el)+out*sin(el))@axes[0], hfov, (out*cos(el)-level*sin(el))@axes[0]
 
 
 def resolve(p, online=False):
@@ -140,13 +161,21 @@ def resolve(p, online=False):
         p = dict(p, utc=best[1])
     et = ephemeris.seconds(p['utc'])
     at, axes, sun = places(e, bodies, et)
-    eye, look, hfov = beside(p, bodies, at, axes, sun, online) if 'beside' in p else around(p, bodies, axes, sun, online)
-    up = above(axes[0][2], look, sun)
+    if 'at' in p:
+        if {'beside', 'tilt', 'turn', 'zoom', 'away_km', 'hfov'} & set(p):
+            raise ValueError('With at, use only altitude_km and lens to place the camera')
+        eye, look, hfov, up = low(p, d, axes, online)
+    else:
+        eye, look, hfov = beside(p, bodies, at, axes, sun, online) if 'beside' in p else around(p, bodies, axes, sun, online)
+        up = above(axes[0][2], look, sun)
     right = np.cross(look, up)
     if np.linalg.norm(right) < 1e-3:
         right = np.cross(look, axes[0][0])
     right /= np.linalg.norm(right)
     up = np.cross(right, look)
+    if 'roll' in p:  # Turns the picture to the left, as if the camera were tipped to the right.
+        c, s = cos(radians(p['roll'])), sin(radians(p['roll']))
+        right, up = right*c-up*s, up*c+right*s
     width, height = p.get('width', 960), p.get('height', 600)
     scale = 2*tan(radians(hfov/2))/width
     s, rows = sun/np.linalg.norm(sun), []
@@ -154,13 +183,13 @@ def resolve(p, online=False):
         v = c-eye
         far, z = float(np.linalg.norm(v)), float(v@look)
         size, mean = reach(b, online)
-        if far < size:
+        if far < size and ('at' not in p or rows):  # A low camera was already put above the ground.
             raise ValueError(f"The camera would stand inside {b['name']}")
         x, y = (.5*width+v@right/z/scale, .5*height-v@up/z/scale) if z > 0 else (None, None)
         wide = size/far/scale
         rows.append(dict(id=b['id'], key=b['key'], name=b['name'], distance_km=round(far, 2), phase_deg=round(degrees(np.arccos(np.clip(-v/far@s, -1, 1))), 1),
                          center_px=None if x is None else [round(float(x), 1), round(float(y), 1)], length_px=round(2*wide, 1),
-                         in_frame=bool(x is not None and -wide < x < width+wide and -wide < y < height+wide)))
+                         in_frame=bool('at' in p and not rows or x is not None and -wide < x < width+wide and -wide < y < height+wide)))
     return dict(p, width=width, height=height, hfov=hfov, eye_km=eye.tolist(), axes=[look.tolist(), right.tolist(), up.tolist()], sun=s.tolist(),
                 sun_au=float(np.linalg.norm(sun)/149597870.7), bodies=rows, doubts=orbits.doubts([b['id'] for b in bodies], p['utc']))
 
@@ -170,14 +199,21 @@ def summary(q):
     return f"{q['utc']} | camera in space | phase {q['bodies'][0]['phase_deg']:.0f} deg | {seen}"
 
 
-def build(work):
-    src = [ROOT/'engine/hover.cpp', ROOT/'engine/mesh.hpp']
-    exe = work/('hover-'+hashlib.sha256(b''.join(s.read_bytes() for s in src)).hexdigest()[:16])
+def build(work, name='hover'):
+    work.mkdir(exist_ok=True)
+    src = [ROOT/f'engine/{name}.cpp']+([ROOT/'engine/mesh.hpp'] if name == 'hover' else [])
+    exe = work/(name+'-'+hashlib.sha256(b''.join(s.read_bytes() for s in src)).hexdigest()[:16])
     if not exe.exists():
         with tempfile.TemporaryDirectory(dir=work) as t:
-            subprocess.run(['g++', '-std=c++17', '-O3', '-fopenmp', str(src[0]), '-o', t+'/hover'], check=True)
-            os.replace(t+'/hover', exe)
+            subprocess.run(['g++', '-std=c++17', '-O3', '-fopenmp', str(src[0]), '-o', t+'/'+name], check=True)
+            os.replace(t+'/'+name, exe)
     return exe
+
+
+def law(b):
+    """How the ground sends light back: Hapke's parameters where the body file has them, zeros for the simple law."""
+    h = b['shape'].get('hapke')
+    return [h['w'], h['g'], h['rise'], h['wide'], radians(h['slope_deg'])] if h else [0]*5
 
 
 def draw(q, out, quality, online=False):
@@ -192,7 +228,13 @@ def draw(q, out, quality, online=False):
     for i, (b, row) in enumerate(zip(bodies, q['bodies'])):
         # A body outside the frame still throws shadows and light, so a coarse copy will do.
         near = max(row['distance_km']-reach(b, online)[0], .02*row['distance_km'])
-        v, t, source = shape.fine(b, near*pixel*1.1 if row['in_frame'] else .1*reach(b, online)[1], online)
+        edge, view = near*pixel*1.1 if row['in_frame'] else .1*reach(b, online)[1], None
+        if row['in_frame'] and b['shape'].get('relief', {}).get('history'):
+            # Fine only where the camera looks, one triangle per pixel.
+            edge = near*pixel if 'at' not in q else q['altitude_km']*pixel*.5
+            view = dict(eye=(axes[i]@(np.array(q['eye_km'])-at[i])).tolist(), axes=(np.array(q['axes'])@axes[i].T).tolist(), pixel=pixel,
+                        wide=tan(radians(q['hfov']/2)), high=tan(radians(q['hfov']/2))*q['height']/q['width'])
+        v, t, source = shape.fine(b, edge, online, view)
         x = v@axes[i]+at[i]-q['eye_km']
         n = relief.normals(x, t)
         f, corner, tone = x[t], n[t], None
@@ -205,7 +247,7 @@ def draw(q, out, quality, online=False):
         rows[:, 9:12] = b['disk']['color']
         rows[:, 12:] = [0, 0, i]
         if 'relief' in b['shape']:
-            rows[:len(t), 9:12] *= relief.shade(v, t, b['shape']['relief'])[:, None]
+            rows[:len(t), 9:12] *= relief.skin(b, edge, online, view)[:, None]
         if tone is not None:
             rows[len(t):, 9:12] *= tone[:, None]
         skin = np.zeros((len(f), 16), 'f')
@@ -222,7 +264,7 @@ def draw(q, out, quality, online=False):
         count = sum(map(len, meshes))
         del meshes, skins
         spp = q.get('spp', 25 if quality == 'final' else 4)
-        values = [q['width'], q['height'], spp, q.get('seed', 1), pixel, *(x for a in q['axes'] for x in a), *q['sun'], atan(.00465047/q['sun_au']), len(bodies), count]
+        values = [q['width'], q['height'], spp, q.get('seed', 1), pixel, *(x for a in q['axes'] for x in a), *q['sun'], atan(.00465047/q['sun_au']), len(bodies), count, *(x for b in bodies for x in law(b))]
         r = subprocess.run([str(exe), t, t+'/rgb'], input=' '.join(map(str, values)), text=True, capture_output=True, check=True)
         a = np.fromfile(t+'/rgb', 'f').reshape(q['height'], q['width'], 3)
     light = a.max(2)
@@ -259,6 +301,10 @@ def evidence(bodies, utc):
             real.append(f"- Large shape of {b['name']}")
             if 'relief' in s:
                 model.append(f"- All craters and hills on {b['name']} smaller than about {s['relief']['largest_km']:g} km")
+        if shape.tones(b):
+            real.append(f"- Which wide regions of {b['name']} are brighter or darker, from telescope pictures")
+        if 'hapke' in s:
+            sources.append(f"- {b['name']}, how the ground reflects light: {s['hapke']['credit']}")
         if 'blocks' in s:
             model.append(f"- The places and shapes of the blocks on {b['name']}. How many there are of each size is measured")
             sources.append(f"- {b['name']}, blocks: {s['blocks']['credit']}")

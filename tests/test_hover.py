@@ -1,4 +1,5 @@
-"""Asteroids with moons: rounded shape models, invented relief, tilted orbits and the camera in space. All offline."""
+"""Asteroids with moons: rounded shape models, invented relief, tilted orbits and the camera in space. Tests that need the Sun are skipped until its place is cached."""
+import functools
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,8 +9,20 @@ from PIL import Image
 
 from engine import hover, library
 from observations import ephemeris, orbits, relief, shape
+from observations.remote import Offline
 
-HEKTOR, KLEOPATRA, CLEOSELENE, SKAMANDRIOS = 2000624, 2000216, 220000216, 120000624
+HEKTOR, KLEOPATRA, CLEOSELENE, SKAMANDRIOS, PSYCHE = 2000624, 2000216, 220000216, 120000624, 2000016
+
+
+def needs_sun(test):
+    """The place of the Sun comes from a large file that is fetched in pieces. Without them such a test is skipped."""
+    @functools.wraps(test)
+    def run(self):
+        try:
+            test(self)
+        except Offline as why:
+            self.skipTest(str(why))
+    return run
 
 
 def closed(v, t):
@@ -51,6 +64,47 @@ class Relief(unittest.TestCase):
         np.testing.assert_allclose((v.max(0)-v.min(0))/2, [4, 3, 2.5])
 
 
+class History(unittest.TestCase):
+    def setUp(self):
+        self.body = orbits.small()[PSYCHE]
+        self.v, self.t, _ = shape.coarse(self.body)
+
+    def test_size_agrees_with_the_radar_model(self):
+        # Shepard et al. 2021: 222 km, volume 5.75 +- 0.19 million km3.
+        self.assertAlmostEqual(volume(self.v, self.t)/5.75e6, 1, delta=.04)
+        value = shape.tones(self.body)[1]
+        self.assertTrue(.6 < value.min() < 1 < value.max() < 1.4)
+
+    def test_counts_are_those_of_a_surface_full_of_craters(self):
+        r = 2*relief.scars(self.v, self.t, 2., 1., 30., 1, np.zeros(len(self.t)))[:, 3]
+        self.assertAlmostEqual(np.log((r > 3).sum()/(r > 9).sum())/np.log(3), 2, delta=.35)
+
+    def test_oldest_craters_come_first_and_large_ones_last_longer(self):
+        a = relief.scars(self.v, self.t, 4., 1., 30., 1, np.zeros(len(self.t)))
+        age = a[:, 4]**(1/.55)*a[:, 3]
+        self.assertTrue((np.diff(age) <= 1e-9).all())
+
+    def test_close_view_is_fine_only_in_the_frame_and_closed(self):
+        view = dict(eye=[0, -400, 0], axes=[[0, 1, 0], [1, 0, 0], [0, 0, 1]], wide=.1, high=.1, pixel=.005)
+        p, t, fresh = relief.lived(self.v, self.t, self.body['shape']['relief'], .5, view)
+        self.assertTrue(closed(p, t))
+        self.assertAlmostEqual(volume(p, t)/volume(self.v, self.t), 1, delta=.03)
+        edge = np.linalg.norm(p[t[:, 0]]-p[t[:, 1]], axis=1)
+        front, back = p[t[:, 0]][:, 1] < -80, p[t[:, 0]][:, 1] > 60
+        seen = front & (abs(p[t[:, 0]][:, 0]) < 15) & (abs(p[t[:, 0]][:, 2]) < 15)
+        self.assertGreater(np.median(edge[back]), 3*np.median(edge[seen]))
+        self.assertTrue(0 <= fresh.min() and .3 < fresh.max() <= 1)
+
+    @needs_sun
+    def test_season_agrees_with_the_mission_plan(self):
+        # NASA maps the south from late 2029 because the Sun stands there, and the north in 2031.
+        e = ephemeris.shared(False)
+        for utc, low, high in (('2029-12-01T00:00Z', -45, -25), ('2031-08-15T00:00Z', 0, 15)):
+            _, axes, sun = hover.places(e, [self.body], ephemeris.seconds(utc))
+            lat = np.degrees(np.arcsin(axes[0][2]@sun/np.linalg.norm(sun)))
+            self.assertTrue(low < lat < high, lat)
+
+
 class Moons(unittest.TestCase):
     def test_orbit_closes_and_reaches_both_ends(self):
         q = dict(a_km=1000., e=.3, i=30., node=40., peri=50., peri_jd=2451545., period_d=2.)
@@ -82,6 +136,7 @@ class Moons(unittest.TestCase):
 
 
 class Hover(unittest.TestCase):
+    @needs_sun
     def test_moon_in_front_and_asteroid_behind_are_both_in_frame(self):
         q = hover.resolve(dict(hover='kleopatra', beside='cleoselene', utc='2008-09-21T07:00Z'))
         rows = {b['key']: b for b in q['bodies']}
@@ -94,6 +149,24 @@ class Hover(unittest.TestCase):
             with self.assertRaises(ValueError, msg=str(p)):
                 hover.resolve(p)
 
+    @needs_sun
+    def test_low_camera_sees_ground_and_horizon(self):
+        p = dict(hover='psyche', at=[-5, 150], altitude_km=75, lens=[130, -68, 55], utc='2030-06-15T00:00Z')
+        q = hover.resolve(dict(p, width=96, height=60, spp=2))
+        with tempfile.TemporaryDirectory() as folder:
+            meta = hover.draw(q, Path(folder)/'image.png', 'preview')
+        self.assertTrue(.4 < meta['bodies'][0]['share_of_frame'] < .95)
+        for wrong in (dict(p, tilt=30), {k: v for k, v in p.items() if k != 'altitude_km'}, dict(p, altitude_km=1)):
+            with self.assertRaises(ValueError, msg=str(wrong)):
+                hover.resolve(wrong)
+
+    @needs_sun
+    def test_roll_turns_the_picture_and_nothing_else(self):
+        a, b = (hover.resolve(dict(hover='psyche', utc='2029-08-15T03:03Z', tilt=115, turn=250, away_km=1000, roll=r)) for r in (0, 90))
+        np.testing.assert_allclose(a['eye_km'], b['eye_km'])
+        np.testing.assert_allclose(a['axes'][2], -np.array(b['axes'][1]), atol=1e-9)
+
+    @needs_sun
     def test_picture_and_caption(self):
         q = hover.resolve(dict(hover='hektor', beside='skamandrios', utc='2006-07-16T18:42Z', width=96, height=60, spp=1))
         with tempfile.TemporaryDirectory() as folder:
@@ -108,7 +181,7 @@ class Hover(unittest.TestCase):
         self.assertIn('The whole shape of Skamandrios', modeled)
 
     def test_tested_shots_are_valid(self):
-        for name in ('kleopatra-and-cleoselene', 'hektor-and-skamandrios'):
+        for name in ('kleopatra-and-cleoselene', 'hektor-and-skamandrios', 'psyche-portrait', 'psyche-low-orbit'):
             library.check_shot(name)
 
 

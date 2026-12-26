@@ -167,6 +167,7 @@ bodies/oberon/body.json
 bodies/phobos/body.json
 bodies/pluto/body.json
 bodies/pluto/scenes/default.json
+bodies/psyche/body.json
 bodies/rhea/body.json
 bodies/ryugu/body.json
 bodies/saturn/body.json
@@ -302,11 +303,13 @@ data/orbits/eros.npz
 data/orbits/hektor.npz
 data/orbits/itokawa.npz
 data/orbits/kleopatra.npz
+data/orbits/psyche.npz
 data/orbits/ryugu.npz
 data/orbits/vesta.npz
 data/patch_7c1e9cfa146173b4.npz
 data/shapes/hektor.npz
 data/shapes/kleopatra.npz
+data/shapes/psyche.npz
 data/stars/build.py
 data/stars/catalog.npz
 data/stars/gaia.py
@@ -353,6 +356,7 @@ engine/globe.hpp
 engine/ground.hpp
 engine/grown.py
 engine/guide.py
+engine/history.cpp
 engine/hover.cpp
 engine/hover.py
 engine/imaging.py

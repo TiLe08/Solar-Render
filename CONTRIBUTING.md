@@ -77,7 +77,7 @@ The numeric ID is the JPL one. `disk.color` is the mean linear albedo color seen
 - `shape.gm_km3s2` is the gravity parameter. The toolkit computes which way is down from it.
 - `shape.blocks` strews boulders over the body when it hangs in the sky of a neighbor: `per_km2` blocks larger than `size_m`, the `slope` of the counts, the `largest_m` one and the paper as `credit`. Shape models leave them out, and without them a rubble pile looks like polished stone.
 - `shape.file` names a small mesh in `data/shapes` with `v` (corners in km) and `t` (triangles), for models that are not SPICE files, such as those of DAMIT. The surface must be closed. `shape.invented` makes a whole shape for a moon that nobody has resolved.
-- `shape.relief` adds invented craters and rough ground to a coarse model: `craters` 0 to 1, `largest_km`, `rough` 0 to 3 and `seed`. Set `largest_km` no larger than what the model resolves, so that nothing measured is covered. See [guides/asteroids.md](guides/asteroids.md).
+- `shape.relief` adds invented craters and rough ground to a coarse model: `craters` 0 to 1, `largest_km`, `rough` 0 to 3, `seed` and `history` (true for new bodies: craters laid down by age). Set `largest_km` no larger than what the model resolves, so that nothing measured is covered. See [guides/asteroids.md](guides/asteroids.md).
 - `assumptions` is a list of sentences for the caption: what nobody has measured.
 - `visit` is a date when somebody was there. Searches without `--utc` start then.
 - `ground.boulders` from 0 to 4 adds rocks of 3 to 30 m, for rubble piles.

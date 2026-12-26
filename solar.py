@@ -301,12 +301,12 @@ def flight_plan(args,model):
 def hover_plan(args,model):
     """A camera in space beside an asteroid and its moons."""
     from engine import hover
-    if any((args.at,args.look,args.also,args.model,args.aurora,args.plume,args.view,args.target,args.strict,args.linear,args.lens,args.weather,camera_settings(args))):
-        raise ValueError('hover takes a body, --beside MOON, --utc, --tilt, --turn, --zoom, --stops and --size')
+    if any((args.look,args.also,args.model,args.aurora,args.plume,args.view,args.target,args.strict,args.linear,args.weather,camera_settings(args))):
+        raise ValueError('hover takes a body, --beside MOON, --utc, --tilt, --turn, --zoom, --stops and --size, or --at LAT EAST with --altitude KM and --lens')
     if not model and not args.argument:
         raise ValueError('Use: hover BODY, such as hover kleopatra --beside cleoselene')
     p=dict(model or dict(hover=args.argument))
-    for k,v in (('utc',args.utc),('beside',args.beside),('tilt',args.tilt),('turn',args.turn),('stops',args.stops)):
+    for k,v in (('utc',args.utc),('beside',args.beside),('tilt',args.tilt),('turn',args.turn),('stops',args.stops),('roll',args.roll),('altitude_km',args.altitude),('lens',args.lens),('at',args.at and [float(x) for x in args.at])):
         if v is not None:
             p[k]=v
     if args.zoom!=1:
@@ -545,6 +545,7 @@ def parser():
     q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
     q.add_argument('--beside',metavar='MOON',help='hover: the camera floats beyond this moon and looks past it at the asteroid')
     q.add_argument('--tilt',type=float,help='galaxy, blackhole, hover: 0 from above, 90 edge-on. Left out with --turn: as seen from Earth')
+    q.add_argument('--roll',type=float,metavar='DEGREES',help='hover: turn the picture to the left')
     q.add_argument('--zoom',type=float,default=1.,help='galaxy, blackhole, hover: closer')
     q.add_argument('--length',type=float,metavar='METERS',help='adopt: real length of the model')
     q.add_argument('--turn',type=float,metavar='DEGREES',help='galaxy, blackhole, hover: walk around it. adopt: turn the model so that its front points to +y')

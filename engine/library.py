@@ -60,8 +60,12 @@ def check_body(name):
             need(set(d['shape']['invented']) == {'radii_km', 'seed'}, 'an invented shape needs radii_km and seed')
         if 'relief' in d['shape']:
             r = d['shape']['relief']
-            need(set(r) <= {'craters', 'largest_km', 'rough', 'seed'} and 0 < r.get('largest_km', 0) < max(d['radii_km']), 'relief needs largest_km, smaller than the body')
+            need(set(r) <= {'craters', 'largest_km', 'rough', 'seed', 'history'} and 0 < r.get('largest_km', 0) < max(d['radii_km']), 'relief needs largest_km, smaller than the body')
             need(0 <= r.get('craters', .6) <= 1 and 0 <= r.get('rough', 1) <= 3, 'relief craters runs from 0 to 1, rough from 0 to 3')
+        if 'hapke' in d['shape']:
+            h = d['shape']['hapke']
+            text(h, 'credit')
+            need(set(h) == {'w', 'g', 'rise', 'wide', 'slope_deg', 'credit'} and 0 < h['w'] < 1 and -1 < h['g'] < 1 and h['wide'] > 0 and 0 <= h['slope_deg'] < 45, 'hapke needs w, g, rise, wide, slope_deg and credit')
         if 'blocks' in d['shape']:
             b = d['shape']['blocks']
             text(b, 'credit')

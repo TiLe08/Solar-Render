@@ -1,0 +1,104 @@
+{
+ "id": 2000016,
+ "name": "Psyche",
+ "visit": "2029-08-15",
+ "parent": 10,
+ "aliases": [
+  "16 psyche",
+  "metal asteroid"
+ ],
+ "radii_km": [
+  139,
+  119,
+  85.5
+ ],
+ "disk": {
+  "color": [
+   0.125,
+   0.12,
+   0.112
+  ]
+ },
+ "orbit": {
+  "horizons": "DES=2000016;",
+  "from": "1950-01-01",
+  "to": "2099-12-01",
+  "step_days": 10,
+  "credit": "JPL Horizons"
+ },
+ "spin": {
+  "pole_ra": 37.0,
+  "pole_dec": 4.0,
+  "meridian": [
+   267.8,
+   2059.129427
+  ],
+  "credit": "Viikinkoski et al. 2018 (A&A 619, L3) through DAMIT model 1806. Shepard et al. 2021 find the same pole within 3 degrees and a zero meridian 2.6 degrees farther on"
+ },
+ "ground": {
+  "material": "rock",
+  "albedo": [
+   0.125,
+   0.12,
+   0.112
+  ],
+  "roughness": 0.85,
+  "fragment_density": 1.3,
+  "craters": 0.8,
+  "exposure": 3.1,
+  "boulders": 0.25
+ },
+ "surface": {
+  "cliffs": 0.0
+ },
+ "shape": {
+  "file": "psyche.npz",
+  "url": "https://damit.cuni.cz/projects/damit/asteroid_models/view/1806",
+  "credit": "Viikinkoski et al. 2018 (A&A 619, L3), DAMIT model 1806, CC BY 4.0. From VLT/SPHERE and Keck pictures, light curves and star occultations, 224 km mean diameter, facets of about 17 km, with a map of relative brightness",
+  "gm_km3s2": 1.601,
+  "relief": {
+   "craters": 0.7,
+   "largest_km": 30,
+   "rough": 1.5,
+   "seed": 16,
+   "history": true
+  },
+  "hapke": {
+   "w": 0.181,
+   "g": -0.342,
+   "rise": 0.824,
+   "wide": 0.04,
+   "slope_deg": 11.45,
+   "credit": "Asteroid Lutetia, the most similar body a spacecraft has seen, from Rosetta pictures at 649 nm: Hasselmann et al. 2016 (Icarus 267, 135), arXiv 1710.01356"
+  }
+ },
+ "places": {
+  "panthia": [
+   40,
+   300
+  ],
+  "meroe": [
+   10,
+   105
+  ],
+  "bravo": [
+   0,
+   15
+  ],
+  "charlie": [
+   0,
+   120
+  ],
+  "eros-crater": [
+   -65,
+   260
+  ]
+ },
+ "assumptions": [
+  "Nobody has seen it from close by. NASA's Psyche spacecraft arrives in 2029, and its first pictures can prove this one wrong",
+  "The ground is drawn as dust and rubble of metal and rock, not as bare shiny metal. Spectra fit metal powder with some pyroxene and dark carbon-rich rock (Cantillo et al. 2021), and radar and heat say the metal is patchy (Shepard et al. 2021, Cambioni et al. 2022)",
+  "How the ground reflects light is that measured on asteroid Lutetia. Only the overall brightness and color are Psyche's own (JPL: albedo 0.12, B-V 0.73). Published albedos run from 0.10 to 0.19",
+  "Craters are as deep as those on rocky asteroids, one fifth of their width with a sharp rim. In pure cold iron they would be deeper (Marchi et al. 2020)",
+  "Slight brightening around young craters is invented"
+ ]
+}
