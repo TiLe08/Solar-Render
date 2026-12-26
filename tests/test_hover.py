@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 from engine import hover, library
-from observations import ephemeris, orbits, relief, shape
+from observations import ephemeris, minerals, orbits, relief, shape
 from observations.remote import Offline
 
 HEKTOR, KLEOPATRA, CLEOSELENE, SKAMANDRIOS, PSYCHE = 2000624, 2000216, 220000216, 120000624, 2000016
@@ -178,6 +178,43 @@ class Hover(unittest.TestCase):
         self.assertTrue(hover.summary(q).startswith('SPECULATIVE'))
         with self.assertRaises(ValueError):
             hover.resolve(dict(p, what_if='gold'))
+
+    def test_colors_of_minerals_and_films(self):
+        r, g, b = minerals.powder('goethite')
+        self.assertTrue(r > 1.5*g > 3*b)  # Rust.
+        np.testing.assert_allclose(minerals.color(np.full(31, .5)), .5, atol=.01)
+        bare, straw, purple, blue = minerals.film('magnetite', [0, 20, 42, 65])
+        np.testing.assert_allclose(bare, [.53, .51, .49], atol=.02)  # Plain iron.
+        self.assertTrue(straw[0] > straw[1] > 1.5*straw[2])
+        self.assertTrue(purple[1] < min(purple[0], purple[2]))
+        self.assertTrue(blue[2] > 1.5*blue[1] > 1.5*blue[0])
+
+    def test_compounds_keep_the_measured_color(self):
+        real = hover.body('psyche')
+        d = hover.variant(real, 'metal-compounds')
+        v, t, ground = relief.mesh(d, 2.5)
+        more, shares = relief.painted(d, v[t].mean(1), ground[t].mean(1))
+        color = (more*d['disk']['color']).mean(0)
+        plain = np.array(real['disk']['color'])
+        np.testing.assert_allclose(color/color[1], plain/plain[1], atol=.03)
+        np.testing.assert_allclose(color, plain, rtol=.08)
+        self.assertTrue(.015 < shares['goethite'] < .035)
+
+    @needs_sun
+    def test_stretched_colors_are_marked(self):
+        p = dict(hover='psyche', what_if='metal-compounds', utc='2029-08-15T03:03Z', tilt=115, turn=250, width=160, height=100, spp=1)
+        chroma = []
+        with tempfile.TemporaryDirectory() as folder:
+            for k in (1, 3):
+                q = hover.resolve(dict(p, stretch=k))
+                meta = hover.draw(q, Path(folder)/'a.png', 'preview')
+                a = np.asarray(Image.open(Path(folder)/'a.png')).astype(float)
+                chroma.append((a.max(2)-a.min(2)).mean())
+        self.assertGreater(chroma[1], 1.5*chroma[0])
+        self.assertIn('3 times stronger', hover.summary(q))
+        self.assertIn('3 times stronger', hover.notes(q, meta, dict(summary=''), 'again'))
+        with self.assertRaises(ValueError):
+            hover.resolve(dict(p, stretch=.5))
 
     @needs_sun
     def test_roll_turns_the_picture_and_nothing_else(self):

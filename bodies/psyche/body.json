@@ -157,6 +157,109 @@
     "Craters in iron meteorites, 0.3 to 0.4: https://www.hou.usra.edu/meetings/metsoc2025/pdf/5277.pdf",
     "Dark glassy crust in craters in iron: Libourel et al. 2019, https://pmc.ncbi.nlm.nih.gov/articles/PMC6713493"
    ]
+  },
+  "metal-compounds": {
+   "label": "SPECULATIVE: what if the metal compounds of Psyche lay in patches? Real mineral colors, invented places.",
+   "says": "It shows Psyche if compounds that its measurements suggest or allow lay in separate patches, and not finely mixed as its even gray spectrum says. The color of each mineral is measured in the laboratory. Where it lies and how much there is of it is invented. For the likely look leave out --what-if.",
+   "dust": [
+    0.105,
+    0.114,
+    0.117
+   ],
+   "metal": {
+    "base": -0.08,
+    "regions": [
+     [
+      37,
+      303,
+      30,
+      0.22
+     ],
+     [
+      -46,
+      30,
+      28,
+      0.22
+     ],
+     [
+      -46,
+      125,
+      20,
+      0.18
+     ],
+     [
+      -45,
+      270,
+      30,
+      0.18
+     ]
+    ],
+    "reflects": [
+     0.53,
+     0.51,
+     0.49
+    ],
+    "rough": 0.36,
+    "crust": 0.15,
+    "film": {
+     "oxide": "magnetite",
+     "least": 12,
+     "nm": 66
+    },
+    "soft": 0.5
+   },
+   "compounds": [
+    {
+     "mineral": "enstatite",
+     "base": 0.2,
+     "most": 0.35,
+     "scale_km": 22,
+     "steep": 0.25,
+     "soft": 0.5,
+     "fresh": 0.35
+    },
+    {
+     "mineral": "troilite",
+     "base": 0.36,
+     "most": 0.85,
+     "scale_km": 45,
+     "dark": 1.5
+    },
+    {
+     "mineral": "heated-troilite",
+     "base": 0.12,
+     "most": 0.8,
+     "scale_km": 20,
+     "fresh": 0.45,
+     "dark": 0.8,
+     "soft": 0.5
+    },
+    {
+     "mineral": "goethite",
+     "base": 0.29,
+     "most": 0.7,
+     "scale_km": 18,
+     "fresh": -0.45,
+     "soft": 0.7,
+     "steep": -0.35
+    }
+   ],
+   "assumptions": [
+    "Speculative: the compounds lie in separate patches, a quarter of the ground iron sulfide, 5 percent sulfide baked by impacts, 3 percent rust, 2 percent pale pyroxene and 3 percent bare metal. All places and shares are invented. Psyche's spectrum changes only a little as it turns, so patches this large and pure are unlikely",
+    "Together the compounds and the dust between them have Psyche's measured brightness and color. For that the dust is drawn a little more neutral than usual",
+    "Iron sulfide (troilite) lies mostly where the measured map is darker. Troilite and pentlandite are among the best matches to Psyche's spectrum",
+    "Rust, FeO(OH), is one reading of the hydroxyl that the Webb telescope found. The amount drawn holds as much hydrogen as was estimated for Psyche, 250 to 400 parts per million. The water could have come with impactors",
+    "Straw, purple and blue on bare iron are films of magnetite 10 to 70 nanometers thick, as on tempered steel. Nobody has seen them on an asteroid. A film of 50 nanometers needs only 0.07 grams of oxygen for each square meter, but in dry vacuum impacts tend to remove oxygen instead. This is the boldest guess in the picture",
+    "Mineral powders are drawn as bright as in the laboratory at 30 degrees from the light, corrected with Psyche's own light law. Grain size and weathering in space could darken or redden them",
+    "Left out: oldhamite and iron phosphide, for lack of an open color measurement, and green olivine, which the spectra do not show"
+   ],
+   "sources": [
+    "Compounds that match Psyche's spectrum: Dibb et al. 2023, https://pmc.ncbi.nlm.nih.gov/articles/PMC10078513",
+    "Hydroxyl on Psyche, and rust as one reading: Jarmak et al. 2024, https://arxiv.org/abs/2407.12162",
+    "Colors of minerals: NASA RELAB Spectral Library, spectra c1mb06, ccea01, c1go01 and s1lm04, https://pds-geosciences.wustl.edu/speclib/urn-nasa-pds-relab/",
+    "Films on iron, computed from the refractive indices of iron (Johnson and Christy 1974) and magnetite (Querry 1985), from the public refractiveindex.info database",
+    "Impacts in vacuum take oxygen out of magnetite, seen on asteroid Ryugu: Kimura et al. 2024, https://doi.org/10.1038/s41467-024-47798-0"
+   ]
   }
  }
 }

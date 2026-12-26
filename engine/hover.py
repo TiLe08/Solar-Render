@@ -22,7 +22,7 @@ from engine import imaging, rubble
 from observations import atlas, ephemeris, orbits, relief, shape
 
 ROOT = Path(__file__).resolve().parents[1]
-KEYS = {'hover', 'utc', 'tilt', 'turn', 'zoom', 'beside', 'side', 'share', 'width', 'height', 'spp', 'stops', 'seed', 'hfov', 'away_km', 'at', 'altitude_km', 'lens', 'roll', 'what_if'}
+KEYS = {'hover', 'utc', 'tilt', 'turn', 'zoom', 'beside', 'side', 'share', 'width', 'height', 'spp', 'stops', 'seed', 'hfov', 'away_km', 'at', 'altitude_km', 'lens', 'roll', 'what_if', 'stretch'}
 FMT = '%Y-%m-%dT%H:%MZ'
 
 
@@ -48,7 +48,9 @@ def variant(d, name):
     if name not in known:
         raise ValueError(f"{d['name']} has no what-if called {name}. Known: "+(' '.join(known) or 'none'))
     w = known[name]
-    s = dict(d['shape'], relief={**d['shape']['relief'], **w['relief']}, metal=w['metal'])
+    s = dict(d['shape'], relief={**d['shape']['relief'], **w.get('relief', {})}, **{k: w[k] for k in ('metal', 'compounds') if k in w})
+    if 'dust' in w:  # What lies between the compounds, so that all of them together keep the measured color.
+        d = dict(d, disk=dict(d['disk'], color=w['dust']))
     return dict(d, shape=s, assumptions=w['assumptions'], speculation=w)
 
 
@@ -150,6 +152,8 @@ def low(p, d, axes, online):
 def resolve(p, online=False):
     if set(p)-KEYS:
         raise ValueError(f'Unknown hover settings {sorted(set(p)-KEYS)}. Known: '+' '.join(sorted(KEYS)))
+    if not 1 <= p.get('stretch', 1) <= 10:
+        raise ValueError('stretch makes colors 1 to 10 times stronger')
     d = body(p['hover'])
     if 'what_if' in p:
         variant(d, p['what_if'])
@@ -209,6 +213,7 @@ def resolve(p, online=False):
 def summary(q):
     seen = ', '.join(f"{b['name']} {b['distance_km']:.4g} km away" for b in q['bodies'] if b['in_frame'])
     told = f"SPECULATIVE, what if {q['what_if']} | " if 'what_if' in q else ''
+    told += stretched(q)+' | ' if q.get('stretch', 1) > 1 else ''
     return f"{told}{q['utc']} | camera in space | phase {q['bodies'][0]['phase_deg']:.0f} deg | {seen}"
 
 
@@ -225,7 +230,7 @@ def build(work, name='hover'):
 
 def law(b):
     m = b['shape'].get('metal')
-    return _dust(b)+([*m['reflects'], m['rough']] if m else [0]*4)
+    return _dust(b)+([m['rough']] if m else [0])
 
 
 def _dust(b):
@@ -241,8 +246,12 @@ def cast(q):
     return bodies
 
 
+def stretched(q):
+    return f"Colors made {q['stretch']:g} times stronger"
+
+
 def label(rgb, text):
-    """Words in the lower left corner, so that a speculative picture stays marked when it is passed on."""
+    """Words in the lower left corner, so that a speculative or recolored picture stays marked when it is passed on."""
     im = Image.fromarray(rgb)
     size = max(9, round(im.width/95))
     ImageDraw.Draw(im).text((1.6*size, im.height-1.4*size), text, fill=(205, 205, 205), font=ImageFont.load_default(size), anchor='ls')
@@ -257,7 +266,7 @@ def draw(q, out, quality, online=False):
     bodies = cast(q)
     at, axes, _ = places(e, bodies, et)
     pixel = 2*tan(radians(q['hfov']/2))/q['width']
-    meshes, skins, sources = [], [], []
+    meshes, skins, tints, sources = [], [], [], []
     for i, (b, row) in enumerate(zip(bodies, q['bodies'])):
         # A body outside the frame still throws shadows and light, so a coarse copy will do.
         near = max(row['distance_km']-reach(b, online)[0], .02*row['distance_km'])
@@ -283,6 +292,13 @@ def draw(q, out, quality, online=False):
             rows[:len(t), 9:12] *= relief.skin(b, edge, online, view)[:, None]
         if tone is not None:
             rows[len(t):, 9:12] *= tone[:, None]
+        if 'compounds' in b['shape']:
+            more, shares = relief.painted(b, v[t].mean(1), relief.mesh(b, edge, online, view)[2][t].mean(1))
+            rows[:len(t), 9:12] *= more
+            source = dict(source, compounds=shares)
+        tint = np.tile(np.array(b['shape'].get('metal', {}).get('reflects', [0]*3), 'f'), (len(f), 1))
+        if 'film' in b['shape'].get('metal', {}):
+            tint[:len(t)] = relief.tarnish(b, v[t].mean(1), relief.mesh(b, edge, online, view)[2][t, 0].mean(1))
         skin = np.zeros((len(f), 16), 'f')
         skin[:, :9] = corner.reshape(-1, 9)
         skin[:, 15] = -1
@@ -292,14 +308,16 @@ def draw(q, out, quality, online=False):
             source = dict(source, bare_metal_share=float(share[t[:, 0]].mean()))
         meshes.append(rows)
         skins.append(skin)
+        tints.append(tint)
         sources.append(dict(name=b['name'], triangles=len(f), credit=b['shape']['credit'], **source))
     with tempfile.TemporaryDirectory() as t:
-        with open(t+'/mesh', 'wb') as f, open(t+'/skin', 'wb') as g:
-            for a, b in zip(meshes, skins):
+        with open(t+'/mesh', 'wb') as f, open(t+'/skin', 'wb') as g, open(t+'/tint', 'wb') as h:
+            for a, b, c in zip(meshes, skins, tints):
                 a.tofile(f)
                 b.tofile(g)
+                c.tofile(h)
         count = sum(map(len, meshes))
-        del meshes, skins
+        del meshes, skins, tints
         shiny = any('metal' in b['shape'] for b in bodies)  # Glints and what they light need more rays.
         spp = q.get('spp', (64 if shiny else 25) if quality == 'final' else 4)
         values = [q['width'], q['height'], spp, q.get('seed', 1), pixel, *(x for a in q['axes'] for x in a), *q['sun'], atan(.00465047/q['sun_au']), len(bodies), count, *(x for b in bodies for x in law(b))]
@@ -310,9 +328,14 @@ def draw(q, out, quality, online=False):
         raise ValueError('Nothing in the frame is lit. Choose another time or side')
     # Expose for the sunlit ground, as a camera would. The sky then stays black, as in photographs of asteroids.
     exposure = .56/float(np.percentile(light[light > .2*light.max()], 95))*2**q.get('stops', 0)
+    if q.get('stretch', 1) > 1:
+        gray = (a@[.2126, .7152, .0722])[..., None]
+        a = np.maximum(0, gray+(a-gray)*q['stretch'])
     rgb = imaging.develop(a*exposure, q.get('seed', 1))
-    if 'what_if' in q:
-        rgb = label(rgb, bodies[0]['speculation']['label'])
+    words = [bodies[0]['speculation']['label']] if 'what_if' in q else []
+    words += [stretched(q)+'.'] if q.get('stretch', 1) > 1 else []
+    if words:
+        rgb = label(rgb, ' '.join(words))
     info = PngImagePlugin.PngInfo()
     info.add(b'sRGB', b'\x00')
     info.add_text('Description', ('SPECULATIVE. ' if 'what_if' in q else '')+'Scientific visualization / modeled appearance. See paired JSON for evidence and assumptions.')
@@ -325,6 +348,7 @@ def notes(q, meta, report, repeat):
     bodies = cast(q)
     real, model, sources = evidence(bodies, q['utc'])
     odd = ['**This picture is speculative. '+bodies[0]['speculation']['says']+'**', ''] if 'what_if' in q else []
+    odd += ['**'+stretched(q)+' than the eye would see. Brightness is untouched.**', ''] if q.get('stretch', 1) > 1 else []
     lines = [f"# {bodies[0]['name']} from space, {q['utc']}", '', *odd, report['summary'], '', '## Measured', '', *real, '', '## Modeled or assumed', '', *model,
              '- Where the camera floats, its lens and exposure. No spacecraft has been there' if 'visit' in bodies[0] and not bodies[0].get('visited') else '- Where the camera floats, its lens and exposure', '',
              '## Sources', '', *sources, '', '## Again', '', f'`{repeat}`', '']
