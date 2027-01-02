@@ -3,12 +3,12 @@
  "mist": true,
  "title": "The mineral haze of HAT-P-7 b at the edge of day",
  "lat": 45,
- "east": -84,
- "eye_bar": 0.0002,
+ "east": -82,
+ "eye_bar": 0.0045,
  "camera": {
-  "az": 105,
-  "el": -1.2,
-  "hfov": 68
+  "az": 112,
+  "el": 0,
+  "hfov": 78
  },
- "span": 60
+ "span": 140
 }

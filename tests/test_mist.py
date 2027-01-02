@@ -1,5 +1,6 @@
 """The light tracer for mineral haze against cases with a known answer."""
 import copy
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -51,6 +52,28 @@ class Mist(unittest.TestCase):
         self.assertAlmostEqual(float(n[5].real), 1.77, delta=.01)
         _, dark, _, _ = mist.grains(1., 1.5, (('iron', 1),))
         self.assertLess(dark.max(), .8)
+
+    def test_quiet(self):
+        # Grain goes, relief known to the guide stays, and light is neither made nor lost.
+        rng = np.random.default_rng(3)
+        row = np.arange(90)[:, None]*np.ones(160)
+        ground = (row > 40).astype(float)
+        light = ground*(1+.5*np.sin(row*.9))
+        true = (.3+.5*light)[..., None]*np.ones(3)
+        noisy = true*rng.gamma(1/2., 2., (90, 160, 3))
+        out = mist.quiet(noisy, true**2*2, np.stack([light, ground], -1))
+        np.testing.assert_allclose(out.mean((0, 1)), noisy.mean((0, 1)), rtol=.03)
+        lower = slice(50, 85)
+        self.assertLess(np.std((out-true)[lower]), .15*np.std((noisy-true)[lower]))
+        crest = out[lower].mean((1, 2))
+        self.assertGreater(np.ptp(crest), .8*np.ptp(true[lower].mean((1, 2))))
+
+    def test_view_is_open(self):
+        # The upper haze must not hide the clouds below the camera, and the camera stands above them.
+        q = json.loads((ROOT/'library/expeditions/corundum-haze.json').read_text())
+        _, facts = mist.state(self.m)
+        self.assertLess(q['eye_bar'], facts['one_bar'])
+        self.assertLess(facts['tau_at'](q['eye_bar']), .1)
 
     def test_bad_input(self):
         with self.assertRaises(ValueError):

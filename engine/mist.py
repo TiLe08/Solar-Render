@@ -119,7 +119,7 @@ def build():
     if not exe.exists():
         exe.parent.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=exe.parent) as d:
-            subprocess.run(['g++', '-std=c++20', '-O3', '-ffast-math', '-fopenmp', str(f), '-o', d+'/mist'], check=True)
+            subprocess.run(['g++', '-std=c++20', '-O3', '-march=x86-64-v3', '-ffast-math', '-fopenmp', str(f), '-o', d+'/mist'], check=True)
             os.replace(d+'/mist', exe)
     return exe
 
@@ -141,6 +141,8 @@ def state(m):
     he = 5.484e-14/a**4*(1+2.44e5/a**2)**2     # cm2, Chan and Dalgarno 1965
     cross = (.86*h2+.14*he)*1e-4
     lines.update(rayleigh=cross*p/(K*t), temperature=t, vapor=vapor(m, p, t), top=z[-1], radius=m['radius_m'])
+    # A few kilometers into the lower clouds no light is left. Denser than one grain in 2.5 km looks no different.
+    lines['silicate'] = np.minimum(lines['silicate'], 4e-4/lines['ext_si'].max())
     # Near the line centers nothing is seen through the vapor anyway. A cap of one grain depth, or 50 km in clear air, keeps the steps long.
     grain = lines['oxide']*lines['ext_ox'].min()+lines['silicate']*lines['ext_si'].min()
     lines['vapor'] = np.minimum(lines['vapor'], np.maximum(2e-5, grain))
@@ -188,7 +190,7 @@ def resolve(p):
     for k, (lo, hi) in dict(az=(-360, 360), el=(-89, 89), hfov=(1, 120)).items():
         if not lo <= q['camera'][k] <= hi:
             raise ValueError(f'{k} is a number from {lo} to {hi}')
-    q.setdefault('spp', dict(preview=24, standard=40, final=80)[q.get('quality', 'preview')])
+    q.setdefault('spp', dict(preview=24, standard=40, final=120)[q.get('quality', 'preview')])
     return q
 
 
@@ -197,7 +199,7 @@ def draw(q, out, quality='preview'):
     m, _ = world(q['flight'])
     w, h = q.get('width', 960), q.get('height', 540)
     pic, var, star, facts = trace(m, sun(q['lat'], q['east']), q['camera'], w, h, q['spp'], q['eye_bar'], q['seed'])
-    smooth = quiet(pic, var)
+    smooth = quiet(pic, var, facts['guide'])
     if not np.all(np.isfinite(smooth+star)):
         raise ValueError('Nonfinite radiance in the mist')
     Image.fromarray(develop(smooth+star, q['span'], q['seed'])).save(out)
@@ -207,7 +209,7 @@ def draw(q, out, quality='preview'):
     return dict(mist=True, sun=q['sun'], stellar_diameter_deg=2*float(np.degrees(asin(1/m['star_distance_radii']))), star_over_haze=round(float((star@EYE).max())/max(haze, 1e-12), 1),
                 heat_share_of_light=float(f"{planck(hot)/max(haze, 1e-12):.2g}"), paths=w*h*q['spp'], seed=q['seed'], sources=m['sources'], assumptions=m['assumptions'],
                 eye_height_km=round(facts['height'](q['eye_bar'])/1000), cloud_top_bar=round(facts['one_bar'], 4), scale_height_km=round(facts['scale_height_km']), oxides=facts['oxides'], silicates=facts['silicates'],
-                eye_above_cloud_km=round((facts['height'](q['eye_bar'])-facts['height'](facts['one_bar']))/1000), light_lost_overhead=round(1-float(np.exp(-facts['tau_at'](q['eye_bar']))), 4))
+                eye_above_cloud_km=round((facts['height'](q['eye_bar'])-facts['height'](facts['one_bar']))/1000), horizon_km=round(sqrt(2*m['radius_m']*max(0, facts['height'](q['eye_bar'])-facts['height'](facts['one_bar'])))/1000), light_lost_overhead=round(1-float(np.exp(-facts['tau_at'](q['eye_bar']))), 4))
 
 
 def summary(q):
@@ -219,52 +221,74 @@ def notes(q, meta, report, repeat):
     return '\n'.join([f"# {q.get('title') or 'Mineral haze'}", '', report['summary'], '', '## Sources', '', *[f'- {x}' for x in meta['sources']],
                       '- Refractive indices of the minerals: library/minerals.json, with a source for each', '', '## Computed', '',
                       f"- The star is {meta['stellar_diameter_deg']:.1f}° wide and {meta['star_over_haze']:g} times as bright as the haze in this view",
-                      f"- One scale height is {meta['scale_height_km']} km. The camera hangs {meta['eye_above_cloud_km']} km above the level where the view straight down fades, at {meta['cloud_top_bar']*1000:g} millibar",
+                      f"- One scale height is {meta['scale_height_km']} km. The camera hangs {meta['eye_above_cloud_km']} km above the level where the view straight down fades, at {meta['cloud_top_bar']*1000:g} millibar. A level horizon would be {meta['horizon_km']:,} km away",
                       f"- Grains of the upper haze scatter {meta['oxides']['scattered'][5]:.2%} of the light they catch, grains of the layer below {meta['silicates']['scattered'][5]:.0%} (Mie theory)",
                       f"- The heat of the grains adds about {100*meta['heat_share_of_light']:.2g}% to the light of the haze",
-                      f"- {meta['paths']:,} light paths with any number of scatterings, in {NW} wavelengths, around a round planet. Grain was filtered out of the scattered light, not out of the star", '',
+                      f"- {meta['paths']:,} light paths with any number of scatterings, in {NW} wavelengths, around a round planet. Grain was filtered out of the scattered light with a guide that knows where crests and shadows lie, not out of the star", '',
                       '## Assumed', '', *[f'- {x}' for x in meta['assumptions']],
                       '- Brightness runs through one logarithmic curve for the whole picture. To an eye or a normal camera the star would burn out', '- No picture of this place exists', '', '## Again', '', f'`{repeat}`', ''])
 
 
 def trace(m, direction, camera, width, height, spp, eye_bar, seed=84):
     lines, facts = state(m)
-    lines.update(width=width, height=height, spp=spp, seed=seed, eye=facts['height'](eye_bar), star=direction, star_k=m['star_k'], star_radius=asin(1/m['star_distance_radii']),
-                 limb1=m['limb'][0], limb2=m['limb'][1], angles=aerosol.ANGLES, color=color(), waves=m['waves'], patchy=m['patchy'], wind_from=m['wind_from'], **camera)
+    lines.update(width=width, height=height, spp=spp, seed=seed, eye=facts['height'](eye_bar), deck=facts['height'](sqrt(np.prod(m['silicates']['from_bar']))), star=direction, star_k=m['star_k'], star_radius=asin(1/m['star_distance_radii']),
+                 limb1=m['limb'][0], limb2=m['limb'][1], angles=aerosol.ANGLES, color=color(), waves=m['waves'], billows=m['billows'], sheet_m=m['sheet_m'], patchy=m['patchy'], wind_from=m['wind_from'], **camera)
     text = '\n'.join(k+' '+' '.join(f'{float(x):.9g}' for x in np.ravel(v)) for k, v in lines.items())
     raw = subprocess.run([str(build())], input=text.encode(), check=True, stdout=subprocess.PIPE).stdout
-    pic = np.frombuffer(raw, 'f4').reshape(height, width, 9)
-    return pic[..., :3], pic[..., 3:6], pic[..., 6:], facts
+    pic = np.frombuffer(raw, 'f4').reshape(height, width, 11)
+    facts['guide'] = pic[..., 9:]
+    return pic[..., :3], pic[..., 3:6], pic[..., 6:9], facts
 
 
 EYE = np.array([.2126, .7152, .0722])
 
 
-def quiet(pic, var):
-    """Take the grain of counted light paths out of a smooth haze, which has no edges once the star is left out.
+def quiet(pic, var, guide, size=None):
+    """Take the grain of counted light paths out of the scattered light.
 
-    Each pixel gets the widest blur that still agrees with the narrower ones within their noise (Lepski's rule).
+    Around each pixel the light is fitted to a slope up and across the picture and to the guide of mist.cpp, which knows crests,
+    shadows and the edge of the lower clouds without any noise. So relief survives, and only what nothing explains is smoothed.
     """
     from scipy.ndimage import gaussian_filter, median_filter
+    h, w = pic.shape[:2]
+    size = size or max(2., w/400)
     x = pic.astype(float)
-    y = x@EYE
-    x *= np.minimum(1, 4*median_filter(y, 5)/np.maximum(y, 1e-12))[..., None]  # Single paths that hit it lucky.
-    v = gaussian_filter(var@EYE**2, 6)
-    sizes = [1, 1.5, 2.2, 3.2, 4.6, 6.6, 9.5, 13.5, 19]
-    blurs = [np.stack([gaussian_filter(x[..., c], s) for c in range(3)], -1) for s in sizes]
-    light = [b@EYE for b in blurs]
-    noise = [np.sqrt(v/(4*np.pi*s*s)) for s in sizes]
-    level, going = np.zeros(y.shape), np.ones(y.shape, bool)
-    for k in range(1, len(sizes)):
-        for j in range(k):
-            going &= np.abs(light[k]-light[j]) < 1.6*noise[j]+.002*light[j]
-        level[going] = k
-    level = gaussian_filter(level, 7)
-    low = np.minimum(level.astype(int), len(sizes)-2)
-    part = (level-low)[..., None]
-    at = np.arange(y.shape[0])[:, None], np.arange(y.shape[1])[None]
-    b = np.stack(blurs)
-    return b[low, at[0], at[1]]*(1-part)+b[low+1, at[0], at[1]]*part
+    for c in range(3):  # Single paths that hit it lucky. What they bring above their neighbors is spread widely, not lost.
+        x[..., c] = np.minimum(x[..., c], median_filter(x[..., c], 7)+2.5*np.sqrt(gaussian_filter(median_filter(var[..., c].astype(float), 5), 3)))
+    lucky, ground = pic-x, guide[..., 1].astype(float)
+    light = guide[..., 0]/max(1e-12, float(guide[..., 0].max()))
+    row, col = np.mgrid[:h, :w]/size
+    f = np.stack([light, np.sqrt(light), guide[..., 1].astype(float)], -1)
+
+    def blur(a, s=size):
+        return gaussian_filter(a, s)
+    n = f.shape[-1]+2
+    mean = [blur(f[..., i]) for i in range(n-2)]
+    edge = [blur(row), blur(col)]
+    parts = [*(f[..., i] for i in range(n-2)), row, col]
+    mid = [*mean, *edge]
+    gram, goal = np.zeros((h, w, n, n)), np.zeros((h, w, n, 3))
+    flat = [blur(x[..., c]) for c in range(3)]
+    for i in range(n):
+        for j in range(i, n):
+            gram[..., i, j] = gram[..., j, i] = blur(parts[i]*parts[j])-mid[i]*mid[j]
+        for c in range(3):
+            goal[..., i, c] = blur(parts[i]*x[..., c])-mid[i]*flat[c]
+    gram += np.eye(n)*np.array([2e-5]*(n-2)+[2e-2]*2)
+    fit = np.linalg.solve(gram, goal)
+    off = np.stack([parts[i]-mid[i] for i in range(n)], -1)
+    out = np.stack(flat, -1)+np.einsum('hwi,hwic->hwc', off, fit)
+    # Over the horizon there are only flat sheets of haze. They vary upward, hardly sideways.
+    air = 1-guide[..., 1].astype(float)
+    wide = (1.5*size, 9*size)
+    sky = np.stack([gaussian_filter(x[..., c]*air, wide) for c in range(3)], -1)/np.maximum(gaussian_filter(air, wide), 1e-6)[..., None]
+    out = np.maximum(0, out*(1-air[..., None])+sky*air[..., None])
+    for part in (ground, 1-ground):
+        near = gaussian_filter(part, 8*size)
+        out += part[..., None]*np.stack([gaussian_filter(lucky[..., c]*part, 8*size) for c in range(3)], -1)/np.maximum(near, 1e-3)[..., None]
+    # Few wavelengths share a path, so color is grainier than brightness. It also changes slower across the picture.
+    hue = [gaussian_filter(a, (3*size, 3*size, 0)[:a.ndim]) for a in (out, out@EYE)]
+    return hue[0]/np.maximum(hue[1], 1e-30)[..., None]*(out@EYE)[..., None]
 
 
 def develop(light, span=60., seed=84, glare=.006):
