@@ -520,6 +520,7 @@ library/clouds/nimbostratus.json
 library/clouds/quartz-deck.json
 library/clouds/quartz-towers.json
 library/clouds/quartz-veil.json
+library/clouds/sapphire-front.json
 library/clouds/saturn-billows.json
 library/clouds/saturn-deck.json
 library/clouds/saturn-haze.json
@@ -543,6 +544,7 @@ library/exomoons/scenes/ember-shore.json
 library/exomoons/scenes/ember-sunrise.json
 library/exomoons/scenes/ember-sunset.json
 library/expeditions/glass-current.json
+library/expeditions/ruby-and-sapphire.json
 library/expeditions/zeel.json
 library/gases/hot-sodium.json
 library/gases/methane.json

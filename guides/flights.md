@@ -21,11 +21,12 @@ python solar.py jupiter --file bodies/jupiter/scenes/lightning.json --online    
 
 On four cores a preview takes half a minute to a minute, a final 2 to 8 minutes.
 
-## Three offline flights
+## Four offline flights
 
 | Command | Camera and physical assumptions |
 |---|---|
 | `python solar.py ruby-storm` | On the dayside of HAT-P-7 b, 55° north and 82° west of the substellar meridian. A large star illuminates mineral clouds from just above the horizon. |
+| `python solar.py ruby-and-sapphire` | The same place, looking past the star at two storms. The blue one imagines traces of iron and titanium. |
 | `python solar.py glass-current` | Looking down through the cloud tops of HD 189733 b. [JWST spectroscopy](https://arxiv.org/abs/2409.11395) favors small silica particles high in the dayside atmosphere. These cloud streets, their scale and their lighting are a reconstruction. |
 | `python solar.py ring-break` | From 18° south on Saturn, above the haze. For this undated scene the Sun is 8° above the horizon at an assumed 9.55 au. The radial divisions follow the planet file. The fine ringlets are procedural. |
 
@@ -40,6 +41,10 @@ The optional `light_distance_au` field accompanies a manually chosen Solar Syste
 The [world file](../library/worlds/hat-p-7.json) supplies gas temperature, viscosity, molar mass, particle density, fall depth and wind relative to the moving storm. At the cloud base the solver balances buoyancy-corrected weight against Schiller–Naumann sphere drag and rejects Reynolds numbers of 800 or more. It holds that speed constant with depth. For a nominal 218 km fall this gives about 42 m/s and 87 minutes. Strong horizontal wind moving the whole storm does not count toward local drift. The lower half of the 3D cloud supplies the fall streaks in proportion to the square root of its optical depth. A fading density approximates evaporation.
 
 The thermal profile prescribes 2250 K at one bar, falling by 162 K per pressure scale height to a floor of 1320 K. A 12-band Planck calculation estimates emission from the deep boundary and absorbing cloud material. The lapse rate, cloud opacity, vertical extent, sodium column and visible tint are choices for this scene. The calculation omits gas line emission, heat transport and time-dependent microphysics.
+
+Several storms may stand in one scene, each with its own curtain of grains. All need `at` and the same `base_bar`. `alumina-front` is red, `sapphire-front` blue.
+
+The gem colors are those of stones at room temperature. At the assumed 1770 K pure corundum is solid (it melts near 2330 K), so the rain is grit, not drops. Alumina with much chromium turns from red to gray-green [at a few hundred °C](https://pmc.ncbi.nlm.nih.gov/articles/PMC5459022), so real hot grains may not look like gems at all.
 
 ## Where to put the camera
 

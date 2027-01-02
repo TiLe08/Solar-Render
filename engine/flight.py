@@ -221,8 +221,10 @@ def resolve(p, online=False):
     if 'condensate' in d:
         storms = [c for c in q['weather'].get('clouds', []) if skies.kind(c['type'])['form']=='storm']
         if storms:
-            if len(storms)!=1 or 'at' not in storms[0]:
-                raise ValueError('A grain curtain needs one storm at a known position')
+            if any('at' not in c for c in storms):
+                raise ValueError('A grain curtain needs every storm at a known position')
+            if len({c['base_m'] for c in storms})!=1:
+                raise ValueError('Storms with grain curtains need the same base_bar')
             level = storms[0]['base_m']
             if level < d['condensate']['depth_m']:
                 raise ValueError('Grain curtain extends below the modeled atmosphere')

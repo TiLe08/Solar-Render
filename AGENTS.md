@@ -35,7 +35,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | Storms, lightning, rain, snow, fog, special clouds, rings around the Sun, the sky of Mars | `--weather NAME` or `weather` in a scene file, see [guides/weather.md](guides/weather.md) |
 | To know when and where a target is well placed | `scout BODY --look TARGET --utc START --days 30 --online` |
 | A lander or rover in the scene | `--model NAME` stands it in front of the camera. `--model NAME,EAST,NORTH,HEADING` puts it where you say |
-| Hypothetical corundum rain, silicate clouds, Saturn’s rings or an invented bipolar nebula | `ruby-storm`, `glass-current`, `ring-break` or `indigo-hourglass`. Keep the assumptions in the caption. |
+| Hypothetical corundum rain, silicate clouds, Saturn’s rings or an invented bipolar nebula | `ruby-storm`, `ruby-and-sapphire`, `glass-current`, `ring-break` or `indigo-hourglass`. Keep the assumptions in the caption. |
 | Mountains on an invented world, more or fewer stones, sand ripples | `--save job.json`, then change `surface` as [guides/ground-scenes.md](guides/ground-scenes.md) lists |
 | Another direction or lens | `--lens AZIMUTH ELEVATION FIELD` |
 | To fly among the clouds of Jupiter, Saturn, Uranus, Neptune or a hot Jupiter | `jupiter --altitude KM`, also `--at`, `--utc`, `--lens`, `--weather`, and `--real-light` for the true brightness, see [guides/flights.md](guides/flights.md) |

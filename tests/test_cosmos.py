@@ -38,6 +38,16 @@ class Cosmos(unittest.TestCase):
         clear = flight.resolve(dict(flight='hat-p-7-b', weather='clear'))
         self.assertNotIn('settling', clear)
 
+    def test_several_storms(self):
+        q = shot('ruby-and-sapphire')
+        storms = [c for c in q['weather']['clouds'] if c['type'] in ('alumina-front', 'sapphire-front')]
+        self.assertEqual(len(storms), 2)
+        self.assertAlmostEqual(q['settling']['base_bar'], .06)
+        for change in (dict(base_bar=.07), dict(at=None)):  # Another height, or left to chance.
+            odd = {k: v for k, v in {'type': 'sapphire-front', 'at': [10, 700], 'base_bar': .06, **change}.items() if v is not None}
+            with self.assertRaises(ValueError):
+                flight.resolve(dict(flight='hat-p-7-b', weather=dict(clouds=[dict(type='alumina-front', at=[150, 700], base_bar=.06), odd])))
+
     def test_projected_disk(self):
         cam = dict(az=0, el=0, hfov=60)
         # Integrate radiance times cos(theta) dOmega onto a normal card.
