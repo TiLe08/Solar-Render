@@ -249,19 +249,45 @@ def aim(p, lat, east, seed=1):
     return dict(az=round(float((np.argmax(seen)+.5)*360/DOME[0]), 1), el=24., hfov=88.)
 
 
+def expose(curves, seconds, time=0.):
+    """Integrate a traveling fold and eastward convection in magnetic km.
+
+    Emission and projection are linear in precipitation. Deposit the samples
+    together so there is still just one FFT blur per sheet and one ray pass.
+    Typical speeds are invented, independent of the chosen Kp.
+    """
+    if not (0 <= seconds <= 120 and np.isfinite(time)):
+        raise ValueError('Use 0 to 120 seconds and a finite time')
+    if not seconds and not time:
+        return curves
+    n = min(64, max(1, int(np.ceil(seconds*2))))
+    t = time+seconds*((np.arange(n)+.5)/n-.5)
+    moving = []
+    for k, s in enumerate(curves):
+        x, y = s['x'], s['y']
+        phase = .07*x+1.6*k
+        def drift(dt):
+            return 3*np.sin(phase+.24*dt)+.6*np.sin(4*phase-.65*dt)
+        moving.append(dict(s, x=np.concatenate([x+(.52+.06*k)*dt for dt in t]),
+                           y=np.concatenate([y+drift(dt)-drift(0) for dt in t]),
+                           hard=np.tile(s['hard'], n), soft=np.tile(s['soft'], n),
+                           w=np.tile(s['w']/n, n)))
+    return moving
+
+
 @lru_cache(4)
-def charts(text, lat, east, seed, n):
+def charts(text, lat, east, seed, n, seconds=0., time=0.):
     """Maps of the precipitation, fine near the camera and coarse far away."""
     p = json.loads(text)
-    curves = sheets(p, field(lat, east)[0], seed)
+    curves = expose(sheets(p, field(lat, east)[0], seed), seconds, time)
     return [(n, half, chart(curves, half, n, p.get('veil', 0), seed)) for half in (210., 1500.)]
 
 
-def paint(p, lat, east, cam, w, h, eye_km=0., seed=1, spp=2):
+def paint(p, lat, east, cam, w, h, eye_km=0., seed=1, spp=2, seconds=0., time=0., grid=None):
     """Light per pixel (h, w, 3), and a coarse map of the whole sky (64, 128, 3)."""
     p = check(p)
     mlat, az, dip = field(lat, east)
-    grids = charts(json.dumps(p, sort_keys=True), lat, east, seed, 4096 if w >= 1000 else 2048)
+    grids = charts(json.dumps(p, sort_keys=True), lat, east, seed, grid or (4096 if w >= 1000 else 2048), seconds, time)
     energy = float(np.average([s['energy_kev'] for s in p['sheets']], weights=[s['flux']+1e-9 for s in p['sheets']]))
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)

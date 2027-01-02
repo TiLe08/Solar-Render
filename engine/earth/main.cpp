@@ -25,6 +25,9 @@ Noise noise;land::Ground ground;air::Air atmosphere;clouds::Sky deck;low::Air da
 // Plants of another world: color of the leaves, of light that shines through them, shine of their skin, and what they shed.
 struct {bool on=false;V color,glow,litter;float gloss=0;} alien;
 vector<air::Source> sources;
+#include "reach.hpp"
+Reach reach;Jet jet;
+bool redTurf=false;
 int W,H,spp;float px,far_=0;uint32_t seed;V eye;float wind=4;V blow{0,1,0};float glassy=1;
 constexpr int ROCKS=4,TUFTS=4,CONIFERS=3,BROAD=3,SHRUBS=3,SCRUB=5;
 struct Wave{float kx,ky,phase,slope,length;};vector<Wave> waves;float slopes=0;
@@ -187,9 +190,16 @@ bool look(V o,V d,float far,Seen &s,bool detail){
  s.t=g;s.kind=4;V p=o+d*g;float foot=max(.0008f,g*px*.6f);
  Mix m=ground.cover(p.x,p.y);V c=ground.color(p.x,p.y);
  s.albedo=c;s.snow=ground.snowy(c);
- if(ground.isWater(p.x,p.y,m,c)&&(ground.shore.on()||ground.normal(p.x,p.y,6).z>.998f)){ // A bank that the map calls water is no mirror.
+ if(ground.isWater(p.x,p.y,m,c)&&(ground.shore.on()||redTurf||ground.normal(p.x,p.y,6).z>.998f)){ // A bank that the map calls water is no mirror.
    if(float w;ground.wild(p.x,p.y,w)){surfAt(p,d,foot,s);return true;}
-   s.water=true;s.normal=waveSlope(p.x,p.y,max(foot/max(.02f,-d.z)*.5f,foot),s.rest);s.normal=V{-s.normal.x,-s.normal.y,1}.unit();
+   s.water=true;s.normal=waveSlope(p.x,p.y,max(foot/max(.02f,-d.z)*.5f,foot),s.rest);if(!reach.section.empty())reach.riffles(p,foot,s.normal,s.rest,s.foam,s.albedo);
+   if(jet.speed>0){
+     V delta=p-jet.base;float radius=hypot(delta.x,delta.y);
+     float phase=radius*6.8f+.44f*noise.fractal(p.x,p.y,2);
+     s.normal+=delta*(.086f*cos(phase)*exp(-radius/7)/max(.1f,radius));
+     s.foam=step(2.7f,.28f,radius+.7f*noise.fractal(p.x*3,p.y*3,3));
+   }
+   s.normal=V{-s.normal.x,-s.normal.y,1}.unit();
    return true;
  }
  V n=ground.normal(p.x,p.y,foot);
@@ -227,7 +237,7 @@ bool look(V o,V d,float far,Seen &s,bool detail){
    float bare=sat(max(rock,hang)*(1-s.snow))*mix(.12f,1.f,step(.12f,.4f,slope));
    float stony=step(.10f,.38f,slope)*sat(1.2f*max(rock,1-m.forest-.5f*m.grass));
    if(float w;ground.wild(p.x,p.y,w)){float k=1-ground.shore.dune(p.x,p.y,w);bare*=k;stony*=k;} // Sand has no beds.
-   if(stony>0&&s.snow<.5f){
+   if(!redTurf&&stony>0&&s.snow<.5f){
      // From above a wall is a few pixels, often in shadow and lit by blue sky. Its rock has the hue of the sunlit ground around it.
      V m{};float all=0;for(int k=0;k<10;k++){float a=k*2.4f,q=40+16*k;V v=ground.color(p.x+q*cos(a),p.y+q*sin(a));float w=sq(luma(v)*max(0.f,1-v.z/max(.01f,v.x)))+1e-9f;m+=v*w;all+=w;}
      m=m*(1/all);c=mix(c,m*(mix(luma(m),luma(c),.4f*sat(luma(c)/max(.01f,luma(m))))/max(.01f,luma(m))),.85f*stony);
@@ -300,12 +310,14 @@ V shade(V o,V d,const Seen &s,Rng &r,const vector<float> &tau,bool primary){
    }
    if(primary&&!(alien.on&&s.t>6000)){
      Seen t;V from=p+V{0,0,bias+.02f};
-     if(look(from,q,60000,t,false)){
+     bool reflectedHit=look(from,q,60000,t,false);
+     if(reflectedHit){
       if(t.water)mirror=mirror*.07f;else{ // It meets the lake again right at the shore, below the dark bank.
        V lit{};for(size_t k=0;k<sources.size();k++)lit+=beamAt(p,sources[k],tau[k])*max(0.f,(t.kind==1?t.soft:t.normal).dot(sources[k].dir));
        V c=t.albedo*(lit*(t.kind==1?.6f:.8f)+dome.on(t.kind==1?t.soft:t.normal)*t.ao);
        float keep=exp(-t.t*(float(atmosphere.mie[5]+atmosphere.ray[5])));mirror=mix(dome.at({q.x,q.y,.02f}),c,keep);
      }}
+     if(jet.speed>0)mirror=jet.scatter(from,q,reflectedHit?t.t:60000,mirror,r());
    }
    if(s.foam>0){
      V white{},c2=V{.72f,.74f,.75f}*(.80f+.20f*s.foam),n=s.normal;
@@ -394,7 +406,7 @@ void plant(){
  Rng r{scramble(seed,5)};
  bool bare=num("leafless",0)>0;float needle=num("needle",.5),tallGrass=num("grass_height",.25),lushness=playa>.5f?0:num("grass",1),stones=num("stones",1),bed_share=num("stone_share",0);
  for(int i=0;i<ROCKS;i++)forest.meshes.push_back(plants::rock(scramble(seed,100+i),noise));
- for(int i=0;i<TUFTS;i++)forest.meshes.push_back(plants::tuft(scramble(seed,200+i),i<2?46:30,i<2?.7f:1.1f));
+ for(int i=0;i<TUFTS;i++)forest.meshes.push_back(plants::tuft(scramble(seed,200+i),i<2?46:30,i<2?.7f:1.1f,redTurf?min(.65f,.075f*wind):0.f));
  bool woods=conf.count("singles")||ground.data[1].cover.size();
  if(woods){
    for(int i=0;i<CONIFERS;i++)forest.meshes.push_back(plants::conifer(scramble(seed,300+i),burden));
@@ -403,10 +415,17 @@ void plant(){
  }
  int firstTree=ROCKS+TUFTS,firstBroad=firstTree+CONIFERS,firstShrub=firstBroad+BROAD;
  auto add=[&](float x,float y,float wide,float tall,int mesh,V tint,float sink=0){if(!grows(x,y))return;
-   float a=6.2832f*r(),z=ground.height(x,y);if(hypot(x,y)<600&&!ground.rest(x,y,z))return;forest.copies.push_back({{x,y,z-sink},tint,cos(a),sin(a),wide,tall,mesh});};
+   float a=6.2832f*r(),z=ground.height(x,y);
+   bool tuft=redTurf&&mesh>=ROCKS&&mesh<ROCKS+TUFTS;
+   if(tuft)a=atan2(blow.y,blow.x)+.48f*noise.fractal(x*.7f,y*.7f,2)+.09f*(a-3.14f);
+   if(hypot(x,y)<600&&!ground.rest(x,y,z))return;forest.copies.push_back({{x,y,z-sink},tint,cos(a),sin(a),wide,tall,mesh});
+   if(tuft){V n=ground.normal(x,y,.23f);auto &c=forest.copies.back();
+     c.gx=-n.x/max(.6f,n.z);c.gy=-n.y/max(.6f,n.z);}
+ };
  auto leafColor=[&](float x,float y,float boost){
    V c=ground.color(x,y);float l=luma(c),snow=ground.snowy(c);
    // Snow, roads and roofs in the pixel say nothing about the leaves.
+   if(redTurf)return c*(boost*(.74f+.54f*r()));
    float plain=max(step(.15f,.4f,snow),step(.62f,.85f,c.z/max(.01f,max(c.x,c.y))));c=mix(c,V{.045f,.062f,.034f},plain);l=luma(c);
    c=c*(boost*(.85f+.3f*r()));l=luma(c);float k=clamp(l,.05f,boost<1.8f?.28f:.15f)/max(.005f,l);c=c*k;
    return V{c.x*(.92f+.16f*r()),c.y,c.z*.80f};};
@@ -449,21 +468,24 @@ void plant(){
  ring(1.5f,260,2.1f,[&](float x,float y,float){
    Mix m=ground.cover(x,y);float p=(.55f*m.shrub+.06f*m.wet+.035f*m.forest+.012f*m.grass)*(.5f+noise.fractal(x*.05,y*.05,3));
    if(ground.winter>0)p*=.5f; // Low ones are buried.
-   if(r()>p||(ground.winter<=0&&ground.snowy(ground.color(x,y))>.4f))return;
+   if(redTurf||r()>p||(ground.winter<=0&&ground.snowy(ground.color(x,y))>.4f))return;
    float h=.3f+1.1f*sq(r())+.3f*m.shrub,w=h*(.6f+.5f*r());if(hypot(x,y)<w+1.2f)return;
    add(x,y,w,h/1.5f,firstShrub+int(r()*SHRUBS),leafColor(x,y,1.9f),.03f);});
  int shrubs=forest.copies.size()-trees;
  // Grass, thinned out and enlarged with distance.
+
  float edges[]={0,7,16,36,80,170},cells[]={.11f,.19f,.38f,.8f,1.7f};
  if(lushness>0)for(int k=0;k<5;k++)ring(max(.35f,edges[k]),edges[k+1],cells[k],[&](float x,float y,float){
    Mix m=ground.cover(x,y);V c=ground.color(x,y);float green=(c.y-c.x)/max(.01f,c.y+c.x);
    float p=.95f*(m.grass+m.wet)+.9f*m.crop+.35f*m.shrub+.55f*m.moss+.45f*m.forest+(.05f*m.bare+.6f*m.built)*step(-.02f,.05f,green);
-   p*=lushness*(1-max(ground.snowy(c),ground.winter))*step(-.20f,.02f,green+.02f)*(1-ground.snowfall);
+   p*=lushness*(1-max(ground.snowy(c),ground.winter))*(redTurf?1.f:step(-.20f,.02f,green+.02f))*(1-ground.snowfall);
    p*=sat(.95f+1.1f*noise.fractal(x*.5,y*.5,3)+.6f*noise.fractal(x*.05+4,y*.05,2));
    V nn=ground.normal(x,y,.5f);p*=step(.60f,.80f,nn.z);
    if(r()>p)return;
+   if(redTurf&&m.water>.05f)return;
    float h=tallGrass*(m.moss>.5f?.35f:m.forest>.5f?.7f:1.f)*(.55f+.6f*r()+.5f*max(0.f,noise(x*.3,y*.3))),wide=max(1.f,cells[k]/.13f)*(.8f+.5f*r());
-   V tint=leafColor(x,y,1.75f);float dead=r();if(dead<.22f)tint=mix(tint,V{1.25f,1.0f,.55f}*luma(tint)*1.35f,.8f);
+   if(redTurf)h*=.55f+.77f*sat(.45f+.83f*noise.fractal(x*.29f,y*.29f,3));
+   V tint=leafColor(x,y,1.75f);float dead=r();if(dead<.22f)tint=mix(tint,(redTurf?V{1.95f,.55f,.26f}:V{1.25f,1.0f,.55f})*luma(tint)*1.35f,.8f);
    add(x,y,wide,h/.3f,ROCKS+int(r()*TUFTS),tint);});
  // Dry stalks that still stand out of the snow.
  if(ground.winter>0)ring(1.8f,70,.55f,[&](float x,float y,float){
@@ -491,15 +513,17 @@ void plant(){
  // Stones by size class. Counts fall steeply with size.
  float size[]={1.7f,.7f,.3f,.12f,.05f},grid[]={11,3.9f,1.35f,.46f,.17f},to[]={420,170,60,22,7.5f};
  if(stones>0)for(int k=0;k<5;k++)ring(size[k]*1.2f+.4f,to[k],grid[k],[&](float x,float y,float){
-   Mix m=ground.cover(x,y);if(m.water>.4f)return;V c=ground.color(x,y);float snow=max({ground.snowy(c),ground.snowfall*.8f,ground.winter*step(.2f,.4f,luma(c))});
+   Mix m=ground.cover(x,y);bool boulder=m.water>.4f&&!reach.section.empty()&&size[k]>.4f&&reach.at(y).froude>.64f;
+   if(m.water>.4f&&!boulder)return;V c=ground.color(x,y);float snow=max({ground.snowy(c),ground.snowfall*.8f,ground.winter*step(.2f,.4f,luma(c))});
    V nn=ground.normal(x,y,3);float slope=sqrt(1-nn.z*nn.z)/max(.1f,nn.z);
    float cluster=sat(.35f+1.3f*noise.fractal(x*.07+3,y*.07,3));
-   if(bed_share>0&&size[k]<1.f)return; // The bed of real shapes has these.
+   if(bed_share>0&&size[k]<1.f&&!boulder)return; // The bed of real shapes has these.
    float p=stones*cluster*((m.bare+.5f*m.moss)*(.10f+.8f*step(.08f,.5f,slope))+(m.grass+m.shrub+m.forest)*(.03f+.22f*step(.2f,.7f,slope)))*(1-.93f*snow);
+   if(boulder)p=.52f+.42f*cluster;
    if(r()>p)return;
-   float s=size[k]*(.55f+.9f*sq(r()));V a=c*(1.05f+.35f*(r()-.5f));if(snow>.5f)a=V{.20f,.19f,.18f};
+   float s=size[k]*(.55f+.9f*sq(r()));V a=c*(1.05f+.35f*(r()-.5f));if(snow>.5f)a=V{.20f,.19f,.18f};if(boulder)s*=1.6f;
    a=mix(a,V{1,.98f,.95f}*luma(a),.45f*(m.bare>.5f?.4f:1.f));if(m.bare<.5f)a=mix(a,V{.12f,.115f,.105f},.7f);
-   add(x,y,s,s*(.8f+.4f*r()),int(r()*ROCKS),a,.10f*s);});
+   add(x,y,s,s*(.8f+.4f*r()),int(r()*ROCKS),boulder?V{.034f,.036f,.039f}:a,.10f*s);});
  int rocks=forest.copies.size()-trees-shrubs-tufts;
  // Library models, already in meters.
  int tri=num("triangles",0);
@@ -564,6 +588,11 @@ int main(int argc,char**argv){
  if(argc!=3)return 1;
  string line;while(getline(cin,line)){istringstream s(line);string k;double v;if(!(s>>k))continue;auto &q=conf[k];while(s>>v)q.push_back(v);}
  if(chdir(argv[1]))return 2;
+ redTurf=num("red_turf",0)>0;ground.alignedCover=redTurf;
+ if(int count=num("sections",0)){
+   reach.start=num("origin",0);reach.spacing=num("interval",1);
+   reach.section=load<Reach::Row>("sections",count);
+ }
  W=num("width",640);H=num("height",512);spp=num("spp",4);seed=num("seed",84);
  float az=num("az",0)*PI/180,el=num("el",0)*PI/180;px=2*tan(num("hfov",60)*PI/360)/W;
  noise.make(scramble(seed,1));
@@ -582,13 +611,15 @@ int main(int argc,char**argv){
    for(auto &d:ground.data)if(d.step<=10)q.add(d.n,d.step,d.z);
    q.height=num("surf",0);if(!q.on())printf("surf_missing 1\n");
  }
+ if(!reach.section.empty()&&reach.spacing<1)
+   ground.waveHeight=[](float x,float y,float cell){return reach.displacement(x,y,cell);};
  ground.bake(num("cell",.012),num("grid",1025));
  far_=ground.reach;
  float base=ground.height(0,0);eye={0,0,base+float(num("eye",1.6))};
  for(size_t i=0;i+3<conf["sources"].size();i+=4){auto &q=conf["sources"];sources.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),float(q[i+3])});}
  air::Setup a;a.aod=num("aod",.1);a.angstrom=num("angstrom",1.3);a.ozone=num("ozone",300);a.pressure=num("pressure",1);a.absorb=num("absorb",.06);
  a.star=num("star",0);a.disk=max(.004,2*num("sun_size",.00465));
- a.blue=num("blue_absorb",0);a.haze=num("haze_height",1500);a.ground=max(0.f,base);a.radius=ground.R;a.soil=vec("soil",{.12f,.13f,.10f});a.g=num("asymmetry",.76);
+ a.blue=num("blue_absorb",0);a.haze=num("haze_height",1500);a.ground=max(0.f,base);a.radius=num("air_radius",ground.R);a.soil=vec("soil",{.12f,.13f,.10f});a.g=num("asymmetry",.76);
  atmosphere.init(a);
  wind=num("wind",4);{float w=num("wind_from",270)*PI/180;blow={-sin(w),-cos(w),0};}glassy=num("fetch",1);makeWaves();
  sunDir=vec("sun_dir");sunUp=num("sun_up",0)>0;sunSize=num("sun_size",.00465);sunSquash=num("sun_squash",1);airglow=vec("airglow");
@@ -639,15 +670,25 @@ int main(int argc,char**argv){
  heaven.make(atmosphere,deck,damp,noise,scramble(uint32_t(num("cloud_seed",seed)),9),eye,sources,a.soil,[](V d){return space(d,false);},scattered);
  const bool weather=heaven.weather,falling=heaven.falling;const float gloom=heaven.gloom;
  level=dome.on({0,0,1});float cap=5*level.top();for(auto &s:sources)cap+=5*atmosphere.beam(eye.z,s.dir,s.power).top();
+ if((jet.speed=num("jet_speed",0))>0){
+   jet.base=vec("vent");jet.wind=blow*wind;jet.g=num("gravity",9.81);
+   jet.skyLight=level;jet.light=sunDir;
+   float shadow=weather?deck.shade(jet.base+V{0,0,9},0):0;
+   jet.beam=atmosphere.beam(jet.base.z+9,sunDir,sources[0].power)*exp(-shadow);
+ }
  // Frame.
  V F{sin(az)*cos(el),cos(az)*cos(el),sin(el)},right{cos(az),-sin(az),0},up=right.cross(F);
  auto aim=[&](float x,float y){return (F+right*((x-.5f*W)*px)+up*((.5f*H-y)*px)).unit();};
  heaven.frame(atmosphere,eye,sources,W,H,aim);
  vector<float> out(size_t(W)*H*3);int cut[4]={0,0,W,H};if(conf["crop"].size()==4)for(int k=0;k<4;k++)cut[k]=conf["crop"][k]; // Only a part of the frame, to check details at full size.
+ // Optional low-sample reconstruction. Keep sky and water separate, and
+ // measure Monte Carlo uncertainty from the actual rays in each pixel.
+ struct Guide {float logDist=0,wet=0,land=0,second=0;};
+ vector<Guide> guide(num("reconstruct",0)>0?size_t(W)*H:0);
  long long solid=0,wet=0,leafy=0,moonSeen=0,moonAll=0,sunSeen=0;double cloudy=0;float nearest=1e9;
  #pragma omp parallel for schedule(dynamic,2) reduction(+:solid,wet,leafy,moonSeen,moonAll,sunSeen,cloudy) reduction(min:nearest)
  for(int j=cut[1];j<cut[3];j++)for(int i=cut[0];i<cut[2];i++){
-   V sum{};Rng r{scramble(j*W+i,seed)};float jx=r(),jy=r();
+   Guide g;V sum{};Rng r{scramble(j*W+i,seed)};float jx=r(),jy=r();
    clouds::Result open,behind,thin;float thinAt=-1;bool haveOpen=false,haveBehind=false;float behindAt=0;vector<float> tau(sources.size(),-1);
    for(int q=0;q<spp;q++){
      if(q%max(1,spp/4)==0)haveOpen=haveBehind=false,thinAt=-1; // Clouds: four rays per pixel are enough.
@@ -677,11 +718,44 @@ int main(int argc,char**argv){
        float end=hit?s.t:1e9f;if(thinAt<0||abs(end-thinAt)>.12f*thinAt){thin=damp.march(eye,d,end,r());thinAt=end;}
        if(thin.through<.9999f){V l,k;veil.find(i+u,j+v,thin.far,l,k);V rest=c-l*shady;l=l*mix(gloom,shady,thin.through);rest={max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)};c=l+k*thin.light+rest*thin.through;}
      }
+     if(jet.speed>0)c=jet.scatter(eye,d,t,c,r());
      // Keep single sparkles from burning holes. The solar disk itself may be as bright as it is.
      if(hit){float m=c.top(),most=alien.on&&s.water?60*cap:cap;if(m>most)c=c*(most/m);} // Glitter on water is made of such sparkles, so there they stay.
+     if(!guide.empty()){
+       if(hit){g.land++;g.logDist+=log(max(.1f,t));g.wet+=s.water;}
+       g.second+=sq(luma(c));
+     }
      sum+=c;
    }
-   sum=sum*(1.f/spp);size_t k=(size_t(j)*W+i)*3;out[k]=sum.x;out[k+1]=sum.y;out[k+2]=sum.z;
+   sum=sum*(1.f/spp);
+   if(!guide.empty()){
+     g.logDist/=max(1.f,g.land);g.land/=spp;g.wet/=spp;
+     g.second=spp>1?max(0.f,g.second/spp-sq(luma(sum)))/(spp-1):.10f*sq(luma(sum));
+     guide[size_t(j)*W+i]=g;
+   }
+   size_t k=(size_t(j)*W+i)*3;out[k]=sum.x;out[k+1]=sum.y;out[k+2]=sum.z;
+ }
+ if(!guide.empty()){
+   auto src=out;
+   #pragma omp parallel for schedule(static)
+   for(int j=0;j<H;j++)for(int i=0;i<W;i++){
+     size_t k=size_t(j)*W+i;auto a=guide[k];if(a.land<.95f)continue;
+     V mean{};float second=0,uncertainty=0,total=0;
+     int radius=a.wet>.5f&&a.logDist>4.5f?3:2;
+     for(int y=max(0,j-radius);y<=min(H-1,j+radius);y++)
+       for(int x=max(0,i-radius);x<=min(W-1,i+radius);x++){
+         size_t t=size_t(y)*W+x;auto b=guide[t];
+         if(b.land<.95f||abs(a.wet-b.wet)>.3f)continue;
+         float w=exp(-(.36f-.21f*a.wet)*((x-i)*(x-i)+(y-j)*(y-j))-28*sq(a.logDist-b.logDist));
+         V c{src[3*t],src[3*t+1],src[3*t+2]};
+         mean+=c*w;second+=sq(luma(c))*w;uncertainty+=b.second*w;total+=w;
+       }
+     mean=mean*(1/total);
+     float variance=max(1e-14f,second/total-sq(luma(mean)));
+     float blend=min(.90f+.07f*a.wet,uncertainty/(total*variance));
+     V c=mix(V{src[3*k],src[3*k+1],src[3*k+2]},mean,blend);
+     out[3*k]=c.x;out[3*k+1]=c.y;out[3*k+2]=c.z;
+   }
  }
  // Stars as points of light, dimmed by the air and hidden by clouds and ground.
  int shown=0;

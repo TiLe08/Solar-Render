@@ -304,6 +304,10 @@ def check_shot(name):
     names = set(solar.SURFACES) | set(atlas.bodies()) | {d['key'] for d in atlas.bodies().values()}
     need(name not in names and not worlds.find(name), 'this name already means a body or a world')
     a = solar.parser().parse_args(solar.shlex.split(s['run']))
+    if a.command in ('zeel', 'nursery', 'dust'):
+        from engine import expedition
+        expedition.plan(a)
+        return s['title']
     if a.command == 'blackhole':
         need(a.argument in portrait.holes(), f'unknown black hole {a.argument}')
         return s['title']

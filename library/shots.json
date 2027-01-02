@@ -1,4 +1,8 @@
 [
+ {"name": "ruby-storm", "title": "A hypothetical corundum squall on HAT-P-7 b", "words": "hot jupiter mineral ruby rain aluminium oxide alumina virga", "run": "hat-p-7-b"},
+ {"name": "ring-break", "title": "Saturn’s rings above a southern storm", "words": "saturn cloud bands cassini division rings", "run": "saturn --file bodies/saturn/scenes/ring-break.json"},
+ {"name": "glass-current", "title": "Over the blue cloud tops of HD 189733 b", "words": "hot jupiter silicate clouds blue glass", "run": "hd-189733-b --file library/expeditions/glass-current.json"},
+ {"name": "indigo-hourglass", "title": "The Indigo Hourglass, a synthetic bipolar nebula", "words": "cosmic dust scattering volume lobes", "run": "dust hourglass --turn 21"},
  {"name": "earth-over-apophis", "title": "Earth over asteroid Apophis on the day it passes, 13 April 2029", "words": "flyby near earth asteroid close approach", "run": "apophis --utc 2029-04-13T21:46Z --look earth --online"},
  {"name": "didymos-over-dimorphos", "title": "Asteroid Didymos over its moon Dimorphos", "words": "dart hera binary impact", "run": "dimorphos --utc 2022-12-26T22:18Z --look didymos --online"},
  {"name": "comet-cliffs", "title": "Cliffs of comet 67P at the Philae landing site", "words": "rosetta philae churyumov gerasimenko", "run": "churyumov-gerasimenko --online"},
@@ -82,5 +86,16 @@
  {"name": "psyche-metal-compounds", "title": "SPECULATIVE: Psyche with patches of iron sulfide, rust and tarnished iron in their real colors, the same minute as psyche-portrait", "words": "asteroid metal iron oxide rust sulfide colorful mineral what if space nasa 16", "run": "hover psyche --what-if metal-compounds --utc 2029-08-15T03:03Z --tilt 115 --turn 250 --roll 45 --zoom 1.12 --stops 1.6 --online"},
  {"name": "psyche-metal-compounds-low-orbit", "title": "SPECULATIVE: straw, purple and blue oxide films on the metal of Psyche from 75 km up", "words": "asteroid metal iron oxide rust sulfide colorful mineral what if space nasa crater horizon", "run": "hover psyche --what-if metal-compounds --at -5 150 --altitude 75 --lens 130 -68 55 --utc 2030-06-15T00:00Z --stops 1.5 --online"},
  {"name": "kleopatra-from-its-moon", "title": "Kleopatra, 269 km long, hangs over the horizon of its moon CleoSelene", "words": "asteroid satellite sky ground dogbone", "run": "cleoselene --at -45 -20 --utc 2008-09-24T06:00Z --look kleopatra --lens 36 13 72 --size 1200 750 --online"},
- {"name": "hektor-from-its-moon", "title": "Hektor, half lit, over its small moon Skamandrios", "words": "asteroid trojan satellite sky ground", "run": "skamandrios --at -75 20 --utc 2006-07-20T18:00Z --look hektor --lens 5 9 74 --size 1200 750 --online"}
+ {"name": "hektor-from-its-moon", "title": "Hektor, half lit, over its small moon Skamandrios", "words": "asteroid trojan satellite sky ground", "run": "skamandrios --at -75 20 --utc 2006-07-20T18:00Z --look hektor --lens 5 9 74 --size 1200 750 --online"},
+ {"name": "zeel-braid", "title": "Zeel / The Braid (fictional)", "words": "red grass lichen highlands split river winds between terraces of dark basalt in a glacial valley.", "run": "zeel braid"},
+ {"name": "zeel-vent", "title": "Zeel / Boiling Sound (fictional)", "words": "red grass lichen highlands wind carries the steam of a geyser across a mineral pool bordered by scarlet lichen.", "run": "zeel vent"},
+ {"name": "zeel-ice", "title": "Zeel / Terminus (fictional)", "words": "red grass lichen highlands a blue tongue of ice descends into a steep trough above the flooded valley floor.", "run": "zeel ice"},
+ {"name": "zeel-veil", "title": "Zeel / The Long Night (fictional)", "words": "red grass lichen highlands folded curtains above a dark loch. an invented moon lights the red slopes.", "run": "zeel veil"},
+ {"name": "zeel-rush", "title": "Zeel / Redwater (fictional)", "words": "red grass lichen highlands white water passes between tussocks of red grass in the highlands.", "run": "zeel rush"},
+ {"name": "zeel-moor", "title": "Zeel / Seedfall (fictional)", "words": "red grass lichen highlands the last light catches copper seed heads above a rolling sea of garnet grass.", "run": "zeel moor"},
+ {"name": "nursery-jwst", "title": "The Blue Hollow with ideal Webb optics (fictional)", "words": "telescope diffraction stars cluster nebula", "run": "nursery --telescope jwst"},
+ {"name": "nursery-hst", "title": "The Blue Hollow with ideal Hubble optics (fictional)", "words": "telescope diffraction stars cluster nebula", "run": "nursery --telescope hst"},
+ {"name": "nursery-roman", "title": "The Blue Hollow with ideal Roman optics (fictional)", "words": "telescope diffraction stars cluster nebula", "run": "nursery --telescope roman"},
+ {"name": "dust-rift", "title": "The Copper Rift (fictional)", "words": "nebula stars gas dust turbulent clouds scattering", "run": "dust rift"},
+ {"name": "dust-shell", "title": "The Glass Shell (fictional)", "words": "nebula stars gas dust turbulent clouds scattering", "run": "dust shell"}
 ]

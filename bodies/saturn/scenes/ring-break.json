@@ -1,0 +1,42 @@
+{
+ "flight": "saturn",
+ "title": "The Cassini Division above the southern storms",
+ "lat": -18,
+ "east": 0,
+ "height_km": 153,
+ "camera": {
+  "az": 49,
+  "el": 17,
+  "hfov": 88
+ },
+ "light": [
+  8,
+  109
+ ],
+ "light_distance_au": 9.55,
+ "seed": 47,
+ "weather": {
+  "wind_m_s": 55,
+  "wind_from": 280,
+  "clouds": [
+   {
+    "type": "saturn-haze",
+    "cover": 0.83,
+    "swirl": 1.6,
+    "shear": 2
+   },
+   {
+    "type": "saturn-deck"
+   },
+   {
+    "type": "saturn-storm",
+    "shape": "storm-a",
+    "at": [
+     70,
+     490
+    ],
+    "thickness_m": 217000
+   }
+  ]
+ }
+}

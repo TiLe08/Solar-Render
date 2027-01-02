@@ -66,7 +66,7 @@ def develop(light, stops=0., seed=1):
     return np.uint8(np.clip(255*(a+grain)+.5, 0, 255))
 
 
-def render(name, tilt=None, turn=None, size=(1200, 900), zoom=1., stops=0., samples=4, out=None, shift=(0., 0.), linear=False):
+def render(name, tilt=None, turn=None, size=(1200, 900), zoom=1., stops=0., samples=4, out=None, shift=(0., 0.), linear=False, telescope=None):
     everything = galaxy.galaxies()
     if name not in everything:
         raise ValueError(f'No galaxy {name}. There are: '+' '.join(everything))
@@ -78,7 +78,13 @@ def render(name, tilt=None, turn=None, size=(1200, 900), zoom=1., stops=0., samp
     half = c['half']*w/min(w, h)
     light = galaxy.diffuse(c['eye'], w, with_nebulas=False, axis=c['look'], only=[name],
                            camera=dict(height=h, lens=half, spp=samples, right=c['right'], up=c['up']))
+    if telescope:
+        from engine import telescope as optics
+        scale = np.degrees(2*half/w)*3600
+        light = optics.observe(light, telescope, scale)
     side = ''.join(f'-{k}{c[k+"_deg"]:.0f}' for k in ('tilt', 'turn'))
+    if telescope:
+        side += '-'+telescope
     out = Path(out or ROOT/f'results/galaxies/{name}{side}.png')
     if out.suffix != '.png':
         out = out/f'{name}{side}.png'
@@ -92,5 +98,7 @@ def render(name, tilt=None, turn=None, size=(1200, 900), zoom=1., stops=0., samp
                 measured='maps' in g, brightness_unit='tenth-magnitude stars per square degree',
                 brightest=float(light[..., 1].max()), seconds=round(time.time()-began, 1),
                 source=g.get('source'), credit=g.get('credit'), assumptions=g.get('assumptions', []))
+    if telescope:
+        note['telescope'] = optics.note(telescope, scale)
     out.with_suffix('.json').write_text(json.dumps(note, indent=1)+'\n', encoding='utf-8')
     return out, note

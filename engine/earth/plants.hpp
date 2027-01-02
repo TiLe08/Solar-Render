@@ -136,13 +136,23 @@ inline Mesh sage(uint32_t seed){
  m.finish();return m;
 }
 // A tuft of blades, 0.3 m high, 0.16 m in radius at the ground.
-inline Mesh tuft(uint32_t seed,int blades,float bend){
+inline Mesh tuft(uint32_t seed,int blades,float bend,float windBend=0){
  Rng r{seed};Mesh m;
  for(int i=0;i<blades;i++){
    float a=6.283f*r(),q=.16f*std::sqrt(r()),b=a+2.2f*(r()-.5f),h=.3f*(.4f+.6f*r()),lean=bend*(.3f+r())*h,w=.0022f+.0022f*r();
    V p{q*std::cos(a),q*std::sin(a),-.02f},go{std::cos(b),std::sin(b),0},side{-go.y,go.x,0};float tone=.62f+.7f*r();
    V mid=p+go*(lean*.3f)+V{0,0,h*.6f},tip=p+go*lean+V{0,0,h*(1-.35f*lean/h)};
    V low=V{tone,tone,tone}*.75f,high=V{tone,tone,tone}*1.05f,n=(V{0,0,1.f}+go*.4f+ball(r)*.3f).unit();
+   if(windBend>0){
+     mid.x+=windBend*h*.18f;tip.x+=windBend*h;
+     w*=.7f;
+     if(i==0 && bend<1.f){
+       V stalk=p+V{windBend*.38f,0,.39f},end=stalk+V{.055f*windBend,0,.047f};
+       V head{1.16f,2.4f,1.26f};
+       triangle(m,p-side*.0013f,p+side*.0013f,stalk,high,1,n,.85f);
+       triangle(m,stalk-side*.0036f,stalk+side*.0036f,end,head,1,n,.95f);
+     }
+   }
    triangle(m,p-side*w,p+side*w,mid+side*(w*.8f),low,1,n,.35f);triangle(m,p-side*w,mid+side*(w*.8f),mid-side*(w*.8f),low,1,n,.35f);
    triangle(m,mid-side*(w*.8f),mid+side*(w*.8f),tip,high,1,n,.85f);
  }

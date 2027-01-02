@@ -1,0 +1,20 @@
+{
+ "title": "Hypothetical corundum-bearing storm",
+ "form": "storm",
+ "base_bar": 0.057,
+ "thickness_m": 288000,
+ "cell_m": 315000,
+ "optical_depth": 47,
+ "color": [
+  0.966,
+  0.601,
+  0.608
+ ],
+ "cover": 0.13,
+ "bumps": 1.13,
+ "source": "Helling et al. (2019), https://arxiv.org/abs/1906.08127",
+ "assumptions": [
+  "The model predicts mixed condensates. Cloud layout, scattering, tint and extinction are assumed.",
+  "A rescaled terrestrial convective shape represents the column. No direct observation of such a storm."
+ ]
+}

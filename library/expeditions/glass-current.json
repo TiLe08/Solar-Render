@@ -1,0 +1,31 @@
+{
+ "flight": "hd-189733-b",
+ "title": "Silicate cloud streets on HD 189733 b",
+ "lat": 13,
+ "east": -64,
+ "height_km": 1120,
+ "camera": {
+  "az": 174,
+  "el": -17,
+  "hfov": 72
+ },
+ "seed": 71,
+ "weather": {
+  "wind_m_s": 1600,
+  "wind_from": 260,
+  "clouds": [
+   {
+    "type": "quartz-deck",
+    "cover": 0.74,
+    "swirl": 2.7,
+    "shear": 3,
+    "waves_m": 222000,
+    "crests": 1.35
+   },
+   {
+    "type": "quartz-towers",
+    "cover": 0.41
+   }
+  ]
+ }
+}

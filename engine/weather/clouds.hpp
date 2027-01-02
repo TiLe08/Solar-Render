@@ -103,7 +103,7 @@ struct Layer{float base,thick,cover,ext,cell;int kind;
  float x=0,y=0;           // Where the first storm or lens stands, in m from the camera. 0 0 leaves it to chance.
  float halo=0;            // Ice: share of clear crystals, which make rings and sundogs.
  float cut=0,span=.45f;
- int n=0,nz=0;float found=-1,dx=50,dz=40,grain=100;vector<Place> stand;vector<vector<uint16_t>> near;vector<float> water;static constexpr int TILES=48;
+ int n=0,nz=0;float found=-1,dx=50,dz=40,grain=100;vector<Place> stand;vector<vector<uint16_t>> near;vector<float> water,feed;static constexpr int TILES=48;
  vector<float> dist,up,down,wet,matter,open;vector<vector<float>> sun;};
 using Glow=std::function<V(V)>; // Light of lightning around a place.
 struct Result{V light;float through=1,far=0;};
@@ -124,6 +124,17 @@ struct Sky{
    return best;
  }
  vector<Layer> layers;Volume noise;const Noise *flat=nullptr;double R=6371000;V wind{1,0,0};float ox=0,oy=0,pixel=.0005f;
+ // Optional hot condensate model, in metres above the bottom of the atmosphere.
+ struct Fall {float depth=0,drift=0,tau=0;};
+ Fall fall;
+ vector<V> emission;
+ float topOfAir=1;
+ V thermal(float h) const {
+   if(emission.empty())return {};
+   float z=sat(h/topOfAir)*(emission.size()-1);
+   size_t i=std::min(size_t(z),emission.size()-2);
+   return mix(emission[i],emission[i+1],z-i);
+ }
  vector<air::Source> src;V ambient,floor;vector<ice::Halo> halos;float speed=5;const air::Air *a=nullptr;Glow flash;
  // Place on the grid. The slow bend keeps the tiles from repeating visibly toward the horizon.
  V place(V p)const{return {p.x+5000*flat->fractal(p.x/70000+5,p.y/70000,2),p.y+5000*flat->fractal(p.x/70000,p.y/70000+9,2),p.z};}
@@ -334,6 +345,15 @@ struct Sky{
        for(size_t q=0;q<floor;q++){float tau=0;for(int k=0;k<l.nz;k++)tau+=ext[k*floor+q]*l.dz;sum+=tau;open+=tau>.05f;}
        float gain=l.ext*l.thick*open/std::max(1e-6,sum);l.ext*=gain;for(float &x:ext)x*=gain;
      }
+     if(fall.depth>0&&l.kind==STORM){
+       // Use the cloud's own optical depth below the anvil as a
+       // proxy for the local supply of precipitating particles.
+       l.feed.assign(floor,0);
+       for(int k=0;k<l.nz/2;k++)for(size_t q=0;q<floor;q++)
+         l.feed[q]+=ext[k*floor+q]*l.dz;
+       float peak=*std::max_element(l.feed.begin(),l.feed.end());
+       for(float &v:l.feed)v=std::sqrt(v/std::max(peak,1.e-6f));
+     }
      if(l.rain>0){ // It rains where the cloud is deep.
        l.wet.assign(floor,0);bool map=l.kind==STORM||(l.kind==HEAPS&&!l.stand.empty()&&library[l.stand[0].what].kind==1); // Grown towers know where they rain.
        for(size_t q=0;q<floor;q++){
@@ -379,6 +399,32 @@ struct Sky{
    Mix m;float z=heightOf(p);V color{};
    for(auto &l:layers){
      if(l.kind==ICE)continue;float gap=z<l.base?l.base-z:z>l.base+l.thick?z-l.base-l.thick:-1;
+     // Advect settling grains from a finite storm footprint. Drift is relative
+     // to the moving cloud. Granular density tapers to zero at evaporation.
+     if(fall.depth>0&&l.kind==STORM&&z<l.base+.21f*l.thick&&z>=l.base-fall.depth){
+       float u=std::max(0.f,(l.base-z)/fall.depth);
+       float scale=l.thick*.39f;
+       V src=p-wind*(fall.drift*u);
+       float a=(src.x-l.x)/scale,b=(src.y-l.y)/scale,r=std::hypot(a,b);
+       m.away=std::min(m.away,std::max(scale*.025f,(r-3.f)*scale*.4f));
+       if(r<3.f&&!absent(l,src)){
+         float eddy=flat->fractal(a*3+u*.44f,b*3,3);
+         src=src-wind*(fall.drift*u*(.5f*eddy-.2f*(1-u)));
+         V q=place(src);
+         float x=q.x/l.dx,y=q.y/l.dx,X=std::floor(x),Y=std::floor(y);
+         int i=(int(X)%l.n+l.n)%l.n,j=(int(Y)%l.n+l.n)%l.n,I=(i+1)%l.n,J=(j+1)%l.n;
+         auto supply=[&](int row){return mix(l.feed[row*l.n+i],l.feed[row*l.n+I],x-X);};
+         float feed=mix(supply(j),supply(J),y-Y);
+         if(feed>0){
+           float fine=flat->fractal(a*20+eddy*1.6f,b*20-u*.25f,3);
+           float column=feed*std::exp(std::clamp(2.f*eddy+2.f*fine,-4.f,2.f));
+           float onset=step(.21f,.01f,(z-l.base)/l.thick);
+           float ext=fall.tau/fall.depth*column*onset*step(1.f,.23f,u+.20f*eddy);
+           m.ext+=ext;color+=l.tint*ext;
+           m.fine=std::min(m.fine,scale*.022f);
+         }
+       }
+     }
      if(gap>=0){if((z<l.base)==(slope>0)||gap<200)m.away=std::min(m.away,std::max(5.f,gap)/std::max(.02f,std::abs(slope)));else m.away=std::min(m.away,std::max(gap,3000.f));continue;}
      if(absent(l,p)){m.away=std::min(m.away,l.dx*2);continue;}
      V q=place(p);q.z=z-l.base;
@@ -407,7 +453,7 @@ struct Sky{
    Result out;V sum{};float T=1,far=0,weight=0,bottom=1e9f,top=-1e9f,thin=1e9f;int lights=std::min<size_t>(4,src.size());
    struct Sheet{float t;const Layer *l;};vector<Sheet> veils;
    for(auto &l:layers){
-     if(l.kind!=ICE){bottom=std::min(bottom,l.base);top=std::max(top,l.base+l.thick);thin=std::min(thin,l.thick);continue;}
+     if(l.kind!=ICE){bottom=std::min(bottom,l.base-(l.kind==STORM?fall.depth:0.f));top=std::max(top,l.base+l.thick);thin=std::min(thin,l.thick);continue;}
      float a=0;if((o.z<l.base||d.z<0)&&ring(o.z,d,l.base+.5f*l.thick,a)&&a<600000&&a<limit)veils.push_back({a,&l}); // A veil goes on to the horizon.
    }
    std::sort(veils.begin(),veils.end(),[](const Sheet &a,const Sheet &b){return a.t<b.t;});size_t next=0;
@@ -455,6 +501,9 @@ struct Sky{
          float many=.66f*std::pow(1+.16f*soft,-1.30f)*(1-.55f*std::exp(-.9f*soft-.10f*std::min(lidA,lidB)))*(.55f+.45f*sat(m.core*1.6f));
          J+=light*(color*(PI*(one[s]*std::exp(-gone)+.70f*two[s]*std::exp(-.36f*gone)))+deep*stain*(PI*.45f*three[s]*std::exp(-.12f*gone)+many));
        }
+       // Absorbing fraction in local thermal equilibrium. Scattering
+       // remains in J. Thin cells emit in proportion to their optical depth.
+       if(!emission.empty())J+=thermal(z)*(V{1,1,1}-color);
        float f=std::exp(-tau);sum+=J*(T*(1-f));far+=now*T*(1-f);weight+=T*(1-f);T*=f;
      }
    }

@@ -1,6 +1,6 @@
 # Solar Render for agents
 
-You turn a request into a physically correct picture. The toolkit does the astronomy, the terrain and the rendering. You choose the shot, check the result and tell the truth about it. Run everything from the repository root on Linux with Python 3.12 or newer and g++.
+You turn a request into a physically correct picture. The toolkit does the astronomy, the terrain and the rendering. Choose the shot and report the automatic checks and assumptions accurately. Run everything from the repository root on Linux with Python 3.12 or newer and g++.
 
 ## The short path
 
@@ -8,16 +8,16 @@ You turn a request into a physically correct picture. The toolkit does the astro
 python3 solar.py setup                      # once, a minute or two 
 python3 solar.py find comet landing         # words from the request, answers with ready commands
 python3 solar.py bennu --online             # any body: place, time, light and camera are chosen for you
-python3 solar.py bennu --online --final     # after you opened the preview and liked it
+python3 solar.py zeel braid --final         # tested fictional scene, offline
 ```
 
 That is enough for most requests. `python3 solar.py shots` lists tested pictures. Run one by its name, and add any option to change it, for example `python3 solar.py curiosity-gale --lens 90 2 40`.
 
 1. **Find it.** `find` searches bodies, places, models, exoplanets, nebulas, studies, tested shots and guides. `list` shows all names, `places BODY` the named sites.
 2. **Fix what the user fixed.** `--at`, `--utc` and `--look` keep the place, minute and target they asked for. Leave out the rest and it is chosen. Add `--plan` for numbers without a picture. If the target is below the horizon, the message names a time and place that work. Never move, resize or re-phase a sky object.
-3. **Open the preview PNG and criticize it** with [guides/review.md](guides/review.md). A REVIEW line in the output is a reason to look, not a verdict.
-4. **Change one thing at a time.** Options first. For more, `--save job.json` writes the complete scene. Edit it and run `python3 solar.py surface --file job.json`. All settings are in [guides/ground-scenes.md](guides/ground-scenes.md).
-5. **Render `--final`, look again, deliver** the picture with the caption from `notes.md` beside it. That file already lists what is measured, what is modeled, and the sources.
+3. **Render once at the requested quality.** The default is preview. Go straight to `--final` for a known preset when a final is wanted. Skip setup if the environment already works. Use `--plan` alone when the user asks only for settings.
+4. **Read the short result.** For a normal job, exit 0 and no REVIEW means the automatic checks passed. Deliver the image and the useful facts from its caption. Reuse a cached result. No routine image viewing, source reading, log reading or full test run is needed.
+5. **Investigate exceptions only.** A REVIEW names an issue with a saved image. Check that specific issue, using [review](guides/review.md) when necessary. A diagnostic on stderr means the job failed. Inspect a frame when the request depends on a visual judgment the checks cannot make. Never claim to have viewed an image based on statistics alone.
 
 `--online` lets the toolkit download the few kilobytes to megabytes a new place needs. They are cached, so a second render is offline. Identical requests return the finished result at once.
 
@@ -25,6 +25,9 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 
 | The user wants | Use |
 |---|---|
+| Turbulent gas with scattered light | `dust rift` or `dust shell --turn 20`. For optional video or the browser viewer see [expeditions](guides/expeditions.md) |
+| Fictional Zeel with dark red grass | `zeel braid`, `zeel rush`, `zeel vent`, `zeel ice`, `zeel moor`, `zeel veil --shutter 8` |
+| Compare ideal telescope optics on the same stars | `nursery --telescope jwst`, `hst` or `roman`, see [optics](guides/expeditions.md) |
 | To stand on a moon, planet, asteroid or comet | `BODY --at LAT EAST` or `--at NAME`, `--utc TIME`, `--look BODY` |
 | A close look at a planet from there | add `--view detail` |
 | A landscape of present-day Earth, with its real weather | `earth --at LAT EAST --utc TIME`, see [guides/earth.md](guides/earth.md) |
@@ -32,6 +35,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 | Storms, lightning, rain, snow, fog, special clouds, rings around the Sun, the sky of Mars | `--weather NAME` or `weather` in a scene file, see [guides/weather.md](guides/weather.md) |
 | To know when and where a target is well placed | `scout BODY --look TARGET --utc START --days 30 --online` |
 | A lander or rover in the scene | `--model NAME` stands it in front of the camera. `--model NAME,EAST,NORTH,HEADING` puts it where you say |
+| Hypothetical corundum rain, silicate clouds, Saturn’s rings or an invented bipolar nebula | `ruby-storm`, `glass-current`, `ring-break` or `indigo-hourglass`. Keep the assumptions in the caption. |
 | Mountains on an invented world, more or fewer stones, sand ripples | `--save job.json`, then change `surface` as [guides/ground-scenes.md](guides/ground-scenes.md) lists |
 | Another direction or lens | `--lens AZIMUTH ELEVATION FIELD` |
 | To fly among the clouds of Jupiter, Saturn, Uranus, Neptune or a hot Jupiter | `jupiter --altitude KM`, also `--at`, `--utc`, `--lens`, `--weather`, and `--real-light` for the true brightness, see [guides/flights.md](guides/flights.md) |
@@ -56,7 +60,7 @@ That is enough for most requests. `python3 solar.py shots` lists tested pictures
 ## Save effort
 
 - Do not read the source to use the toolkit. This page, `find`, `--plan` and the error messages are enough for most pictures.
-- Preview at the default size. A final traces about eighty times as many rays.
+- For an unfamiliar composition, try one preview before committing to a large batch. Use the same working directory to benefit from the cache.
 - Use the scout instead of rendering many dates.
 - Keep logs on disk and use `--json` only for machine input.
 

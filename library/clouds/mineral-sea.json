@@ -1,0 +1,20 @@
+{
+ "title": "A mixed mineral cloud deck",
+ "form": "sheet",
+ "base_bar": 0.162,
+ "thickness_m": 177000,
+ "cell_m": 640000,
+ "optical_depth": 16,
+ "color": [
+  0.982,
+  0.943,
+  0.93
+ ],
+ "cover": 0.79,
+ "bumps": 1.13,
+ "source": "Helling et al. (2019), https://arxiv.org/abs/1906.08127",
+ "assumptions": [
+  "The model predicts mixed condensates. Cloud layout, scattering, tint and extinction are assumed.",
+  "The broad cloud layer stands in for a deeper mixture of minerals."
+ ]
+}

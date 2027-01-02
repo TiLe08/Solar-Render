@@ -14,7 +14,7 @@ from PIL import Image
 from engine import skies
 from observations import atlas
 
-KEYS = {'flight', 'lat', 'east', 'utc', 'height_km', 'camera', 'weather', 'light', 'seed', 'stops', 'width', 'height', 'spp', 'gas', 'haze', 'title', 'quality', 'real_light'}
+KEYS = {'light_distance_au', 'flight', 'lat', 'east', 'utc', 'height_km', 'camera', 'weather', 'light', 'seed', 'stops', 'width', 'height', 'spp', 'gas', 'haze', 'title', 'quality', 'real_light'}
 SPREAD = dict(preview=3, standard=4, final=4)
 
 
@@ -61,7 +61,7 @@ def starlight(d, far):
     nm = np.arange(400., 701., 10)
     seen = np.exp(-.5*((nm-559)/42)**2)  # The eye by day.
     glow = [float((seen/nm**5/np.expm1(1.4388e7/(nm*k))).sum()) for k in (star['temperature_k'], 5772)]
-    return glow[0]/glow[1]*(star['diameter_deg']/.5332)**2
+    return glow[0]/glow[1]*(sin(radians(star['diameter_deg']/2))/sin(radians(.5332/2)))**2
 
 
 def real_light(light, d, q, k):
@@ -135,6 +135,55 @@ def sun(d, lat, east, utc, online):
     return v/np.linalg.norm(v), float(far)
 
 
+def settling(model, pressure_bar):
+    """Terminal fall in still gas at the base. SI, sphere drag, no lift or slip."""
+    if not all(np.isfinite(v) and (k=='relative_wind_m_s' or v>0) for k,v in model.items()) or not 0<pressure_bar<=100:
+        raise ValueError('Check condensate properties and cloud pressure')
+    g, diam = model['gravity'], 2.e-6*model['radius_um']
+    rho = pressure_bar*1.e5*model['molar_mass']/(8.314462618*model['gas_k'])
+    particle, mu = model['grain_density'], model['viscosity']
+    if particle<=rho:
+        raise ValueError('Check falling grain, gas and depth parameters')
+    lo, hi = 0., 1000.
+    for _ in range(60):
+        v = (lo+hi)*.5
+        re = rho*diam*v/mu
+        cd = 24/re*(1+.15*re**.687)
+        if .75*cd*rho*v*v > (particle-rho)*g*diam:
+            hi = v
+        else:
+            lo = v
+    if re >= 800 or hi > 999:
+        raise ValueError('Grain leaves the modeled sphere drag range')
+    seconds = model['depth_m']/v
+    return dict(speed_m_s=v, gas_kg_m3=rho, reynolds=re, fall_s=seconds,
+                drift_m=seconds*model['relative_wind_m_s'], depth_m=model['depth_m'],
+                optical_depth=model['optical_depth'], base_bar=pressure_bar)
+
+
+def disk_radiance(camera, direction, size, w, h):
+    """Project a spherical stellar cap with linear limb darkening. Size is diameter in radians."""
+    az, el = radians(camera['az']), radians(camera['el'])
+    f = np.array([sin(az)*cos(el), cos(az)*cos(el), sin(el)])
+    right = np.array([cos(az), -sin(az), 0])
+    step = 2*np.tan(radians(camera['hfov'])/2)/w
+    star = np.asarray(direction)
+    half = .5*size
+    if star@f < np.cos(np.arctan(.5*step*np.hypot(w,h))+half+step):
+        return 0.
+    x = (np.arange(w)+.5-w*.5)*step
+    y = (h*.5-np.arange(h)[:,None]-.5)*step
+    mu = (star@f+(star@right)*x+(star@np.cross(right,f))*y)/np.sqrt(1+x*x+y*y)
+    # Approximate pixel integration only at the rim. Use the true angular separation
+    # even when the disk center lies outside the field.
+    distance = np.arccos(np.clip(mu,-1,1))
+    radius = max(half,.62*step)
+    inside = np.clip(.5+(radius-distance)/step,0,1)
+    limb = np.sqrt(np.clip(1-(np.sin(distance)/np.sin(radius))**2,0,1))
+    coeff = np.array([.45,.58,.72])
+    return inside[...,None]*(1-coeff*(1-limb[...,None]))/((1-coeff/3)*np.sin(radius)**2)
+
+
 def resolve(p, online=False):
     from engine import place
     if set(p)-KEYS or 'flight' not in p:
@@ -147,20 +196,37 @@ def resolve(p, online=False):
     skies.number(q['lat'], -89, 89, 'lat')
     q.setdefault('height_km', d['weather'].get('height_km', 20.))
     skies.number(q['height_km'], -floor/1000+1, (a['top_m']-floor)/1000, 'height_km')
+    if 'light_distance_au' in p:
+        if 'light' not in p or d.get('star'):
+            raise ValueError('light_distance_au needs a manual Solar System light')
+        skies.number(p['light_distance_au'], .01, 1000, 'light_distance_au')
     if 'light' in p:  # A Sun set by hand: height and azimuth.
         el, az = map(radians, p['light'])
-        v, far = np.array([sin(az)*cos(el), cos(az)*cos(el), sin(el)]), d.get('star', {}).get('distance_au')
+        v, far = np.array([sin(az)*cos(el), cos(az)*cos(el), sin(el)]), p.get('light_distance_au', d.get('star', {}).get('distance_au'))
     else:
         if 'utc' not in q and not d.get('locked'):
             q['utc'] = place.daylight(d, (q['lat'], q['east']), online, high=22.)
         v, far = sun(d, q['lat'], q['east'], q.get('utc'), online)
     q['sun'] = dict(el=round(degrees(asin(v[2])), 2), az=round(degrees(atan2(v[0], v[1])) % 360, 2), direction=[float(x) for x in v], distance_au=far)
-    q.setdefault('camera', dict(az=round((q['sun']['az']+75) % 360, 1), el=-3., hfov=65.))
+    q.setdefault('camera', d.get('camera') or dict(az=round((q['sun']['az']+75) % 360, 1), el=-3., hfov=65.))
     for k, r in dict(az=(-360, 360), el=(-89, 89), hfov=(1, 120)).items():
         skies.number(q['camera'][k], *r, k)
     q['weather'] = decks(d, p.get('weather'), q['lat'])
     if q.get('real_light') and 'lightning' in q['weather']:
         raise ValueError('--real-light needs daylight. A flash is counted over the whole shutter time')
+    if 'thermal' in d:
+        hot, lapse, cold = d['thermal']
+        if not (0 < cold <= hot <= 6000 and 0 <= lapse <= hot):
+            raise ValueError('Check thermal profile in kelvin per scale height')
+    if 'condensate' in d:
+        storms = [c for c in q['weather'].get('clouds', []) if skies.kind(c['type'])['form']=='storm']
+        if storms:
+            if len(storms)!=1 or 'at' not in storms[0]:
+                raise ValueError('A grain curtain needs one storm at a known position')
+            level = storms[0]['base_m']
+            if level < d['condensate']['depth_m']:
+                raise ValueError('Grain curtain extends below the modeled atmosphere')
+            q['settling'] = settling(d['condensate'], float(np.exp((floor-level)/a['gas_height_m'])))
     q.setdefault('seed', 84)
     return q
 
@@ -176,31 +242,35 @@ def rings(d, q, pic, floor):
     az, el, lat = radians(cam['az']), radians(cam['el']), radians(q['lat'])
     F, R = np.array([sin(az)*cos(el), cos(az)*cos(el), sin(el)]), np.array([cos(az), -sin(az), 0])
     U = np.cross(R, F)
-    x, y = np.meshgrid((np.arange(w)+.5-.5*w)*px, (.5*h-np.arange(h)-.5)*px)
-    v = F+x[..., None]*R+y[..., None]*U
-    v /= np.linalg.norm(v, axis=2, keepdims=True)
     axis = np.array([0, cos(lat), sin(lat)])  # The pole of the planet as seen from here.
-    out = np.cross(np.array([1, 0, 0]), axis)
-    out = out if out[2] > 0 else -out
     R0 = d['radius_m']/1000
     eye = np.array([0, 0, R0+q['height_km']])
     s = np.array(q['sun']['direction'])
-    with np.errstate(divide='ignore', invalid='ignore'):
-        t = -(eye@axis)/(v@axis)
+    # Sample the original subpixel grid in strips. Keep only the final
+    # single-channel ring radiance at full resolution.
+    edge, tau, bright = (np.array(r[k], float) for k in ('edges_km', 'optical_depth', 'reflects'))
+    radii = np.linspace(edge[0], edge[-1], 1800)
+    profile = np.convolve(np.random.default_rng(5).normal(0, 1, len(radii)), [.1, .2, .4, .2, .1], 'same')
+    same = np.sign(s@axis) == np.sign(eye@axis)
+    bright *= abs(s@axis)**.25*(1 if same else .18)
+    x = (np.arange(w)+.5-.5*w)*px
+    L = np.empty(pic.shape[:2])
+    for start in range(0, len(L), 32):
+        end = min(start+32, len(L))
+        y = (.5*h-np.arange(start*fine_px, end*fine_px)-.5)*px
+        v = F+x[:, None]*R+y[:, None, None]*U
+        v /= np.linalg.norm(v, axis=2, keepdims=True)
+        mu = v@axis
+        t = np.divide(-(eye@axis), mu, out=np.zeros_like(mu), where=mu!=0)
         hit = eye+v*t[..., None]
         far = np.linalg.norm(hit, axis=2)
-        edge, tau, bright = (np.array(r[k], float) for k in ('edges_km', 'optical_depth', 'reflects'))
         k = np.clip(np.searchsorted(edge, far)-1, 0, len(tau)-1)
-        # Many fine ringlets, invented in place, inside the measured regions.
-        rng = np.random.default_rng(5)
-        fine = np.interp(far, np.linspace(edge[0], edge[-1], 1800), np.convolve(rng.normal(0, 1, 1800), [.1, .2, .4, .2, .1], 'same'))
-        cover = (1-np.exp(-tau[k]*np.exp(.6*fine)/np.maximum(.05, abs(v@axis))))*(t > 0)*(far > edge[0])*(far < edge[-1])
-        same = np.sign(s@axis) == np.sign(eye@axis)
-        glow = bright[k]*abs(s@axis)**.25*(1 if same else .18)
-        toward = hit@s  # In the shadow of the planet?
+        fine = np.interp(far, radii, profile)
+        cover = (1-np.exp(-tau[k]*np.exp(.6*fine)/np.maximum(.05, abs(mu))))*(t > 0)*(far > edge[0])*(far < edge[-1])
+        toward = hit@s
         dark = (toward < 0) & (np.linalg.norm(hit-toward[..., None]*s, axis=2) < R0)
-        L = np.nan_to_num(cover*glow*~dark)
-    L = L.reshape(pic.shape[0], fine_px, pic.shape[1], fine_px).mean((1, 3))
+        strip = cover*bright[k]*~dark
+        L[start:end] = strip.reshape(end-start, fine_px, pic.shape[1], fine_px).mean((1, 3))
     return pic[..., :3]+pic[..., 3:]*L[..., None]*np.array(r['color'])
 
 
@@ -217,25 +287,18 @@ def draw(q, out, quality='preview', online=False):
         flash = air_weather['lightning']
         far = q['sun']['distance_au'] or d.get('distance_au', 1.)
         air_weather = dict(air_weather, lightning=dict(flash, energy_mj=min(1e8, flash.get('energy_mj', 1000.)*far**2)))
+    size = radians(star.get('diameter_deg', .533/(q['sun']['distance_au'] or 1.)))
+    drop = q.get('settling')
+    fall = [drop[k] for k in ('depth_m','drift_m','optical_depth')] if drop else None
     with tempfile.TemporaryDirectory() as t:
         facts = skies.compute(t, {**a, **({'dust_optical_depth': q['haze']} if 'haze' in q else {})}, a['radius_m'], [(q['sun']['direction'], 1.)], q['camera'], w, h, a['abyss'],
-                              air_weather, star_k=star.get('temperature_k', 0), eye=floor+1000*q['height_km'], spp=q.get('spp', SPREAD[quality]), seed=q['seed'])
+                              air_weather, stellar_disk=size, thermal=d.get('thermal'), fall=fall, star_k=star.get('temperature_k', 0), eye=floor+1000*q['height_km'], spp=q.get('spp', SPREAD[quality]), seed=q['seed'])
         pic = skies.picture(t).copy()
     light = rings(d, q, pic, floor)
     # The disk of the star, if it is in the frame.
-    cam, px = q['camera'], 2*np.tan(radians(q['camera']['hfov'])/2)/w
-    az, el = radians(cam['az']), radians(cam['el'])
-    F, R = np.array([sin(az)*cos(el), cos(az)*cos(el), sin(el)]), np.array([cos(az), -sin(az), 0])
-    s = np.array(q['sun']['direction'])
-    size = radians(star.get('diameter_deg', .533/(q['sun']['distance_au'] or 1.)))
-    if s@F > .1:
-        x, y = .5*w+(s@R)/(s@F)/px, .5*h-(s@np.cross(R, F))/(s@F)/px
-        if -50 < x < w+50 and -50 < y < h+50:
-            X, Y = np.meshgrid(np.arange(w)+.5, np.arange(h)+.5)
-            r = max(.5*size/px, .6)
-            disk = np.clip(r+.5-np.hypot(X-x, Y-y), 0, 1)*(.5*size/px/r)**2
-            edge = np.sqrt(np.clip(1-(np.hypot(X-x, Y-y)/r)**2, 0, 1))  # Darker and redder toward the limb.
-            light = light+pic[..., 3:]*disk[..., None]*min(4/size**2, 3e5)*(1-np.array([.45, .58, .72])*(1-edge[..., None]))
+    light = light+pic[..., 3:]*disk_radiance(q['camera'],q['sun']['direction'],size,w,h)
+    if not np.all(np.isfinite(light)):
+        raise ValueError('Nonfinite radiance in the flight')
     lum = light@np.array([.2126, .7152, .0722])
     stops = q.get('stops', 0.)
     k = 0.5/max(1e-12, np.percentile(lum, 88), .04*np.percentile(lum, 99.7))*2**stops
@@ -245,14 +308,15 @@ def draw(q, out, quality='preview', online=False):
     if q.get('real_light'):
         for name in ('camera', 'eye'):
             Image.fromarray(develop((light*real[name+'_gain']).astype('f'), q['seed'], shade=0. if name == 'camera' else None, exact=True)).save(out.with_name(name+'.png'))
-    return dict(real_light=real, sun=q['sun'], exposure=round(float(k), 4), cloud_in_view=facts['cloud_in_view'], pressure_bar=round(float(np.exp(-1000*q['height_km']/a['gas_height_m'])), 3), seed=q['seed'], air=a, layers=facts['layers'])
+    return dict(real_light=real, stellar_diameter_deg=degrees(size), thermal_profile=d.get('thermal'),
+                settling=drop, stellar_source=star, sun=q['sun'], exposure=round(float(k), 4), cloud_in_view=facts['cloud_in_view'], pressure_bar=round(float(np.exp(-1000*q['height_km']/a['gas_height_m'])), 3), seed=q['seed'], air=a, layers=facts['layers'])
 
 
 def summary(q):
     d = world(q['flight'])
     a, _ = air(d)
     bar, c, s = np.exp(-1000*q['height_km']/a['gas_height_m']), q['camera'], q['sun']
-    return (f"{d['name']} {q['lat']:g} {q['east']:g} | {q.get('utc', 'Sun set by hand' if 'light' in q else 'the star never moves here')} | {q['height_km']:g} km above 1 bar, {bar:.2g} bar | Sun {s['el']}° az {s['az']}°"
+    return (f"{d['name']} {q['lat']:g} {q['east']:g} | {q.get('utc', 'Sun set by hand' if 'light' in q else 'the star never moves here')} | {q['height_km']:g} km above 1 bar, {bar:.2g} bar | Star {s['el']}° az {s['az']}°"
             f" | clouds {', '.join(x['type'] for x in q['weather'].get('clouds', [])) or 'none'} | az/el/fov {c['az']}/{c['el']}/{c['hfov']}°")
 
 
@@ -262,12 +326,17 @@ def notes(q, meta, report, repeat):
     kinds = [skies.kind(c['type']) for c in q['weather'].get('clouds', [])]
     m, real = meta['real_light'], []
     if 'lightning' not in q['weather']:
-        real = [f"- Real brightness: the Sun gives {m['sunlight_lux']:g} lux over the clouds, on Earth 133000. The view has {m['mean_cd_m2']:g} cd/m2 on average"]
+        real = [f"- Estimated starlight is {m['sunlight_lux']:g} lux over the clouds (Earth reference 133000). The view has {m['mean_cd_m2']:g} cd/m2 on average"]
     if q.get('real_light'):
         real += ['- `camera.png` keeps f/16, 1/100 s and ISO 100, right for a sunny day on Earth', f"- `eye.png` shows how bright it looks to an adapted eye, {m['looks_as_bright']:.0%} of a sunny day on Earth, by the model of Ward (1994). It is an estimate"]
-    lines = [f"# {q.get('title') or 'Inside the air of '+d['name']}", '', report['summary'], '', '## Measured', '',
-             '- Nothing about the time: the light was set by hand' if 'light' in q else '- Size, color and distance of the star' if d.get('locked') else '- Position of the Sun: JPL ephemerides', f"- Air: {a['source']}",
+    lines = [f"# {q.get('title') or 'Inside the air of '+d['name']}", '', report['summary'], '', '## Geometry and sources', '',
+             f"- Chosen lighting with no assigned date. Solar distance {q['sun']['distance_au'] or 1.} au." if 'light' in q else f"- Stellar diameter {meta['stellar_diameter_deg']:.2f}° from the adopted orbit and radius"  if d.get('locked') else '- Position of the Sun: JPL ephemerides', f"- Air: {a['source']}",
              *[f"- {k['title']}: {k['source']}" for k in kinds], '', '## Modeled', '', *[f'- {x}' for x in a['assumptions']+d.get('notes', [])],
              *sorted({f'- {x}' for k in kinds for x in k['assumptions']}), '- Shape and place of every cloud. No spacecraft has photographed clouds from inside the air of a giant planet',
              '- Exposure. The picture is exposed for the light at this place, so a faint Sun looks as bright as at home', *real, '', '## Again', '', f'`{repeat}`', '']
+    if q.get('settling'):
+        grain=q['settling']
+        lines[lines.index('## Again'):lines.index('## Again')] = [
+            f"At the assumed cloud base a spherical grain settles at {grain['speed_m_s']:.1f} m/s with Reynolds number {grain['reynolds']:.1f}. The curtain drifts {grain['drift_m']/1000:.1f} km relative to its source.",
+            'The grain size, chromium tint, storm and rain are hypothetical. No ruby rainfall has been detected.', '']
     return '\n'.join(lines)

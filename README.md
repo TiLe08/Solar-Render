@@ -16,6 +16,16 @@ python solar.py find curiosity rover                                    # what i
 
 **Agents start with [AGENTS.md](AGENTS.md).** People who want to add something start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Cosmic weather
+
+Try `python solar.py ruby-storm` for a hypothetical corundum storm on HAT-P-7 b, `python solar.py glass-current` for silicate clouds on HD 189733 b or `python solar.py ring-break` for Saturn from the southern cloud tops. All three [flights](guides/flights.md) run offline. Their captions distinguish the published inputs from the imagined weather. Use `python solar.py indigo-hourglass` for a fictional bipolar nebula.
+
+## Fictional scenes and telescope optics
+
+Run `python solar.py zeel braid` for a red highland valley or `python solar.py nursery --telescope jwst` for a compact star cluster. Try `python solar.py dust shell` for a 3D volume with multiple scattering. All three work offline. See [the six landscapes and telescope controls](guides/expeditions.md).
+
+The job checks its output automatically. Use the returned path when it succeeds. Investigate specific REVIEW messages as needed. Run a known shot directly at the quality you want. Repeating it reuses the verified result.
+
 ## What is inside
 
 | Folder | Contents |
@@ -75,7 +85,7 @@ What it does not: buildings and roads, airglow, and terrain finer than the data.
 
 ## Ready scenes and studies
 
-Run `python solar.py NAME` with a name below. Append `--plan` for a check without rendering. Add `--final` once the preview works. The first call to a recipe marked with † needs `--online` to download public, checksum-pinned products. Keep the same workspace to reuse them. The original scripts remain available for films, batch jobs and specialized camera controls.
+Run `python solar.py NAME` with a name below. Append `--plan` for a check without rendering. Use `--final` for delivery resolution. The first call to a recipe marked with † needs `--online` to download public, checksum-pinned products. Keep the same workspace to reuse them. The original scripts remain available for films, batch jobs and specialized camera controls.
 
 | Names | What you get | Limits and dependencies |
 |---|---|---|

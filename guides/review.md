@@ -1,6 +1,6 @@
 # Review a picture before you deliver it
 
-Open the PNG at full size. The checks in the report catch clipping, darkness and hidden targets. They cannot see whether the picture is right.
+Use this checklist for a flagged issue, a new visual effect or a specific visual request. For routine jobs, rely on the short result and the stored report. Check only the relevant section. The automatic checks cover file integrity, clipping, darkness and supported geometry tests. They cannot judge aesthetic quality.
 
 **As a planetary scientist**
 

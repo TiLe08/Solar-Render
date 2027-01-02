@@ -37,7 +37,7 @@ def number(v, lo, hi, name):
 
 def validate(p):
     known = {'name', 'landscape', 'lat', 'east', 'utc', 'camera', 'compose', 'weather', 'color', 'models', 'width', 'height', 'spp', 'seed',
-             'notes', 'linear', 'world', 'plants', 'crop', 'exposure', 'surf', 'aurora', 'comets', *SETTINGS}
+             'notes', 'linear', 'world', 'plants', 'crop', 'exposure', 'surf', 'aurora', 'aurora_seconds', 'comets', *SETTINGS}
     if set(p)-known:
         raise ValueError(f'Unknown Earth settings {sorted(set(p)-known)}')
     if p.get('landscape') != 'earth':
@@ -71,6 +71,10 @@ def validate(p):
         raise ValueError('aurora and comets belong to the sky of Earth, not to an invented moon')
     if 'aurora' in p:
         aurora.check(p['aurora'])
+    if 'aurora_seconds' in p:
+        if 'aurora' not in p:
+            raise ValueError('aurora_seconds needs an aurora')
+        number(p['aurora_seconds'], .001, 120, 'aurora_seconds')
     if set(p.get('comets', []))-set(comets.comets()):
         raise ValueError('comets lists names from library/comets')
     cam = p.get('camera', {})
@@ -565,14 +569,14 @@ def night(q, online):
         q['notes'].append(f'stars left out: {why}')
 
 
-def draw(q, out, online=False):
+def draw(q, out, online=False, *, terrain=None):
     """Render a plan to a PNG and return the evidence record."""
     p, g, cam = q['landscape'], q['geometry'], q['camera']
     exe = build()
-    levels, singles, _, _ = ground(p, online, [])
+    levels, singles = ground(p, online, [])[:2] if terrain is None else terrain
     w, h, spp = p['width'], p['height'], p.get('spp', 4)
     fine = w >= 1000
-    sun, moon = g['sun'], None if 'world' in q else g['targets'][0]
+    sun, moon = g['sun'], g['targets'][0] if 'world' not in q and g['targets'] else None
     lines = dict(width=w, height=h, spp=spp, seed=p.get('seed', 84), **cam, **q['settings'], levels=len(levels), n=earth.SIZE,
                  steps=[lv['step'] for lv in levels], spacing=q['land']['spacing_m'], radius=q['land']['radius_m']*BEND,
                  cell=.008 if fine else .014, grid=2305 if fine else 1281, singles=len(singles), mapped=1000 if len(singles) else 0,
@@ -596,6 +600,10 @@ def draw(q, out, online=False):
             (lv['rgb'].astype('f')*damp).tofile(folder/f'rgb{i}')
             lv['cover'].astype('u1').tofile(folder/f'cover{i}')
             lv['trees'].astype('u1').tofile(folder/f'trees{i}')
+        if 'sections' in q:
+            rows=q['sections']
+            lines.update(sections=len(rows), origin=q['origin'], interval=q['interval'])
+            rows.astype('f').tofile(folder/'sections')
         singles.astype('f').tofile(folder/'singles')
         grown.write(folder, {c['form'] for c in q['air']['layers']})
         rows, placed = models.place(p.get('models', []))
@@ -610,7 +618,7 @@ def draw(q, out, online=False):
             chart, source = atlas.disk(atlas.body('moon'), 1024, online)
             chart.astype('f').tofile(folder/'moon')
             lines.update(moon_pole=pole, moon_prime=meridian*cos(a)-np.cross(pole, meridian)*sin(a), moon_w=chart.shape[1], moon_h=chart.shape[0])
-        else:
+        elif 'world' in q:
             chart, source = atlas.disk(atlas.body('jupiter'), 2048, online)
             chart = exomoon.clouds(q['world'], chart)
             chart.tofile(folder/'chart')
@@ -621,16 +629,18 @@ def draw(q, out, online=False):
                          **({'edge_'+k: v for k, v in exomoon.edge(q['world']).items()} if sun['el'] > -2 and radians(g['planet']['from_star']) < g['planet']['radius']+.06 else {}), own_moon=q['world']['moon']['radius_earth']*exomoon.EARTH_KM/g['planet']['distance_km'], chosen=[x for v in p.get('plants', []) for x in (PLANTS[v['type']], v['at'][1]*sin(radians(v['at'][0])), v['at'][1]*cos(radians(v['at'][0])), v['height_m'])],
                          chart_w=chart.shape[1], chart_h=chart.shape[0], flora=1, flora_gloss=flora['gloss'],
                          **{'flora_'+k: flora[k] for k in ('color', 'glow', 'litter')})
-        heaven = night(q, online)
+        heaven = night(q, online) if terrain is None else None
         dark, seen, polar = sun['el'] < -4, [], None
         asked = [*p.get('comets', []), *([p['compose']['target']] if p.get('compose', {}).get('target') in comets.comets() else [])]
-        if 'world' not in q and (dark or asked):
+        if terrain is None and 'world' not in q and (dark or asked):
             seen = lights.sky(g, cam, w, h, folder, asked, p.get('seed', 84), online)
         if 'aurora' in p:
             sheet = aurora.check(p['aurora'])
-            shine, dome = aurora.paint(sheet, p['lat'], p['east'], cam, w, h, q['elevation_m']/1000, p.get('seed', 84))
+            shine, dome = aurora.paint(sheet, p['lat'], p['east'], cam, w, h, q['elevation_m']/1000, p.get('seed', 84), seconds=p.get('aurora_seconds', 0))
             lights.write(folder/'close', cam, shine, dome=dome)
             polar = dict(sheet, **aurora.place(sheet, p['lat'], p['east']))
+            if 'aurora_seconds' in p:
+                polar.update(seconds=p['aurora_seconds'], motion='Modeled curtains only. Other sky and terrain are static.')
         if heaven:
             heaven['rows'].tofile(folder/'stars')
             heaven['glow'].tofile(folder/'glow')
@@ -655,6 +665,9 @@ def draw(q, out, online=False):
     info.add(b'sRGB', b'\x00')
     info.add_text('Description', 'Scientific visualization, not a photograph. See the paired JSON for evidence and assumptions.')
     Image.fromarray(develop(a*exposure, p.get('seed', 84), shade=p.get('shade'), **(dict(keep=.75, strange=True, most=2400. if sun['visible'] == 0 else 25000. if sun['visible'] < .5 else None) if 'world' in q else {}))).save(out, pnginfo=info)
+    if terrain is not None:
+        return dict(audit=stats, exposure=exposure, camera=cam, settings=q['settings'],
+                    lighting=sun, clouds=q['air']['layers'], fictional=True, measured=[], modeled=q['notes'])
     if 'world' in q:
         return dict(audit=stats, exposure=exposure, white_balance=[float(x) for x in white], placed_models=placed, world=q['world'], weather=q['weather'], clouds=q['air']['layers'], fog=q['air']['fog'],
                     settings=q['settings'], camera=cam, geometry=g, land=q['land'], notes=q['notes'],

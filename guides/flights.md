@@ -1,6 +1,6 @@
 # Flights inside giant planets
 
-Jupiter, Saturn, Uranus, Neptune and the hot Jupiter HD 189733 b have no ground, so the camera hangs in their air. Clouds, gas and haze are the same volumes as on Earth, only larger and of other matter.
+Jupiter, Saturn, Uranus, Neptune and the hot Jupiters HD 189733 b and HAT-P-7 b have no ground, so the camera hangs in their air. Clouds, gas and haze are the same volumes as on Earth, only larger and of other matter.
 
 ```sh
 python solar.py jupiter --altitude 30 --online                                   # over the ammonia deck
@@ -20,6 +20,26 @@ python solar.py jupiter --file bodies/jupiter/scenes/lightning.json --online    
 | `--stops`, `--size`, `--final`, `--save FILE` | as everywhere |
 
 On four cores a preview takes half a minute to a minute, a final 2 to 8 minutes.
+
+## Three offline flights
+
+| Command | Camera and physical assumptions |
+|---|---|
+| `python solar.py ruby-storm` | On the dayside of HAT-P-7 b, 55° north and 82° west of the substellar meridian. A large star illuminates mineral clouds from just above the horizon. |
+| `python solar.py glass-current` | Looking down through the cloud tops of HD 189733 b. [JWST spectroscopy](https://arxiv.org/abs/2409.11395) favors small silica particles high in the dayside atmosphere. These cloud streets, their scale and their lighting are a reconstruction. |
+| `python solar.py ring-break` | From 18° south on Saturn, above the haze. For this undated scene the Sun is 8° above the horizon at an assumed 9.55 au. The radial divisions follow the planet file. The fine ringlets are procedural. |
+
+Use `--plan` for geometry without tracing rays. With `--plan --json`, see `flight.settling` for the assumed precipitation. Normal runs save these quantities with the image. Flights hash their resolved plan, renderer, world, gas and relevant cloud inputs. Edits to unrelated presets can reuse the same verified result. Saturn uses nine subpixel samples per pixel in 32-row strips.
+
+The optional `light_distance_au` field accompanies a manually chosen Solar System `light` in a scene file. It sets solar brightness and angular diameter. Supplying `--utc` replaces both with ephemeris values. For exoplanets, stellar radius and orbital separation set angular diameter. Visibility near the horizon is approximate. Direct cloud shadows still use a central lighting direction even for a large star.
+
+### How to read Ruby Storm
+
+[Helling et al.](https://arxiv.org/abs/1906.08127) modeled mixed condensates including aluminium oxide at high dayside latitudes. Their model includes particles with centimetre-scale radii. For this experiment the radius is 290 micrometres so a sphere in the assumed gas stays in the low Reynolds number regime. The bright red color imagines [chromium-bearing corundum](https://www.gia.edu/royal-ruby). Neither that composition nor this storm has been observed. The model omits the chemistry of chromium and any crystal-scale optics.
+
+The [world file](../library/worlds/hat-p-7.json) supplies gas temperature, viscosity, molar mass, particle density, fall depth and wind relative to the moving storm. At the cloud base the solver balances buoyancy-corrected weight against Schiller–Naumann sphere drag and rejects Reynolds numbers of 800 or more. It holds that speed constant with depth. For a nominal 218 km fall this gives about 42 m/s and 87 minutes. Strong horizontal wind moving the whole storm does not count toward local drift. The lower half of the 3D cloud supplies the fall streaks in proportion to the square root of its optical depth. A fading density approximates evaporation.
+
+The thermal profile prescribes 2250 K at one bar, falling by 162 K per pressure scale height to a floor of 1320 K. A 12-band Planck calculation estimates emission from the deep boundary and absorbing cloud material. The lapse rate, cloud opacity, vertical extent, sodium column and visible tint are choices for this scene. The calculation omits gas line emission, heat transport and time-dependent microphysics.
 
 ## Where to put the camera
 

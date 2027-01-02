@@ -179,7 +179,7 @@ def surface_plan(p, online):
 def landscape_plan(args, model):
     """Present-day Earth has its own renderer, with air, weather and plants."""
     from engine import landscape
-    if camera_settings(args):
+    if set(camera_settings(args))-{'shutter_s'}:
         raise ValueError('Long exposures and fixed camera settings do not work for Earth landscapes yet. Use --stops')
     if args.target or args.strict or args.also or args.plume:
         raise ValueError('An Earth landscape takes --at, --utc, --look sun, moon, milky-way or a comet, --view, --lens, --model, --aurora and --stops')
@@ -187,6 +187,10 @@ def landscape_plan(args, model):
         p=dict(model)
     else:
         p=landscape.scene(args.at,args.utc,args.look,args.view or 'landscape',args.lens,placements(args.model),args.stops,args.weather or 'real',args.aurora)
+    if args.shutter is not None:
+        if 'aurora' not in p:
+            raise ValueError('Earth --shutter integrates aurora motion only. Add --aurora or use --stops')
+        p['aurora_seconds']=args.shutter
     width,spp=landscape.QUALITY[args.quality]
     if args.size:
         p['width'],p['height']=args.size
@@ -280,6 +284,7 @@ def flight_plan(args,model):
     if args.utc:
         p['utc']=args.utc
         p.pop('light',None)
+        p.pop('light_distance_au',None)
     if args.altitude is not None:
         p['height_km']=args.altitude
     if args.lens:
@@ -319,6 +324,12 @@ def hover_plan(args,model):
 
 
 def summary(p):
+    if 'expedition' in p:
+        q=p['expedition']
+        w,h=q['size']
+        return f"{q['title']} | fictional | {q['command']} | {w}x{h}"
+    if 'telescope_galaxy' in p:
+        return f"{p['telescope_galaxy']} | {p['telescope']} | idealized diffraction"
     if 'hover' in p:
         from engine import hover
         return hover.summary(p['hover'])
@@ -383,6 +394,21 @@ def review(p, stats, meta):
             warnings.append(name+' >2% at channel maximum')
         if stat['dark']>.995:
             warnings.append(name+' >99.5% near black')
+    if 'expedition' in p:
+        command=p['expedition'].get('command')
+        if command in ('zeel braid','zeel rush') and 'audit' in meta:
+            if meta['audit']['water_fraction'] < .01:
+                warnings.append('river occupies less than 1% of the view')
+            if meta['audit']['leaf_fraction'] < .002:
+                warnings.append('foreground vegetation is barely visible')
+        if command in ('zeel ice','zeel vent','zeel veil') and meta.get('audit',{}).get('water_fraction',1)<.005:
+            warnings.append('lake or pool is barely visible')
+        if command=='zeel moor' and meta.get('audit',{}).get('leaf_fraction',1)<.03:
+            warnings.append('grass covers less than 3% of the image')
+        if meta['contrast_levels'] < 8:
+            warnings.append('very little contrast, check --stops')
+        if list(p['expedition']['size']) != [stats['image.png'][k] for k in ('width','height')]:
+            warnings.append('unexpected image dimensions')
     if 'landscape' in p:
         from engine import landscape
         warnings+=landscape.review(p,meta)
@@ -425,9 +451,50 @@ def verify(folder, expected=None):
     return report
 
 
+def flight_inputs(q):
+    """The resolved plan records weather and geometry. Hash only its rendering dependencies."""
+    from engine import flight, skies
+    d=flight.world(q['flight'])
+    key=d['key']
+    files=['solar.py','engine/flight.py','engine/landscape.py','engine/skies.py','engine/lighting.py',
+           'engine/aerosol.py','engine/grown.py','observations/worlds.py','observations/atlas.py']
+    files += [str(f.relative_to(ROOT)) for f in (ROOT/'engine/weather').glob('*.[ch]pp')]
+    files.append('library/worlds/'+key.rsplit('-',1)[0]+'.json' if d.get('locked') else 'bodies/'+key+'/body.json')
+    if 'absorber' in d['air']:
+        files.append('library/gases/'+d['air']['absorber']['gas']+'.json')
+    types={c['type'] for c in q['weather'].get('clouds',[])}
+    files += ['library/clouds/'+name+'.json' for name in types]
+    forms={skies.kind(name)['form'] for name in types}
+    if forms.intersection({'heaps','storm'}):
+        files += [str(f.relative_to(ROOT)) for f in (ROOT/'library/clouds/grown').glob('*.cloud')]
+    return sorted(files)
+
+
 def run_job(args,p):
     from importlib.metadata import version
-    files=inventory()
+    if 'expedition' in p:
+        # Everything else, including preset values, is in the resolved plan.
+        files=['solar.py','engine/expedition.py','engine/spectrum.py']
+        if p['expedition'].get('renderer') == 'landscape':
+            files = ['solar.py','engine/expedition.py','engine/zeel.py','engine/landscape.py',
+                     'engine/lights.hpp','engine/skies.py','engine/grown.py','observations/earth.py',
+                     'observations/sky.py','observations/weather.py']
+            files += [f for f in inventory() if f.startswith(('engine/earth/', 'engine/weather/', 'engine/rock/'))]
+            if 'aurora_seconds' in p['expedition']:
+                files+=['engine/aurora.py','engine/aurora.cpp','engine/lights.py','library/auroras/curtains.json']
+            files += ['library/clouds/'+cloud['type']+'.json' for cloud in p['expedition']['weather']['clouds']]
+        elif 'volume' in p['expedition']:
+            files+=['engine/dust.py','engine/astro/kernels.py']
+        elif 'telescope' in p['expedition']:
+            files+=['engine/nursery.py','engine/telescope.py']
+        else:
+            files+=['engine/highlands.cpp','engine/aurora.py']
+            if 'aurora_seconds' in p['expedition']:
+                files+=['engine/aurora.cpp','library/auroras/curtains.json']
+    elif 'flight' in p:
+        files=flight_inputs(p['flight'])
+    else:
+        files=inventory()
     inputs={k:digest(ROOT/k) for k in files if not k.endswith('.md') and not k.startswith('tests/')}
     versions={k:version(k) for k in ('numpy','Pillow','scipy') if importlib.util.find_spec('PIL' if k=='Pillow' else k)}
     signature=dict(plan=p,name=args.name,quality=args.quality,files=inputs,versions=versions)
@@ -446,7 +513,17 @@ def run_job(args,p):
             meta={}
             with (stage/'engine.log').open('w+') as log, contextlib.redirect_stdout(log):
                 try:
-                    if 'scene' in p:
+                    if 'expedition' in p:
+                        from engine import expedition
+                        meta=expedition.draw(p['expedition'],stage/'image.png')
+                        write(stage/'image.json',meta)
+                        (stage/'notes.md').write_text(expedition.caption(meta,args.repeat),encoding='utf-8')
+                    elif 'telescope_galaxy' in p:
+                        from galaxies import portrait
+                        _,meta=portrait.render(p['telescope_galaxy'],p['tilt'],p['turn'],p['size'],p['zoom'],
+                                               p['stops'],p['samples'],stage/'image.png',linear=p['linear'],telescope=p['telescope'])
+                        (stage/'notes.md').write_text(meta['title']+'\n\n'+meta['telescope']['model']+'\n\nSee image.json for data sources and assumptions.\n', encoding='utf-8')
+                    elif 'scene' in p:
                         from engine import run
                         png,=run.run(p['scene'],stage)
                         meta=read(png.with_suffix('.json'))
@@ -544,6 +621,8 @@ def parser():
     q.add_argument('--track',action='store_true',help='let the camera follow the stars during a long exposure')
     q.add_argument('--save',type=Path,metavar='JOB.json',help='write the resolved scene for editing')
     q.add_argument('--beside',metavar='MOON',help='hover: the camera floats beyond this moon and looks past it at the asteroid')
+    q.add_argument('--orders',type=int,help='dust: number of scattering orders, 1 to 8, default 4')
+    q.add_argument('--telescope',choices=('jwst','hst','roman'),help='galaxy or nursery: ideal diffraction on linear RGB')
     q.add_argument('--tilt',type=float,help='galaxy, blackhole, hover: 0 from above, 90 edge-on. Left out with --turn: as seen from Earth')
     q.add_argument('--what-if',metavar='NAME',help='hover: a speculative look from body.json, such as bare-metal or metal-compounds for psyche. The picture is labeled')
     q.add_argument('--stretch',type=float,metavar='TIMES',help='hover: make colors this much stronger, as space agencies do to tell materials apart. The picture says so')
@@ -578,8 +657,25 @@ def main(words=None):
             print(f'{kind:5} {name} | {about} | {run}')
         return 0
     a=q.parse_args(words)
+    if a.orders is not None and a.command!='dust':
+        q.error('--orders applies to dust only')
+    if a.telescope and a.command not in ('galaxy','nursery'):
+        q.error('--telescope is available on galaxy and nursery')
     kept=[w for i,w in enumerate(words) if w!='--out' and (not i or words[i-1]!='--out')]
     a.repeat='python solar.py '+shlex.join([w for i,w in enumerate(kept) if w!='--online' or w not in kept[:i]])
+    if a.command=='viewer':
+        print(ROOT/'engine/astro/Kerr.html','| open locally in a WebGPU browser')
+        return 0
+    if a.command in ('zeel','nursery','dust'):
+        from engine import expedition
+        if a.final:
+            a.quality='final'
+        a.name=a.command+'-'+(a.argument or {'zeel':'braid','dust':'rift','nursery':a.telescope or 'jwst'}[a.command])
+        p=expedition.plan(a)
+        if a.plan:
+            print(json.dumps(p,separators=(',',':')) if a.json else summary(p))
+            return 0
+        return run_job(a,p)
     if a.command=='setup':
         setup.install()
         doctor()
@@ -652,7 +748,20 @@ def main(words=None):
             return 0
         from galaxies import portrait
         size,samples=(tuple(a.size) if a.size else (2400,1800) if a.final else (1000,750)),9 if a.final else 4
-        path,note=portrait.render(a.argument,a.tilt,a.turn,size,a.zoom,a.stops or 0.,samples,a.out,linear=a.linear)
+        if a.telescope and (a.out is None or a.out.suffix!='.png' or a.plan):
+            a.name='galaxy-'+a.argument+'-'+a.telescope
+            if a.argument not in galaxy.galaxies():
+                raise ValueError('Unknown galaxy '+a.argument)
+            if a.final or a.quality=='final':
+                a.quality='final'
+                size,samples=tuple(a.size or (2400,1800)),9
+            p=dict(telescope_galaxy=a.argument,tilt=a.tilt,turn=a.turn,size=size,zoom=a.zoom,
+                   stops=a.stops or 0.,samples=samples,linear=a.linear,telescope=a.telescope)
+            if a.plan:
+                print(json.dumps(p) if a.json else summary(p))
+                return 0
+            return run_job(a,p)
+        path,note=portrait.render(a.argument,a.tilt,a.turn,size,a.zoom,a.stops or 0.,samples,a.out,linear=a.linear,telescope=a.telescope)
         print(f"{path} | {note['title']} | tilt {note['tilt_deg']} turn {note['turn_deg']} | {note['parsecs_per_pixel']} pc per pixel | {note['seconds']} s")
         return 0
     if a.command=='blackhole':

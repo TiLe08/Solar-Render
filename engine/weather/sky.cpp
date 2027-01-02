@@ -18,10 +18,27 @@ int main(int argc,char**argv){
  Noise noise;noise.make(scramble(seed,1));air::Air air;clouds::Sky deck;low::Air damp;weather::Heaven heaven;V eye{0,0,float(num("eye",2))};
  air::Setup a;a.radius=num("radius",6371000);a.aod=num("dust",0);a.haze=num("dust_height",1500);a.scale=num("gas_height",8400);a.rayleigh=max(1e-12,num("gas",0));
  a.ozone=num("ozone",0);a.top=num("top",100000);a.absorber=floats("absorber");a.cold=num("cold",1e9);a.above=num("above",1);a.star=num("star",0);a.soil=vec("soil");a.extinction=floats("extinction");a.albedo=floats("albedo");a.phase=floats("phase");a.angles=floats("angles");
+ a.disk=num("star_disk",a.disk);
  air.init(a);
  const bool abyss=num("abyss",0)>0;vector<air::Source> sources;{auto &q=conf["sources"];for(size_t i=0;i+3<q.size();i+=4)sources.push_back({V{float(q[i]),float(q[i+1]),float(q[i+2])}.unit(),float(q[i+3])});}
  float wind=num("wind",4),from=num("wind_from",270)*PI/180;V blow{-sin(from),-cos(from),0};
  deck.R=a.radius;deck.src=sources;deck.a=&air;deck.pixel=px;deck.wind=blow;deck.speed=wind;damp.sky=&deck;damp.blow=blow;deck.read(conf["clouds"]);deck.open(string(argv[1])+"/grown");
+ if(auto &f=conf["fall"];f.size()==3)deck.fall={float(f[0]),float(f[1]),float(f[2])};
+ if(auto &t=conf["thermal"];t.size()==3&&a.star>0){
+   // Ratio B_lambda(T)/B_lambda(star) relative to a white Lambertian
+   // card at normal incidence. The illuminated stellar disk subtends
+   // projected solid angle pi sin^2(alpha).
+   deck.topOfAir=a.top;
+   for(int k=0;k<=256;k++){
+     double temp=max(t[2],t[0]-t[1]*a.top*k/(256*a.scale));
+     air::S ratio{};
+     for(int i=0;i<air::NL;i++){
+       double x=1.4387769e7/air::wave(i);
+       ratio[i]=expm1(x/a.star)/expm1(x/temp)/sq(sin(.5*a.disk));
+     }
+     deck.emission.push_back(air.rgb(ratio));
+   }
+ }
  {auto &q=conf["fog"];if(q.size()==4)damp.fog={float(q[0]),float(q[1]),float(q[2]),float(q[3])};}
  if(auto &q=conf["lightning"];q.size()>=5)heaven.strike=[&]{heaven.storm.make(deck,int(q[0]),float(q[1]),{float(q[2]),float(q[3]),0},{sin(az),cos(az),0},scramble(seed,71),[](float,float){return 0.f;},float(q[4]),q.size()>5?float(q[5]):0,eye.z);};
  heaven.make(air,deck,damp,noise,scramble(seed,9),eye,sources,a.soil,[](V){return V{};},{});
@@ -55,7 +72,7 @@ int main(int argc,char**argv){
      float u=n>1?spread(a0+q*.7548777f):.5f,v=n>1?spread(b0+q*.5698403f):.5f,start=spread(c0+q*.6180340f); // Evenly spread, so fewer rays serve.
 V d=aim(i+u,j+v),L,T;heaven.veil.find(i+u,j+v,1e7f,L,T);
      // Inside a giant planet the view down ends in the glow of deeper air, which lies in the shade of the clouds too.
-     float low=0;bool down=abyss&&d.z<0&&deck.ring(eye.z,d,0,low);float dim=1;if(down){L+=T*heaven.dome.under;T={};}
+     float low=0;bool down=abyss&&d.z<0&&deck.ring(eye.z,d,0,low);float dim=1;if(down){L+=T*(heaven.dome.under+deck.thermal(0));T={};}
      auto in=[&](const clouds::Result &c){ // Something at c.far that lets part of the light through.
        if(c.through>=.9999f)return;V l,k;heaven.veil.find(i+u,j+v,c.far,l,k);float g=shafts?1:mix(heaven.gloom,dim,c.through);
        V rest=L-l;L=l*g+k*c.light+V{max(0.f,rest.x),max(0.f,rest.y),max(0.f,rest.z)}*(c.through*dim);dim=1;T=T*c.through;hidden+=1-c.through;};

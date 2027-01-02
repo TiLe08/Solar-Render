@@ -1,0 +1,222 @@
+{
+  "braid": {
+    "title": "The Braid",
+    "renderer": "landscape",
+    "seed": 13,
+    "cloud_seed": 43,
+    "pitch": -2,
+    "az": 2,
+    "eye": 1.42,
+    "lens": 78,
+    "sun": [
+      77,
+      26
+    ],
+    "wind_m_s": 4.6,
+    "wind_from": 246.0,
+    "blade_m": 0.235,
+    "gravity": 9.80665,
+    "weather": {
+      "clouds": [
+        {
+          "type": "cumulus",
+          "cover": 0.19,
+          "wisps": 0.53,
+          "softness": 1.65
+        },
+        {
+          "type": "cirrus",
+          "cover": 0.22
+        }
+      ],
+      "temperature_c": 10,
+      "humidity": 0.71
+    },
+    "aerosol": 0.063,
+    "caption": "A split river winds between terraces of dark basalt, red grass and lichen in a glacial valley.",
+    "grade": 0.0048,
+    "riffle_scale_m": 23,
+    "discharge_m3_s": 164,
+    "manning_n": 0.039
+  },
+  "vent": {
+    "title": "Boiling Sound",
+    "renderer": "landscape",
+    "seed": 18,
+    "cloud_seed": 36,
+    "pitch": 6,
+    "az": 4,
+    "eye": 2.35,
+    "lens": 74,
+    "sun": [
+      39,
+      17
+    ],
+    "wind_m_s": 2.65,
+    "wind_from": 246.0,
+    "blade_m": 0.25,
+    "gravity": 9.80665,
+    "weather": {
+      "clouds": [
+        {
+          "type": "cumulus",
+          "cover": 0.13,
+          "wisps": 0.53,
+          "softness": 1.65
+        },
+        {
+          "type": "cirrus",
+          "cover": 0.22
+        }
+      ],
+      "temperature_c": 10,
+      "humidity": 0.71
+    },
+    "aerosol": 0.05,
+    "caption": "Wind carries the steam of a geyser across a mineral pool bordered by scarlet lichen.",
+    "vent": [
+      -5,
+      42,
+      0
+    ],
+    "jet_m_s": 17.8
+  },
+  "ice": {
+    "title": "Terminus",
+    "renderer": "landscape",
+    "seed": 29,
+    "cloud_seed": 47,
+    "pitch": 2,
+    "az": 3,
+    "eye": 1.62,
+    "lens": 61,
+    "sun": [
+      -108,
+      23
+    ],
+    "wind_m_s": 4.1,
+    "wind_from": 246.0,
+    "blade_m": 0.29,
+    "gravity": 9.80665,
+    "weather": {
+      "clouds": [
+        {
+          "type": "cumulus",
+          "cover": 0.26,
+          "wisps": 0.53,
+          "softness": 1.65
+        },
+        {
+          "type": "cirrus",
+          "cover": 0.22
+        }
+      ],
+      "temperature_c": 4,
+      "humidity": 0.71
+    },
+    "aerosol": 0.026,
+    "caption": "A blue tongue of ice descends into a steep trough above the flooded valley floor."
+  },
+  "veil": {
+    "title": "The Long Night",
+    "renderer": "landscape",
+    "seed": 57,
+    "cloud_seed": 75,
+    "pitch": 17,
+    "az": -8,
+    "eye": 2.1,
+    "lens": 96,
+    "sun": [
+      173,
+      -26
+    ],
+    "wind_m_s": 1.2,
+    "wind_from": 246.0,
+    "blade_m": 0.27,
+    "gravity": 9.80665,
+    "weather": {
+      "clouds": [],
+      "temperature_c": 4,
+      "humidity": 0.71
+    },
+    "aerosol": 0.05,
+    "caption": "Folded curtains above a dark loch. An invented moon lights the red slopes.",
+    "moon_flux": 8.5e-08
+  },
+  "rush": {
+    "title": "Redwater",
+    "renderer": "landscape",
+    "seed": 7,
+    "cloud_seed": 25,
+    "pitch": -6,
+    "az": 30,
+    "eye": 1.72,
+    "lens": 81,
+    "sun": [
+      112,
+      27
+    ],
+    "wind_m_s": 5.2,
+    "wind_from": 246.0,
+    "blade_m": 0.41,
+    "gravity": 9.80665,
+    "weather": {
+      "clouds": [
+        {
+          "type": "cumulus",
+          "cover": 0.24,
+          "wisps": 0.53,
+          "softness": 1.65
+        },
+        {
+          "type": "cirrus",
+          "cover": 0.22
+        }
+      ],
+      "temperature_c": 10,
+      "humidity": 0.71
+    },
+    "aerosol": 0.043,
+    "caption": "White water passes between tussocks of red grass in the highlands.",
+    "grade": 0.033,
+    "riffle_scale_m": 3.6,
+    "discharge_m3_s": 28,
+    "manning_n": 0.047
+  },
+  "moor": {
+    "title": "Seedfall",
+    "renderer": "landscape",
+    "seed": 35,
+    "cloud_seed": 53,
+    "pitch": 2,
+    "az": 5,
+    "eye": 0.88,
+    "lens": 71,
+    "sun": [
+      -21,
+      13
+    ],
+    "wind_m_s": 6.1,
+    "wind_from": 246.0,
+    "blade_m": 0.54,
+    "gravity": 9.80665,
+    "weather": {
+      "clouds": [
+        {
+          "type": "cumulus",
+          "cover": 0.21,
+          "wisps": 0.53,
+          "softness": 1.65
+        },
+        {
+          "type": "cirrus",
+          "cover": 0.22
+        }
+      ],
+      "temperature_c": 10,
+      "humidity": 0.71
+    },
+    "aerosol": 0.05,
+    "caption": "The last light catches copper seed heads above a rolling sea of garnet grass."
+  }
+}

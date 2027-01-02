@@ -13,9 +13,11 @@ struct Level{int n;float step,half;vector<float> z;vector<vector<float>> top;vec
 struct Ground{
  vector<Data> data;vector<Level> levels;const Noise *noise=nullptr;
  double R=7400000;float rough=1,reach=0,snowfall=0,fine=30,crumble=0; // crumble: more relief below half a meter, for loose soil.
+ bool alignedCover=false; // Synthetic cover and terrain already share a shoreline.
  bool frozen=false; // Lakes carry ice and snow.
  float winter=0;snow::Field drifts; // winter: how much of the land lies under snow, from 0 to 1.
  surf::Shore shore;bool wild(float x,float y,float &s)const{if(!shore.on())return false;s=shore.away(x,y);return s<1200&&s>-surf::Shore::WIDE*1.5f;} // Where waves and beach replace the map.
+ std::function<float(float,float,float)> waveHeight;
  std::function<float(float,float,float,float,float)> cut; // Gullies by place, slope and grid step.
  // Coarser data take over near the edge of each grid.
  template<class F> auto pick(float x,float y,F f)const{
@@ -44,6 +46,7 @@ struct Ground{
  Mix cover(float x,float y)const{
    // Ten meter squares get irregular outlines.
    float wx=x+4.5f*(*noise)(x*.11,y*.11)+1.2f*(*noise)(x*.53+9,y*.53),wy=y+4.5f*(*noise)(x*.11+50,y*.11)+1.2f*(*noise)(x*.53,y*.53+30);
+   if(alignedCover){wx=x;wy=y;}
    float r=std::max(std::abs(wx),std::abs(wy));size_t k=0;while(k+1<data.size()&&r>=data[k].half()*.95f)k++;
    const Data &d=data[k];Mix m;
    float u=std::clamp(wx/d.step+d.n/2,0.f,d.n-1.01f),v=std::clamp(wy/d.step+d.n/2,0.f,d.n-1.01f);int i=u,j=v;float f=u-i,g=v-j;
@@ -154,6 +157,8 @@ struct Ground{
            if(lies>0)z+=lies*drifts.height(x,y,sat(1.4f*m.forest),l.step);
          }
          if(float s;wild(x,y,s))z=shore.level(x,y,z,l.step);
+         if(waveHeight&&l.step<.7f&&std::abs(x)<100&&std::abs(y)<175)
+           z+=waveHeight(x,y,l.step)*step(.3f,.95f,cover(x,y).water);
          z-=float((double(x)*x+double(y)*y)/(2*R));
          if(outer&&r>.9f)z=mix(z,sample(levels[k+1],x,y),smooth((r-.9f)*10));
        }

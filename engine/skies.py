@@ -227,7 +227,7 @@ def build():
     return exe
 
 
-def compute(folder, air, radius_m, sources, camera, width, height, soil, weather=None, star_k=0, eye=2., spp=4, seed=84):
+def compute(folder, air, radius_m, sources, camera, width, height, soil, weather=None, star_k=0, eye=2., spp=4, seed=84, stellar_disk=None, thermal=None, fall=None):
     """Write the sky of a world into folder/air for engine/weather/layer.hpp and return what it holds.
 
     sources: directions to the star or stars with their power, 1 for a star as bright as white. weather: clouds, fog,
@@ -243,6 +243,12 @@ def compute(folder, air, radius_m, sources, camera, width, height, soil, weather
                  dust=air.get('dust_optical_depth', 0), dust_height=air.get('dust_height_m', 1500), ozone=air.get('ozone_du', 0), star=star_k, soil=soil,
                  sources=[x for d, p in sources for x in (*d, p)], clouds=[x for c in layer for x in c], fog=fog(weather.get('fog'), 0.), lightning=lightning(weather.get('lightning')),
                  wind=weather.get('wind_m_s', 4.), wind_from=weather.get('wind_from', 270.))
+    if stellar_disk is not None:
+        lines['star_disk'] = stellar_disk
+    if thermal is not None:
+        lines['thermal'] = thermal
+    if fall is not None:
+        lines['fall'] = fall
     if 'absorber' in air:
         lines['absorber'], lines['cold'], lines['above'] = absorber(air)
     lines['top'], lines['abyss'] = air.get('top_m', 100000), 'deepest_bar' in air

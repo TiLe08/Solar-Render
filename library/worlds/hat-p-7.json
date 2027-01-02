@@ -1,0 +1,130 @@
+{
+ "title": "HAT-P-7",
+ "star": {
+  "radius_sun": 1.84,
+  "teff_k": 6350
+ },
+ "planets": {
+  "b": {
+   "radius_earth": 16.93,
+   "period_d": 2.204735417,
+   "a_au": 0.03809,
+   "t0_bjd": 2454954.359,
+   "color": [
+    0.21,
+    0.17,
+    0.14
+   ],
+   "flight": {
+    "air": {
+     "radius_m": 107900000,
+     "deepest_bar": 1,
+     "gas_height_m": 320000,
+     "top_m": 3700000,
+     "gas_optical_depth": 0.103,
+     "abyss": [
+      0.024,
+      0.012,
+      0.009
+     ],
+     "dust_optical_depth": 0.052,
+     "dust_height_m": 356000,
+     "dust": {
+      "radius_um": 0.071,
+      "variance": 0.18,
+      "index": 1.75,
+      "absorption": [
+       [
+        390,
+        0.006
+       ],
+       [
+        540,
+        0.009
+       ],
+       [
+        700,
+        0.002
+       ]
+      ]
+     },
+     "absorber": {
+      "gas": "hot-sodium",
+      "km_amagat": 0.12
+     },
+     "source": "Helling et al. (2019), https://arxiv.org/abs/1906.08127",
+     "assumptions": [
+      "H2/He scale height at 1770 K, gravity 20 m/s\u00b2. Assumed aerosol constants and sodium column.",
+      "The effective temperature falls from 2250 K by 162 K per scale height to a floor of 1320 K. Gas emission lines and heat transport are omitted.",
+      "A trace chromium tint is illustrative. Pure corundum is colorless. The cloud particles are unresolved.",
+      "Constant terminal speed at cloud base and prescribed drift relative to the moving cloud. Evaporation is a taper.",
+      "The borrowed quartz tower shapes are illustrative. Their source studies HD 189733 b."
+     ]
+    },
+    "weather": {
+     "lat": 55,
+     "east": -82,
+     "height_km": 815,
+     "wind_from": 276,
+     "wind_m_s": 1620,
+     "clouds": [
+      {
+       "type": "mineral-sea",
+       "swirl": 2.1,
+       "shear": 2,
+       "wisps": 0.58
+      },
+      {
+       "type": "alumina-front",
+       "at": [
+        143,
+        770
+       ],
+       "shape": "storm-b"
+      },
+      {
+       "type": "quartz-towers",
+       "base_bar": 0.158,
+       "cover": 0.19,
+       "thickness_m": 232000,
+       "cell_m": 431000,
+       "color": [
+        0.975,
+        0.912,
+        0.893
+       ]
+      }
+     ]
+    },
+    "condensate": {
+     "gravity": 20.0,
+     "radius_um": 290,
+     "grain_density": 3980,
+     "molar_mass": 0.0023,
+     "gas_k": 1770,
+     "viscosity": 3.2e-05,
+     "depth_m": 218000,
+     "relative_wind_m_s": 19,
+     "optical_depth": 1.72
+    },
+    "thermal": [
+     2250,
+     162,
+     1320
+    ],
+    "camera": {
+     "az": 154,
+     "el": 6,
+     "hfov": 73
+    }
+   }
+  }
+ },
+ "source": "https://exoplanetarchive.ipac.caltech.edu/overview/HAT-P-7",
+ "credit": "NASA Exoplanet Archive, rounded composite values. Kepler transit epoch and period. Atmosphere adapted from the hypotheses of Helling et al. (2019).",
+ "license": "Published physical parameters and original model assumptions",
+ "assumptions": [
+  "Circular orbit and synchronous spin, substellar longitude 0. No particular observed date.",
+  "Hot gas giant with no surface. No measurement establishes ruby rain. Stellar variability can mimic weather changes (https://dspace.mit.edu/entities/publication/22c09e4b-ae7f-4dd8-bd83-9c3e2ac97f20)."
+ ]
+}

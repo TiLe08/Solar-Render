@@ -1,0 +1,102 @@
+astro-sim Scientific Algorithm Notices & Attributions
+=====================================================
+
+This package implements original CUDA, C++17/OpenMP, WGSL, and Python code
+derived from the following published scientific and numerical methods:
+
+- Geier, M., Schönherr, M., Pasquali, A., & Krafczyk, M. (2015).
+  "The cumulant lattice Boltzmann equation in three dimensions: Theory and
+  validation." Computers & Mathematics with Applications, 70(4), 507-547.
+  (D3Q27 cumulant collision operator and algebraic Galilean correction in
+  astro_sim.solvers.lbm.)
+
+- Lehmann, M. (2022).
+  "Esoteric Pull and Esoteric Push: Two Simple In-Place Streaming Schemes
+  for the Lattice Boltzmann Method on GPUs." Computation, 10(6), 92.
+  (Single-buffer race-free Esoteric-Pull streaming in astro_sim.solvers.lbm.)
+
+- Ginzburg, I., Verhaeghe, F., & d'Humières, D. (2008).
+  "Two-Relaxation-Time Lattice Boltzmann Scheme: About Parametrization,
+  Velocity, Pressure and Mixed Boundary Conditions." Communications in
+  Computational Physics, 3(2), 427-478.
+  (Galilean-invariant D3Q7 TRT passive scalar dust collision operator.)
+
+- L'Ecuyer, P., Munger, D., Lécot, C., & Tuffin, B. (2018); L'Ecuyer, P.,
+  Côté, G., & Nakayama, M. K. (2021).
+  "Sorting methods and convergence rates for Array-RQMC: Some empirical
+  comparisons" and Array-RQMC Markov-chain variance reduction methods.
+  (Long-chain multi-scatter Array-RQMC transport in astro_sim.transport.array_rqmc.)
+
+- Skilling, J. (2004).
+  "Programming the Hilbert curve." AIP Conference Proceedings, 707, 381-387.
+  (Exact 5D Hilbert state-space bijection in astro_sim.transport.array_rqmc.)
+
+- Burley, B. (2020).
+  "Practical Hash-based Owen Scrambling." Journal of Computer Graphics
+  Techniques, 9(4), 1-20.
+  (Hash-based Owen nested uniform scrambling for Sobol' point sets.)
+
+- Joe, S., & Kuo, F. Y. (2008).
+  "Constructing Sobol sequences with better two-dimensional projections."
+  SIAM Journal on Scientific Computing, 30(5), 2635-2654.
+
+- Bardeen, J. M. (1973), Jiang, C. et al. (2015, APIC), Esirkepov, T. Z. (2001),
+  and Bridson, R. et al. (2007, Curl-Noise) for Kerr shadow geodesics,
+  MLS-MPM/APIC transfers, charge-conserving PIC deposition, and divergence-free
+  subgrid filamentation.
+
+- Bruneton, E., & Neyret, F. (2008), Hillaire, S. (2020), and Cox, C., & Munk, W.
+  (1954) for the atmosphere tables and the sun glint on water in
+  astro_sim.optics.atmosphere. Ottosson, B. (2020) for the OKLab color space in
+  astro_sim.optics.spectral.
+
+- Hill, S. ACES tone curve fit in astro_sim._color, as published in BakingLab,
+  https://github.com/TheRealMJP/BakingLab by MJP and David Neubelt (MIT License).
+
+
+Third-Party Data
+================
+
+The MIT license in LICENSE covers the astro-sim code. It does not cover these
+tables, which keep their own licenses:
+
+1. CIE 1931 color-matching functions, 2 degree observer
+   File: astro_sim/optics/data/CIE_xyz_1931_2deg.csv (unmodified)
+   Source: International Commission on Illumination (CIE), 2019,
+   https://doi.org/10.25039/CIE.DS.xvudnb9b
+   License: Creative Commons Attribution-ShareAlike 4.0 International,
+   https://creativecommons.org/licenses/by-sa/4.0/
+
+2. Solar irradiance and ozone cross-section tables in
+   astro_sim/optics/atmosphere.py, from the precomputed atmospheric scattering
+   reference implementation,
+   https://github.com/ebruneton/precomputed_atmospheric_scattering
+   License: BSD 3-Clause, reproduced below.
+
+   Copyright (c) 2017 Eric Bruneton
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted provided that the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+   2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+   3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

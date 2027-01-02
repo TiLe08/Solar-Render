@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<!-- Solar Render adaptation of bcjordan/astro-sim d90b2ec14bea9572cac2622caed0d662a20402bf, with embedded shaders and on-demand rendering.
+MIT License
+
+Copyright (c) 2026 astro-sim contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kerr Black Hole — Live WebGPU Geodesic & Extended-Range HDR Viewer</title>
+  <style>
+    :root {
+      --bg: #050608;
+      --panel: rgba(10, 12, 16, 0.72);
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #eceef2;
+      --muted: #939aa8;
+      --accent: #e8b36b;
+      --hdr-ok: #5cd698;
+      --sdr-pill: #8c98ad;
+      --mono: "Liberation Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: "Liberation Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --serif: Georgia, "Times New Roman", serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: var(--sans); font-size: 13px;
+      user-select: none; -webkit-user-select: none;
+    }
+    canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+
+    /* Minimal Darkroom HUD */
+    .hud-top-left {
+      position: fixed; top: 18px; left: 20px; z-index: 10;
+      pointer-events: none; max-width: 440px;
+    }
+    .title {
+      font-family: var(--serif); font-weight: 400; font-size: 21px;
+      letter-spacing: 0.01em; color: #f6f3ee; line-height: 1.2;
+    }
+    .subtitle {
+      margin-top: 3px; font-size: 11.5px; color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+    .telemetry {
+      margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px;
+      font-family: var(--mono); font-size: 11px;
+    }
+    .pill {
+      padding: 3px 8px; border-radius: 3px;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      color: var(--text);
+    }
+    .pill.hdr { border-color: rgba(92, 214, 152, 0.45); color: var(--hdr-ok); }
+    .pill.sdr { border-color: rgba(140, 152, 173, 0.35); color: var(--sdr-pill); }
+    .pill.sim { border-color: rgba(232, 179, 107, 0.40); color: var(--accent); }
+
+    /* Provenance Drawer (bottom-left) */
+    .hud-bottom-left {
+      position: fixed; bottom: 18px; left: 20px; z-index: 10;
+      max-width: 440px;
+    }
+    .prov-btn {
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--muted); font-family: var(--mono); font-size: 11px;
+      padding: 5px 10px; border-radius: 3px; cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+    .prov-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.25); }
+    .prov-card {
+      margin-top: 8px; padding: 11px 13px; border-radius: 4px;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); font-family: var(--mono); font-size: 10.5px;
+      line-height: 1.55; color: var(--muted); display: none;
+    }
+    .prov-card.open { display: block; }
+    .prov-card b { color: var(--text); font-weight: 500; }
+
+    /* Collapsible Controls Panel (top-right) */
+    .hud-right {
+      position: fixed; top: 18px; right: 20px; z-index: 10; width: 274px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 4px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 12px; border-bottom: 1px solid var(--border);
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+      cursor: pointer;
+    }
+    .panel-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 10px; }
+    .hud-right.collapsed .panel-body { display: none; }
+    .hud-right.collapsed .panel-head { border-bottom: none; }
+
+    .ctrl { display: flex; flex-direction: column; gap: 4px; }
+    .ctrl-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11.5px; color: var(--muted);
+    }
+    .ctrl-row span.val { font-family: var(--mono); font-size: 11px; color: var(--text); }
+    input[type="range"] {
+      width: 100%; accent-color: var(--accent); height: 3px; cursor: pointer;
+    }
+    .preset-row, .toggle-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    }
+    .toggle-grid { grid-template-columns: 1fr 1fr; gap: 5px; }
+    button.mini {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
+      color: var(--muted); font-family: var(--mono); font-size: 10.5px;
+      padding: 5px 4px; border-radius: 3px; cursor: pointer; transition: 0.12s ease;
+    }
+    button.mini:hover { color: var(--text); border-color: rgba(255,255,255,0.28); }
+    button.mini.active {
+      color: var(--accent); border-color: rgba(232, 179, 107, 0.55);
+      background: rgba(232, 179, 107, 0.11);
+    }
+    select.mini {
+      width: 100%; background: rgba(15, 18, 24, 0.9); color: var(--text);
+      border: 1px solid var(--border); border-radius: 3px; padding: 5px 6px;
+      font-family: var(--mono); font-size: 11px;
+    }
+    .hint {
+      font-size: 10.5px; color: var(--muted); border-top: 1px solid var(--border);
+      padding-top: 8px; line-height: 1.4;
+    }
+    .error-banner {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(5, 6, 8, 0.92); z-index: 50; padding: 24px;
+    }
+    .error-banner.show { display: flex; }
+    .error-box {
+      max-width: 480px; padding: 20px; border-radius: 4px;
+      background: #101319; border: 1px solid rgba(255, 120, 100, 0.4);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="kerr-canvas"></canvas>
+
+  <div class="hud-top-left">
+    <div class="title">Kerr Spacetime Geodesics</div>
+    <div class="subtitle">Exact Kerr-Schild RK4 Hamiltonian Tracer &middot; Page-Thorne Relativistic Thin Disk</div>
+    <div class="telemetry">
+      <span class="pill" id="stat-spin">a* = 0.940</span>
+      <span class="pill" id="stat-isco">r_ISCO = 2.024 M</span>
+      <span class="pill" id="stat-rh">r_+ = 1.341 M</span>
+      <span class="pill" id="stat-fps">-- FPS</span>
+      <span class="pill sim">kind: "simulated"</span>
+      <span class="pill sdr" id="stat-hdr">Display: initializing</span>
+    </div>
+  </div>
+
+  <div class="hud-bottom-left">
+    <button class="prov-btn" id="prov-toggle">Provenance &amp; Physics Manifest &#9652;</button>
+    <div class="prov-card" id="prov-card"></div>
+  </div>
+
+  <div class="hud-right" id="ctrl-panel">
+    <div class="panel-head" id="panel-toggle">
+      <span>CONTROLS</span>
+      <span id="panel-arrow">&#9662;</span>
+    </div>
+    <div class="panel-body">
+      <div class="ctrl">
+        <div class="ctrl-row"><span>Kerr Spin a*</span><span class="val" id="val-spin">0.940</span></div>
+        <input id="inp-spin" type="range" min="0" max="0.998" step="0.002" value="0.94" />
+        <div class="preset-row">
+          <button class="mini" data-spin="0.000">0.00</button>
+          <button class="mini" data-spin="0.700">0.70</button>
+          <button class="mini active" data-spin="0.940">0.94</button>
+          <button class="mini" data-spin="0.995">0.995</button>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-row"><span>Inclination &theta;<sub>0</sub></span><span class="val" id="val-inc">82.0&deg;</span></div>
+        <input id="inp-inc" type="range" min="6" max="89" step="0.5" value="82" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-row"><span>Camera Distance</span><span class="val" id="val-dist">45.0 M</span></div>
+        <input id="inp-dist" type="range" min="16" max="85" step="0.5" value="45" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-row"><span>Exposure</span><span class="val" id="val-exp">1.00&times;</span></div>
+        <input id="inp-exp" type="range" min="0.35" max="2.5" step="0.05" value="1.0" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-row"><span>Display Transfer</span></div>
+        <select class="mini" id="sel-mode">
+          <option value="1">Extended HDR (BT.2020 &rarr; P3 16f)</option>
+          <option value="0">Filmic SDR (ACES)</option>
+          <option value="2">Split Compare (SDR | HDR)</option>
+        </select>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-row"><span>Render Scale</span></div>
+        <select class="mini" id="sel-scale">
+          <option value="1.0">100% Native</option>
+          <option value="0.75">75% Balanced</option>
+          <option value="0.5" selected>50% High-FPS</option>
+        </select>
+      </div>
+
+      <div class="toggle-grid">
+        <button class="mini active" id="btn-aa">4&times; Ring AA: ON</button>
+        <button class="mini active" id="btn-bloom">Lens Bloom: ON</button>
+        <button class="mini active" id="btn-stars">Starfield: ON</button>
+        <button class="mini" id="btn-play">Disk Orbit: OFF</button>
+      </div>
+
+      <div class="hint">
+        Drag to orbit &middot; Wheel to zoom &middot; Double-click to reset camera.
+      </div>
+    </div>
+  </div>
+
+  <div class="error-banner" id="err-banner">
+    <div class="error-box">
+      <div style="font-family:var(--serif);font-size:18px;margin-bottom:8px;">WebGPU Initialization Error</div>
+      <div id="err-msg" style="color:var(--muted);font-family:var(--mono);font-size:11.5px;"></div>
+    </div>
+  </div>
+
+  <script type="module">
+// Standalone WebGPU Kerr-Schild GR Geodesic + Extended-Range HDR Engine
+// Exact JS port of astro-sim camera tetrad, Page-Thorne disk profile, and Planck LUT.
+
+const PROVENANCE = Object.freeze({
+  kind: "simulated",
+  physics_included: [
+    "kerr_schild_null_geodesics_rk4",
+    "page_thorne_relativistic_thin_disk",
+    "gravitational_redshift_and_doppler_beaming",
+    "blackbody_550nm_radiative_transfer",
+    "asymptotic_outer_sphere_jump",
+  ],
+  physics_omitted: [
+    "grmhd_magnetic_reconnection",
+    "polarized_synchrotron_transport",
+    "self_gravity_of_accretion_disk",
+  ],
+});
+
+const DISC_W = 1536;
+const DISC_H = 3072;
+const HEAT_N = 1024;
+const BB_N = 256;
+
+// ---------------------------------------------------------------------------
+// Exact analytical Kerr formulas (G = c = M = 1)
+// ---------------------------------------------------------------------------
+function kerrHorizon(a) {
+  return 1.0 + Math.sqrt(Math.max(1.0 - a * a, 0.0));
+}
+
+function kerrIsco(a) {
+  if (Math.abs(a) >= 1.0) return a > 0 ? 1.0 : 9.0;
+  const c1 = Math.cbrt(1.0 - a * a);
+  const z1 = 1.0 + c1 * (Math.cbrt(1.0 + a) + Math.cbrt(1.0 - a));
+  const z2 = Math.sqrt(3.0 * a * a + z1 * z1);
+  const sign = a >= 0 ? 1.0 : -1.0;
+  return 3.0 + z2 - sign * Math.sqrt(Math.max((3.0 - z1) * (3.0 + z1 + 2.0 * z2), 0.0));
+}
+
+function pageThorneHeatTable(a, rOut = 15.0, n = HEAT_N) {
+  const rIn = kerrIsco(a);
+  const x0 = Math.sqrt(rIn);
+  const t = Math.acos(Math.max(-1.0, Math.min(1.0, a)));
+  const x1 = 2.0 * Math.cos((t - Math.PI) / 3.0);
+  const x2 = 2.0 * Math.cos((t + Math.PI) / 3.0);
+  const x3 = -2.0 * Math.cos(t / 3.0);
+  const roots = [
+    [x1, x2, x3],
+    [x2, x1, x3],
+    [x3, x1, x2],
+  ];
+  const logSpan = Math.log(rOut / rIn);
+  const flux = new Float64Array(n);
+  let peak = 1e-30;
+  for (let i = 0; i < n; i++) {
+    const r = rIn * Math.exp((i / (n - 1)) * logSpan);
+    if (r <= rIn) {
+      flux[i] = 0.0;
+      continue;
+    }
+    const x = Math.sqrt(r);
+    let s = x - x0 - 1.5 * a * Math.log(Math.max(x / x0, 1e-12));
+    for (const [p, q, w] of roots) {
+      if (Math.abs(p) > 1e-9) {
+        const num = Math.max(Math.abs(x - p), 1e-15);
+        const den = Math.max(Math.abs(x0 - p), 1e-15);
+        s -= (3.0 * (p - a) * (p - a) / (p * (p - q) * (p - w))) * Math.log(num / den);
+      }
+    }
+    const denom = x * x * Math.max(x * x * x - 3.0 * x + 2.0 * a, 1e-12);
+    const f = Math.max((1.5 / denom) * s / (4.0 * Math.PI * r), 0.0);
+    flux[i] = f;
+    if (f > peak) peak = f;
+  }
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    out[i] = Math.pow(flux[i] / peak, 0.25);
+  }
+  return out;
+}
+
+function planckTableVec4(richness = 1.9, n = BB_N) {
+  const tMin = 1000.0;
+  const tMax = 40000.0;
+  const logSpan = Math.log(tMax / tMin);
+  const lamNm = [];
+  for (let l = 380; l <= 780; l += 5) lamNm.push(l);
+  const gauss = (l, mu, s1, s2) => {
+    const s = l < mu ? s1 : s2;
+    const d = (l - mu) / s;
+    return Math.exp(-0.5 * d * d);
+  };
+  const X = lamNm.map(l => 1.056 * gauss(l, 599.8, 37.9, 31.0) + 0.362 * gauss(l, 442.0, 16.0, 26.7) - 0.065 * gauss(l, 501.1, 20.4, 26.2));
+  const Y = lamNm.map(l => 0.821 * gauss(l, 568.8, 46.9, 40.5) + 0.286 * gauss(l, 530.9, 16.3, 31.1));
+  const Z = lamNm.map(l => 1.217 * gauss(l, 437.0, 11.8, 36.0) + 0.681 * gauss(l, 459.0, 26.0, 13.8));
+
+  const out = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const T = tMin * Math.exp((i / (n - 1)) * logSpan);
+    let cx = 0, cy = 0, cz = 0;
+    for (let k = 0; k < lamNm.length; k++) {
+      const lm = lamNm[k] * 1e-9;
+      const rad = (1.0 / Math.pow(lm, 5)) / Math.expm1(1.4388e-2 / (lm * T));
+      cx += rad * X[k];
+      cy += rad * Y[k];
+      cz += rad * Z[k];
+    }
+    const r = Math.max(3.2406 * cx - 1.5372 * cy - 0.4986 * cz, 0.0);
+    const g = Math.max(-0.9689 * cx + 1.8758 * cy + 0.0415 * cz, 0.0);
+    const b = Math.max(0.0557 * cx - 0.2040 * cy + 1.0570 * cz, 0.0);
+    const pk = Math.max(r, g, b, 1e-12);
+    out[i * 4 + 0] = Math.pow(r / pk, richness);
+    out[i * 4 + 1] = Math.pow(g / pk, richness);
+    out[i * 4 + 2] = Math.pow(b / pk, richness);
+    out[i * 4 + 3] = 1.0;
+  }
+  return out;
+}
+
+function kerrSchildMetric(x, s) {
+  const q = x[0] * x[0] + x[1] * x[1] + x[2] * x[2] - s * s;
+  const r = Math.sqrt(0.5 * (q + Math.sqrt(q * q + 4.0 * s * s * x[2] * x[2])));
+  const f = (2.0 * r * r * r) / (r * r * r * r + s * s * x[2] * x[2]);
+  const invA = 1.0 / (r * r + s * s);
+  const l = [1.0, (r * x[0] + s * x[1]) * invA, (r * x[1] - s * x[0]) * invA, x[2] / r];
+  const g = [
+    [-1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+    [0, 0, 0, 1],
+  ];
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      g[i][j] += f * l[i] * l[j];
+    }
+  }
+  return g;
+}
+
+function mat4Vec4(M, v) {
+  return [
+    M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2] + M[0][3] * v[3],
+    M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2] + M[1][3] * v[3],
+    M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2] + M[2][3] * v[3],
+    M[3][0] * v[0] + M[3][1] * v[1] + M[3][2] * v[2] + M[3][3] * v[3],
+  ];
+}
+
+function dot4(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+}
+
+function cross3(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+function norm3(v) {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1e-12;
+  return [v[0] / l, v[1] / l, v[2] / l];
+}
+
+function cameraTetrad(pos, lookAt, a, rollRad = 0.0) {
+  const g = kerrSchildMetric(pos, -a);
+  const fwd = norm3([lookAt[0] - pos[0], lookAt[1] - pos[1], lookAt[2] - pos[2]]);
+  let upRef = [0, 0, 1];
+  if (Math.abs(fwd[2]) > 0.999) upRef = [0, 1, 0];
+  let right = norm3(cross3(fwd, upRef));
+  let up = cross3(right, fwd);
+  const cr = Math.cos(rollRad);
+  const sr = Math.sin(rollRad);
+  const rRot = [cr * right[0] + sr * up[0], cr * right[1] + sr * up[1], cr * right[2] + sr * up[2]];
+  const uRot = [cr * up[0] - sr * right[0], cr * up[1] - sr * right[1], cr * up[2] - sr * right[2]];
+  right = rRot;
+  up = uRot;
+
+  const basis = [[1.0 / Math.sqrt(-g[0][0]), 0.0, 0.0, 0.0]];
+  for (const v of [fwd, right, up]) {
+    let w = [0.0, v[0], v[1], v[2]];
+    for (let i = 0; i < basis.length; i++) {
+      const sign = i > 0 ? 1.0 : -1.0;
+      const gk = mat4Vec4(g, basis[i]);
+      const proj = sign * dot4(w, gk);
+      w = [w[0] - proj * basis[i][0], w[1] - proj * basis[i][1], w[2] - proj * basis[i][2], w[3] - proj * basis[i][3]];
+    }
+    const gw = mat4Vec4(g, w);
+    const inv = 1.0 / Math.sqrt(Math.max(dot4(w, gw), 1e-12));
+    basis.push([w[0] * inv, w[1] * inv, w[2] * inv, w[3] * inv]);
+  }
+  const covT = mat4Vec4(g, basis[0]);
+  const covF = mat4Vec4(g, basis[1]);
+  const covR = mat4Vec4(g, basis[2]);
+  const covU = mat4Vec4(g, basis[3]);
+  return { t: covT, r: covR, u: covU, f: covF };
+}
+
+// ---------------------------------------------------------------------------
+// WebGPU Kerr HDR Renderer
+// ---------------------------------------------------------------------------
+class KerrWebGPUEngine {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.device = null;
+    this.context = null;
+    this.canvasFormat = "bgra8unorm";
+    this.hdrActive = false;
+    this.useP3 = false;
+    this.applySrgbOetf = true;
+    this.width = 0;
+    this.height = 0;
+    this.discKey = "";
+    this.heatSpin = null;
+
+    this.state = {
+      spin: 0.94,
+      rOut: 15.0,
+      diskThickness: 0.022,
+      opacity: 0.24,
+      gain: 2.9,
+      peakKelvin: 8200.0,
+      clump: 4.3,
+      richness: 1.9,
+      time: 51.0,
+      period: 150.0,
+      farRadius: 260.0,
+      maxSteps: 2600,
+      rAsymp: 25.0,
+      cameraDistance: 45.0,
+      inclinationDeg: 82.0,
+      azimuthDeg: 8.0,
+      rollDeg: -7.0,
+      fovDeg: 46.0,
+      lookAt: [0.0, 0.0, -0.35],
+      exposure: 1.0,
+      bloomEnabled: true,
+      bloomStrength: 0.22,
+      bloomThreshold: 1.15,
+      hdrHeadroom: 4.0,
+      displayMode: 1, // 0=SDR ACES, 1=Extended HDR, 2=Split
+      starfield: true,
+      adaptiveAA: true,
+      playing: false,
+      timeSpeed: 3.5,
+      renderScale: 0.5,
+    };
+  }
+
+  async init() {
+    if (!navigator.gpu) {
+      throw new Error("WebGPU is not available in this browser. Try Chrome 121+, Edge, or Safari 18+.");
+    }
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    if (!adapter) {
+      throw new Error("No WebGPU GPU adapter found.");
+    }
+    this.device = await adapter.requestDevice();
+    this.context = this.canvas.getContext("webgpu");
+
+    // Attempt Extended-Range HDR (rgba16float + display-p3 + toneMapping:{mode:'extended'})
+    const wantsHDR = window.matchMedia && window.matchMedia("(dynamic-range: high)").matches;
+    this.hdrActive = false;
+    this.useP3 = false;
+    this.applySrgbOetf = true;
+    try {
+      this.context.configure({
+        device: this.device,
+        format: "rgba16float",
+        colorSpace: "display-p3",
+        toneMapping: { mode: "extended" },
+        alphaMode: "opaque",
+      });
+      this.canvasFormat = "rgba16float";
+      this.hdrActive = true;
+      this.useP3 = true;
+      this.applySrgbOetf = false; // rgba16float canvas takes linear light directly
+    } catch {
+      try {
+        this.context.configure({
+          device: this.device,
+          format: "rgba16float",
+          colorSpace: "display-p3",
+          alphaMode: "opaque",
+        });
+        this.canvasFormat = "rgba16float";
+        this.hdrActive = wantsHDR;
+        this.useP3 = true;
+        this.applySrgbOetf = false;
+      } catch {
+        this.canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+        this.context.configure({
+          device: this.device,
+          format: this.canvasFormat,
+          alphaMode: "opaque",
+        });
+        this.hdrActive = false;
+        this.useP3 = false;
+        this.applySrgbOetf = true;
+      }
+    }
+    if (!this.hdrActive) {
+      this.state.displayMode = 0;
+    }
+
+    const geoSrc = "// Kerr-Schild GR Geodesic Ray Tracer + Page-Thorne Accretion Disk (WGSL, G=c=M=1)\nconst PI: f32 = 3.14159265358979323846;\n\nstruct Params {\n  eye_pos_sx: vec4<f32>,\n  tet_t: vec4<f32>,\n  tet_r: vec4<f32>,\n  tet_u: vec4<f32>,\n  tet_f: vec4<f32>,\n  view_cfg: vec4<f32>, // sy, r_asymp, shear_thresh, contrast_thresh\n  hole0: vec4<f32>,    // a, rh, rin, rout\n  hole1: vec4<f32>,    // thick, opacity, gain, tpeak\n  hole2: vec4<f32>,    // clump, time, period, far\n  disc_map: vec4<f32>, // base, inv_span, n0, n1\n  dims: vec4<u32>,     // W, H, max_steps, flags (bit0=tex, bit1=stars, bit2=aa)\n  tex_dims: vec4<u32>, // disc_w, disc_h, heat_len, pad\n};\n\nstruct Ray { x: vec3<f32>, p: vec3<f32> };\nstruct IndirectArgs { wg_x: u32, wg_y: u32, wg_z: u32, edge_count: u32 };\nstruct TraceOut { rad_T: vec4<f32>, esc_dir: vec4<f32> };\n\n@group(0) @binding(0) var<uniform> P: Params;\n@group(0) @binding(1) var<storage, read> heat_lut: array<f32>;\n@group(0) @binding(2) var<storage, read> bb_lut: array<vec4<f32>>;\n@group(0) @binding(3) var disc_tex: texture_2d<f32>;\n@group(0) @binding(4) var disc_samp: sampler;\n@group(0) @binding(5) var<storage, read_write> out_rad: array<vec4<f32>>;\n@group(0) @binding(6) var<storage, read_write> out_dir_buf: array<vec4<f32>>;\n@group(0) @binding(7) var<storage, read_write> edge_pixels: array<u32>;\n@group(0) @binding(8) var<storage, read_write> edge_counter: atomic<u32>;\n@group(0) @binding(9) var<storage, read_write> indirect_args: IndirectArgs;\n@group(1) @binding(0) var disc_tex_out: texture_storage_2d<rgba16float, write>;\n\nfn ss(a: f32, b: f32, x: f32) -> f32 {\n  let t = clamp((x - a) / (b - a), 0.0, 1.0);\n  return t * t * (3.0 - 2.0 * t);\n}\n\nfn h1(x_in: u32) -> u32 {\n  var x = x_in ^ (x_in >> 16u);\n  x = x * 0x7feb352du;\n  x = x ^ (x >> 15u);\n  x = x * 0x846ca68bu;\n  return x ^ (x >> 16u);\n}\n\nfn h4(x: i32, y: i32, z: i32, w: i32) -> u32 {\n  return h1(bitcast<u32>(x) * 0x8da6b343u ^ h1(bitcast<u32>(y) * 0xd8163841u ^ h1(bitcast<u32>(z) * 0xcb1ab31fu ^ bitcast<u32>(w) * 0x165667b1u)));\n}\n\nfn grd(h: u32, x: f32, y: f32, z: f32, w: f32) -> f32 {\n  let k = h & 31u;\n  let a = select(y, x, k < 24u);\n  let b = select(z, y, k < 16u);\n  let c = select(w, z, k < 8u);\n  return select(a, -a, (k & 1u) != 0u) + select(b, -b, (k & 2u) != 0u) + select(c, -c, (k & 4u) != 0u);\n}\n\nfn qu(t: f32) -> f32 { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }\n\nfn noise3(x_in: f32, y_in: f32, z_in: f32) -> f32 {\n  let fx = floor(x_in); let fy = floor(y_in); let fz = floor(z_in);\n  let X = i32(fx); let Y = i32(fy); let Z = i32(fz);\n  let x = x_in - fx; let y = y_in - fy; let z = z_in - fz;\n  let a = qu(x); let b = qu(y); let c = qu(z);\n  var r: f32 = 0.0;\n  for (var i: i32 = 0; i < 8; i = i + 1) {\n    let p = i & 1; let q = (i >> 1) & 1; let s = i >> 2;\n    r = r + select(1.0 - a, a, p != 0) * select(1.0 - b, b, q != 0) * select(1.0 - c, c, s != 0)\n          * grd(h4(X + p, Y + q, Z + s, 7) % 24u, x - f32(p), y - f32(q), z - f32(s), 0.0);\n  }\n  return r * 0.95;\n}\n\nfn fbm(p_in: vec3<f32>, octaves: i32) -> f32 {\n  var p = p_in; var a: f32 = 0.5; var s: f32 = 0.0;\n  for (var i: i32 = 0; i < octaves; i = i + 1) {\n    s = s + a * noise3(p.x, p.y, p.z);\n    p = p * 2.03 + vec3<f32>(17.1, 3.7, 9.2);\n    a = a * 0.5;\n  }\n  return s;\n}\n\n// Exact Kerr-Schild oblate spheroid radius & Hamiltonian flow\nfn ksr(x: vec3<f32>, a: f32) -> f32 {\n  let q = dot(x, x) - a * a;\n  return sqrt(0.5 * (q + sqrt(q * q + 4.0 * a * a * x.z * x.z)));\n}\n\nfn flow(y: Ray, s: f32, E: f32) -> Ray {\n  let x = y.x; let p = y.p; let a2 = s * s; let r = ksr(x, s); let r2 = r * r;\n  let A = 1.0 / (r2 + a2); let W = r2 * r2 + a2 * x.z * x.z; let iW = 1.0 / W;\n  let f = 2.0 * r * r2 * iW;\n  let l = vec3<f32>((r * x.x + s * x.y) * A, (r * x.y - s * x.x) * A, x.z / r);\n  let xy = x.x * p.x + x.y * p.y; let cr = x.y * p.x - x.x * p.y;\n  let N = r * xy + s * cr; let S = E + N * A + x.z * p.z / r; let fS = f * S;\n  let D = 1.0 / (r * (x.x * x.x + x.y * x.y) * A * A + x.z * x.z / (r * r2));\n  let dr = vec3<f32>(x.x * A * D, x.y * A * D, x.z * D / r2);\n  let fr = (f / r) * (3.0 - 4.0 * r2 * r2 * iW);\n  let fz = -2.0 * f * a2 * x.z * iW;\n  let Gr = xy * A - 2.0 * r * N * A * A - x.z * p.z / r2;\n  let k = 0.5 * S * S * fr + fS * Gr;\n  return Ray(p - l * fS, dr * k + vec3<f32>(fS * (r * p.x - s * p.y) * A, fS * (r * p.y + s * p.x) * A, fS * p.z / r + 0.5 * S * S * fz));\n}\n\nfn along(y: Ray, d: Ray, h: f32) -> Ray { return Ray(y.x + d.x * h, y.p + d.p * h); }\n\nfn rk4(y: Ray, k1: Ray, s: f32, E: f32, h: f32) -> Ray {\n  let k2 = flow(along(y, k1, h * 0.5), s, E);\n  let k3 = flow(along(y, k2, h * 0.5), s, E);\n  let k4 = flow(along(y, k3, h), s, E);\n  let h6 = h / 6.0;\n  return Ray(y.x + (k1.x + (k2.x + k3.x) * 2.0 + k4.x) * h6, y.p + (k1.p + (k2.p + k3.p) * 2.0 + k4.p) * h6);\n}\n\nfn start_ray(X: f32, Y: f32, E_out: ptr<function, f32>) -> Ray {\n  var a = P.eye_pos_sx.w * (2.0 * X / f32(P.dims.x) - 1.0);\n  var b = P.view_cfg.x * (1.0 - 2.0 * Y / f32(P.dims.y));\n  let n = 1.0 / sqrt(1.0 + a * a + b * b);\n  a = a * n; b = b * n;\n  let cov = P.tet_t + a * P.tet_r + b * P.tet_u + n * P.tet_f;\n  *E_out = -cov.x;\n  return Ray(P.eye_pos_sx.xyz, cov.yzw);\n}\n\nfn omega_kerr(R: f32, a: f32) -> f32 { return 1.0 / (R * sqrt(R) + a); }\nfn clock_rate(R: f32, a: f32) -> f32 {\n  let q = 1.0 / (R * sqrt(R));\n  return (1.0 + a * q) / sqrt(max(1.0 - 3.0 / R + 2.0 * a * q, 1e-4));\n}\nfn planck550(T: f32, T0: f32) -> f32 {\n  return (exp(26160.0 / T0) - 1.0) / (exp(min(26160.0 / max(T, 300.0), 80.0)) - 1.0);\n}\nfn bb_sample(T: f32) -> vec3<f32> {\n  let u = clamp(log(max(T, 1.0) / 1000.0) / 3.6888795, 0.0, 1.0) * 255.0;\n  let i = min(u32(u), 254u);\n  return mix(bb_lut[i].rgb, bb_lut[i + 1u].rgb, u - f32(i));\n}\n\nfn asymptotic_escape_dir(x: vec3<f32>, d_loc: vec3<f32>, r: f32) -> vec3<f32> {\n  let rhat = normalize(x);\n  let cp = clamp(dot(rhat, d_loc), 0.0, 1.0);\n  let perp = rhat - d_loc * cp;\n  return normalize(d_loc - perp * ((1.0 / max(r, 1.0)) * (2.0 / (1.0 + cp) - cp)));\n}\n\nfn clumps_tex(R: f32, ph: f32, zh: f32) -> f32 {\n  let w = omega_kerr(R, P.hole0.x); let lr = log(R) * 13.0;\n  let vb = (lr + 0.3 * zh - P.disc_map.x) * P.disc_map.y;\n  let vf = (lr - P.disc_map.x) * P.disc_map.y;\n  let u0 = P.hole2.y / P.hole2.z; let v0 = u0 - floor(u0); let g0 = 1.0 - abs(2.0 * v0 - 1.0);\n  let t0 = (ph - w * (v0 - 0.5) * P.hole2.z) * (0.5 / PI);\n  let b0 = textureSampleLevel(disc_tex, disc_samp, vec2<f32>(t0, vb), 0.0).r;\n  let f0 = textureSampleLevel(disc_tex, disc_samp, vec2<f32>(t0, vf), 0.0).g;\n  let u1 = u0 + 0.5; let v1 = u1 - floor(u1); let g1 = 1.0 - abs(2.0 * v1 - 1.0);\n  let t1 = (ph - w * (v1 - 0.5) * P.hole2.z) * (0.5 / PI);\n  let b1 = textureSampleLevel(disc_tex, disc_samp, vec2<f32>(t1, vb), 0.0).b;\n  let f1 = textureSampleLevel(disc_tex, disc_samp, vec2<f32>(t1, vf), 0.0).a;\n  return exp(P.hole2.x * (g0 * (1.6 * b0 + 1.3 * (0.28 - abs(2.0 * f0))) + g1 * (1.6 * b1 + 1.3 * (0.28 - abs(2.0 * f1)))));\n}\n\nfn starfield_bg(d: vec3<f32>) -> vec3<f32> {\n  let gl = abs(dot(d, normalize(vec3<f32>(0.28, -0.52, 0.81))));\n  var col = vec3<f32>(0.55, 0.68, 1.0) * (exp(-gl * gl * 18.0) * 0.0045);\n  let cf = d * 190.0;\n  let cell = vec3<i32>(floor(cf));\n  let hh = h4(cell.x, cell.y, cell.z, 913);\n  let u = f32(hh & 0xffffffu) * (1.0 / 16777216.0);\n  if (u > 0.992) {\n    let jit = (vec3<f32>(f32((hh >> 3u) & 255u), f32((hh >> 11u) & 255u), f32((hh >> 19u) & 255u)) / 255.0 - 0.5) * 0.65;\n    let f = fract(cf) - 0.5 - jit;\n    let core = exp(-dot(f, f) * 52.0);\n    let mag = pow((u - 0.992) / 0.008, 2.2) * 3.8;\n    col = col + bb_sample(mix(3400.0, 16000.0, f32((hh >> 5u) & 255u) / 255.0)) * (mag * core);\n  }\n  return col;\n}\n\nfn trace_single_ray(X: f32, Y: f32) -> TraceOut {\n  let a = P.hole0.x; let rh = P.hole0.y; let rin = P.hole0.z; let rout = P.hole0.w;\n  let thick = P.hole1.x; let opacity = P.hole1.y; let gain = P.hole1.z; let tpeak = P.hole1.w;\n  let far_r = P.hole2.w; let r_asymp = P.view_cfg.y;\n  let use_stars = (P.dims.w & 2u) != 0u;\n  let nh = f32(P.tex_dims.z - 1u);\n  let iw = 1.0 / log(rout / rin);\n  let s = -a;\n  var E: f32 = 1.0;\n  var y = start_ray(X, Y, &E);\n  let Lz = -(y.x.x * y.p.y - y.x.y * y.p.x);\n  var c = vec3<f32>(0.0);\n  var T: f32 = 1.0;\n  var out_dir = vec4<f32>(0.0);\n\n  for (var i: u32 = 0u; i < P.dims.z; i = i + 1u) {\n    let r = ksr(y.x, s);\n    if (r < rh * 1.004 || T < 0.002) { T = 0.0; break; }\n    let k = flow(y, s, E);\n    let v = length(k.x);\n    let rdotv = dot(y.x, k.x);\n    if (r > far_r && rdotv > 0.0) { out_dir = vec4<f32>(k.x / v, 1.0); break; }\n    if (r_asymp > 0.0 && r > r_asymp && rdotv > 0.0) {\n      out_dir = vec4<f32>(asymptotic_escape_dir(y.x, k.x / v, r), 1.0);\n      break;\n    }\n    var st = 0.07 * r * (1.0 + ss(20.0, 120.0, r));\n    let R = sqrt(max(y.x.x * y.x.x + y.x.y * y.x.y, 1e-6));\n    if (r_asymp > 0.0 && r > r_asymp) { st = max(st, 0.22 * r); }\n    let H_d = thick * R;\n    let az = abs(y.x.z);\n    var in_slab = false;\n    if (R < rout * 1.15 && R > rin * 0.6) {\n      let gap = az - 2.8 * H_d;\n      st = min(st, max(0.34 * H_d, 0.55 * gap));\n      in_slab = gap < 0.0;\n    } else if (R < rout * 1.6) {\n      st = min(st, max(0.34 * H_d, 0.5 * (abs(R - rout) + az)));\n    }\n    if (in_slab) {\n      let m = y.x + k.x * (0.5 * st / v);\n      let rk = ksr(m, s);\n      let Rm = sqrt(max(rk * rk * (1.0 - m.z * m.z / (rk * rk)), 1e-6));\n      if (Rm > rin && Rm < rout) {\n        let zh = m.z / (thick * Rm);\n        let edge = ss(rin, rin * 1.12, Rm) * ss(rout, rout * 0.62, Rm);\n        let slab = exp(-0.5 * zh * zh) - 0.0198;\n        if (slab * edge > 0.0004) {\n          let em = (E - omega_kerr(Rm, a) * Lz) * clock_rate(Rm, a);\n          let g = 1.0 / max(em, 1e-3);\n          let clp = clumps_tex(Rm, atan2(m.y, m.x), zh);\n          let dt = opacity * slab * edge * clp * em * st / (v * thick * Rm);\n          let u = log(Rm / rin) * iw * nh;\n          let j = min(u32(max(u, 0.0)), P.tex_dims.z - 2u);\n          let Te = tpeak * mix(heat_lut[j], heat_lut[j + 1u], u - f32(j)) * g;\n          let ab = 1.0 - exp(-dt);\n          c = c + bb_sample(Te) * (gain * planck550(Te, tpeak) * T * ab);\n          T = T * (1.0 - ab);\n        }\n      }\n    }\n    y = rk4(y, k, s, E, st / v);\n    if (i == P.dims.z - 1u) { T = 0.0; }\n  }\n  if (use_stars && out_dir.w > 0.5 && T > 0.002) { c = c + starfield_bg(out_dir.xyz) * T; }\n  return TraceOut(vec4<f32>(c, T), out_dir);\n}\n\n@compute @workgroup_size(16, 16)\nfn bake_disc(@builtin(global_invocation_id) gid: vec3<u32>) {\n  if (gid.x >= P.tex_dims.x || gid.y >= P.tex_dims.y) { return; }\n  let q = (f32(gid.x) + 0.5) * (2.0 * PI / f32(P.tex_dims.x));\n  let lr = P.disc_map.x + (f32(gid.y) + 0.5) / (P.disc_map.y * f32(P.tex_dims.y));\n  let cq = 2.4 * cos(q); let sq = 2.4 * sin(q);\n  let c0 = vec3<f32>(cq + 13.1 * P.disc_map.z, sq, lr);\n  let b0 = clamp(fbm(c0, 5), -1.0, 1.0);\n  let f0 = clamp(fbm(vec3<f32>(c0.x * 1.9 + 3.0, c0.y * 1.9, lr * 1.9 + 9.0), 4), -1.0, 1.0);\n  let c1 = vec3<f32>(cq + 13.1 * P.disc_map.w, sq + 7.7, lr);\n  let b1 = clamp(fbm(c1, 5), -1.0, 1.0);\n  let f1 = clamp(fbm(vec3<f32>(c1.x * 1.9 + 3.0, c1.y * 1.9, lr * 1.9 + 9.0), 4), -1.0, 1.0);\n  textureStore(disc_tex_out, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<f32>(b0, f0, b1, f1));\n}\n\n@compute @workgroup_size(8, 8)\nfn trace_base(@builtin(global_invocation_id) gid: vec3<u32>) {\n  if (gid.x >= P.dims.x || gid.y >= P.dims.y) { return; }\n  let res = trace_single_ray(f32(gid.x) + 0.5, f32(gid.y) + 0.5);\n  let pix = gid.y * P.dims.x + gid.x;\n  out_rad[pix] = res.rad_T;\n  out_dir_buf[pix] = res.esc_dir;\n}\n\n@compute @workgroup_size(8, 8)\nfn detect_edges(@builtin(global_invocation_id) gid: vec3<u32>) {\n  let W = i32(P.dims.x); let H = i32(P.dims.y);\n  let X = i32(gid.x); let Y = i32(gid.y);\n  if (X >= W || Y >= H) { return; }\n  let pix = u32(Y * W + X);\n  let oc = out_rad[pix]; let dc = out_dir_buf[pix];\n  let lc = 0.2126 * oc.x + 0.7152 * oc.y + 0.0722 * oc.z;\n  var lmin = lc; var lmax = lc; var max_shear: f32 = 0.0; var h_edge = false;\n  for (var dy: i32 = -1; dy <= 1; dy = dy + 1) {\n    let ny = clamp(Y + dy, 0, H - 1);\n    for (var dx: i32 = -1; dx <= 1; dx = dx + 1) {\n      if (dx == 0 && dy == 0) { continue; }\n      let np = u32(ny * W + clamp(X + dx, 0, W - 1));\n      let on = out_rad[np]; let dn = out_dir_buf[np];\n      if ((dc.w > 0.5) != (dn.w > 0.5)) { h_edge = true; }\n      else if (dc.w > 0.5 && dn.w > 0.5) { max_shear = max(max_shear, length(dn.xyz - dc.xyz)); }\n      let ln = 0.2126 * on.x + 0.7152 * on.y + 0.0722 * on.z;\n      lmin = min(lmin, ln); lmax = max(lmax, ln);\n    }\n  }\n  if (h_edge || max_shear > P.view_cfg.z || (lmax - lmin) / (lc + 0.04) > P.view_cfg.w) {\n    edge_pixels[atomicAdd(&edge_counter, 1u)] = pix;\n  }\n}\n\n@compute @workgroup_size(1)\nfn prepare_indirect() {\n  let n = atomicLoad(&edge_counter);\n  indirect_args.wg_x = (n * 4u + 63u) / 64u;\n  indirect_args.wg_y = 1u;\n  indirect_args.wg_z = 1u;\n  indirect_args.edge_count = n;\n}\n\nvar<workgroup> sh_rad: array<vec3<f32>, 64>;\n\n@compute @workgroup_size(64)\nfn trace_edges(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation_id) lid: vec3<u32>) {\n  let eidx = gid.x >> 2u; let sub = gid.x & 3u;\n  let n_edges = atomicLoad(&edge_counter);\n  var rad = vec3<f32>(0.0); var base_pix: u32 = 0u;\n  if (eidx < n_edges) {\n    base_pix = edge_pixels[eidx];\n    let W = P.dims.x;\n    let X = f32(base_pix % W) + select(0.25, 0.75, (sub & 1u) != 0u);\n    let Y = f32(base_pix / W) + select(0.25, 0.75, (sub >> 1u) != 0u);\n    rad = trace_single_ray(X, Y).rad_T.rgb;\n  }\n  sh_rad[lid.x] = rad;\n  workgroupBarrier();\n  if (eidx < n_edges && sub == 0u) {\n    var c = vec3<f32>(0.0); var sw: f32 = 0.0;\n    for (var s: u32 = 0u; s < 4u; s = s + 1u) {\n      let e = sh_rad[lid.x + s];\n      let g = 1.0 / (1.0 + max(e.x, max(e.y, e.z)));\n      c = c + e * g; sw = sw + g;\n    }\n    out_rad[base_pix] = vec4<f32>(c / max(sw, 1e-8), out_rad[base_pix].a);\n  }\n}\n";
+    const optSrc = "// BT.2020 Optics, Lens Bloom & Extended-Range HDR / ACES Display Shader (WGSL)\nstruct OpticsParams {\n  tone0: vec4<f32>, // exposure, bloom_strength, bloom_threshold, hdr_headroom\n  tone1: vec4<f32>, // blur_dx, blur_dy, split_pos, shoulder_knee\n  dims: vec4<u32>,  // full_w, full_h, bloom_w, bloom_h\n  flags: vec4<u32>, // display_mode (0=SDR,1=HDR,2=Split), srgb_oetf, use_p3, pad\n};\n\n@group(0) @binding(0) var<uniform> O: OpticsParams;\n@group(0) @binding(1) var<storage, read> rad_buf: array<vec4<f32>>;\n@group(0) @binding(2) var bloom_src: texture_2d<f32>;\n@group(0) @binding(3) var bloom_samp: sampler;\n@group(1) @binding(0) var bloom_dst: texture_storage_2d<rgba16float, write>;\n\nfn bt709_to_bt2020(c: vec3<f32>) -> vec3<f32> {\n  return vec3<f32>(0.6274039 * c.r + 0.3292830 * c.g + 0.0433131 * c.b, 0.0690973 * c.r + 0.9195404 * c.g + 0.0113623 * c.b, 0.0163914 * c.r + 0.0880133 * c.g + 0.8955953 * c.b);\n}\nfn bt2020_to_p3(c: vec3<f32>) -> vec3<f32> {\n  return max(vec3<f32>(1.3435783 * c.r - 0.2821797 * c.g - 0.0613986 * c.b, -0.0652975 * c.r + 1.0757879 * c.g - 0.0104905 * c.b, 0.0028218 * c.r - 0.0195985 * c.g + 1.0167767 * c.b), vec3<f32>(0.0));\n}\nfn bt2020_to_bt709(c: vec3<f32>) -> vec3<f32> {\n  return max(vec3<f32>(1.6604910 * c.r - 0.5876411 * c.g - 0.0728499 * c.b, -0.1245505 * c.r + 1.1328999 * c.g - 0.0083494 * c.b, -0.0181508 * c.r - 0.1005789 * c.g + 1.1187297 * c.b), vec3<f32>(0.0));\n}\nfn bt709_to_p3(c: vec3<f32>) -> vec3<f32> {\n  return vec3<f32>(0.8224620 * c.r + 0.1775380 * c.g, 0.0331942 * c.r + 0.9668058 * c.g, 0.0170826 * c.r + 0.0723974 * c.g + 0.9105199 * c.b);\n}\n\nfn hdr_shoulder(c: vec3<f32>, peak: f32, knee: f32) -> vec3<f32> {\n  let pos = max(c, vec3<f32>(0.0));\n  let top = max(pos.r, max(pos.g, pos.b));\n  let start = knee * peak;\n  let span = max(peak - start, 1e-4);\n  let over = max(top - start, 0.0) / span;\n  let scale = select(1.0, (start + span * over / (1.0 + over)) / max(top, 1e-6), over > 0.0);\n  return pos * scale;\n}\n\nfn aces_filmic_linear(c_in: vec3<f32>) -> vec3<f32> {\n  var c = max(c_in, vec3<f32>(0.0));\n  let m = max(c.r, max(c.g, c.b));\n  var t = clamp((m - 3.0) / 21.0, 0.0, 1.0);\n  t = t * t * (3.0 - 2.0 * t) * 0.5;\n  c = c * (1.0 - t) + vec3<f32>(m * 0.92) * t;\n  let a = vec3<f32>(\n    0.59719 * c.r + 0.35458 * c.g + 0.04823 * c.b,\n    0.07600 * c.r + 0.90834 * c.g + 0.01566 * c.b,\n    0.02840 * c.r + 0.13383 * c.g + 0.83777 * c.b\n  );\n  let q = (a * (a + 0.0245786) - 0.000090537) / (a * (0.983729 * a + 0.4329510) + 0.238081);\n  return clamp(vec3<f32>(\n     1.60475 * q.r - 0.53108 * q.g - 0.07367 * q.b,\n    -0.10208 * q.r + 1.10813 * q.g - 0.00605 * q.b,\n    -0.00327 * q.r - 0.07276 * q.g + 1.07602 * q.b\n  ), vec3<f32>(0.0), vec3<f32>(1.0));\n}\n\nfn srgb_oetf(c: vec3<f32>) -> vec3<f32> {\n  let x = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));\n  return select(1.055 * pow(max(x, vec3<f32>(1e-12)), vec3<f32>(1.0 / 2.4)) - 0.055, 12.92 * x, x <= vec3<f32>(0.0031308));\n}\n\n@compute @workgroup_size(8, 8)\nfn bloom_extract(@builtin(global_invocation_id) gid: vec3<u32>) {\n  if (gid.x >= O.dims.z || gid.y >= O.dims.w) { return; }\n  let W = O.dims.x; let H = O.dims.y;\n  let x0 = min(gid.x * 2u, W - 1u); let y0 = min(gid.y * 2u, H - 1u);\n  let x1 = min(x0 + 1u, W - 1u); let y1 = min(y0 + 1u, H - 1u);\n  let avg = 0.25 * (rad_buf[y0 * W + x0].rgb + rad_buf[y0 * W + x1].rgb + rad_buf[y1 * W + x0].rgb + rad_buf[y1 * W + x1].rgb);\n  let c2020 = bt709_to_bt2020(max(avg, vec3<f32>(0.0))) * O.tone0.x;\n  let luma = dot(c2020, vec3<f32>(0.2627, 0.6780, 0.0593));\n  let glow = min(c2020 * (max(luma - O.tone0.z, 0.0) / max(luma, 1e-4)), vec3<f32>(12.0));\n  textureStore(bloom_dst, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<f32>(glow, 1.0));\n}\n\n@compute @workgroup_size(8, 8)\nfn bloom_blur(@builtin(global_invocation_id) gid: vec3<u32>) {\n  if (gid.x >= O.dims.z || gid.y >= O.dims.w) { return; }\n  let inv = vec2<f32>(1.0 / f32(O.dims.z), 1.0 / f32(O.dims.w));\n  let uv = (vec2<f32>(f32(gid.x), f32(gid.y)) + 0.5) * inv;\n  let step = O.tone1.xy * inv;\n  let offs = array<f32, 5>(0.0, 1.3846, 3.2308, 5.10, 7.05);\n  let wts  = array<f32, 5>(0.2042, 0.2586, 0.0985, 0.0315, 0.0093);\n  var acc = textureSampleLevel(bloom_src, bloom_samp, uv, 0.0).rgb * wts[0];\n  for (var i: i32 = 1; i < 5; i = i + 1) {\n    let d = step * offs[i];\n    acc = acc + (textureSampleLevel(bloom_src, bloom_samp, uv + d, 0.0).rgb + textureSampleLevel(bloom_src, bloom_samp, uv - d, 0.0).rgb) * wts[i];\n  }\n  textureStore(bloom_dst, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<f32>(acc, 1.0));\n}\n\nstruct VsOut { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };\n\n@vertex\nfn vs_fullscreen(@builtin(vertex_index) vid: u32) -> VsOut {\n  let xy = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));\n  let p = xy[vid];\n  return VsOut(vec4<f32>(p, 0.0, 1.0), vec2<f32>(0.5 * p.x + 0.5, 0.5 - 0.5 * p.y));\n}\n\n@fragment\nfn fs_composite(in: VsOut) -> @location(0) vec4<f32> {\n  let W = O.dims.x; let H = O.dims.y;\n  let px = min(u32(clamp(in.uv.x, 0.0, 0.999999) * f32(W)), W - 1u);\n  let py = min(u32(clamp(in.uv.y, 0.0, 0.999999) * f32(H)), H - 1u);\n  var c2020 = bt709_to_bt2020(max(rad_buf[py * W + px].rgb, vec3<f32>(0.0))) * O.tone0.x;\n  if (O.tone0.y > 0.0) { c2020 = c2020 + textureSampleLevel(bloom_src, bloom_samp, in.uv, 0.0).rgb * O.tone0.y; }\n  let mode = O.flags.x;\n  let want_hdr = (mode == 1u) || (mode == 2u && in.uv.x >= O.tone1.z);\n  var out_rgb: vec3<f32>;\n  if (want_hdr) {\n    let shaped = hdr_shoulder(c2020, O.tone0.w, O.tone1.w);\n    out_rgb = select(bt2020_to_bt709(shaped), bt2020_to_p3(shaped), O.flags.z != 0u);\n  } else {\n    let filmic = aces_filmic_linear(bt2020_to_bt709(c2020));\n    out_rgb = select(filmic, bt709_to_p3(filmic), O.flags.z != 0u);\n  }\n  if (mode == 2u && abs(in.uv.x - O.tone1.z) * f32(W) < 1.0) { out_rgb = vec3<f32>(0.85, 0.85, 0.85); }\n  if (O.flags.y != 0u) { out_rgb = srgb_oetf(out_rgb); }\n  return vec4<f32>(out_rgb, 1.0);\n}\n";
+    const geoMod = this.device.createShaderModule({ code: geoSrc, label: "kerr_geodesic" });
+    const optMod = this.device.createShaderModule({ code: optSrc, label: "optics_hdr" });
+
+    // Geodesic pipelines
+    this.bakePipeline = this.device.createComputePipeline({
+      layout: "auto",
+      compute: { module: geoMod, entryPoint: "bake_disc" },
+    });
+    this.traceBasePipeline = this.device.createComputePipeline({
+      layout: "auto",
+      compute: { module: geoMod, entryPoint: "trace_base" },
+    });
+    this.detectEdgesPipeline = this.device.createComputePipeline({
+      layout: "auto",
+      compute: { module: geoMod, entryPoint: "detect_edges" },
+    });
+    this.prepareIndirectPipeline = this.device.createComputePipeline({
+      layout: "auto",
+      compute: { module: geoMod, entryPoint: "prepare_indirect" },
+    });
+    this.traceEdgesPipeline = this.device.createComputePipeline({
+      layout: "auto",
+      compute: { module: geoMod, entryPoint: "trace_edges" },
+    });
+
+    // Optics + Display pipelines
+    this.bloomExtractPipeline = this.device.createComputePipeline({
+      layout: "auto",
+      compute: { module: optMod, entryPoint: "bloom_extract" },
+    });
+    this.bloomBlurPipeline = this.device.createComputePipeline({
+      layout: "auto",
+      compute: { module: optMod, entryPoint: "bloom_blur" },
+    });
+    this.compositePipeline = this.device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: optMod, entryPoint: "vs_fullscreen" },
+      fragment: {
+        module: optMod,
+        entryPoint: "fs_composite",
+        targets: [{ format: this.canvasFormat }],
+      },
+      primitive: { topology: "triangle-list" },
+    });
+
+    // Persistent physics buffers & disc texture
+    this.paramsBuf = this.device.createBuffer({
+      size: 192, // 12 * vec4 (48 f32/u32)
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.heatBuf = this.device.createBuffer({
+      size: HEAT_N * 4,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.bbBuf = this.device.createBuffer({
+      size: BB_N * 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.device.queue.writeBuffer(this.bbBuf, 0, planckTableVec4(this.state.richness, BB_N));
+
+    this.edgeCounterBuf = this.device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.indirectBuf = this.device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST,
+    });
+    this.zeroU32 = new Uint32Array([0, 0, 0, 0]);
+
+    this.discTex = this.device.createTexture({
+      size: [DISC_W, DISC_H],
+      format: "rgba16float",
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    this.discSampler = this.device.createSampler({
+      addressModeU: "repeat",
+      addressModeV: "clamp-to-edge",
+      magFilter: "linear",
+      minFilter: "linear",
+    });
+    this.bloomSampler = this.device.createSampler({
+      addressModeU: "clamp-to-edge",
+      addressModeV: "clamp-to-edge",
+      magFilter: "linear",
+      minFilter: "linear",
+    });
+
+    // Optics uniform buffers (3 separate buffers for extract, blurH, blurV/composite so queue writes never race)
+    this.optUniformExtract = this.device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.optUniformBlurH = this.device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.optUniformBlurV = this.device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+
+    // Bake bind groups
+    this.bakeBG0 = this.device.createBindGroup({
+      layout: this.bakePipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: this.paramsBuf } }],
+    });
+    this.bakeBG1 = this.device.createBindGroup({
+      layout: this.bakePipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: this.discTex.createView() }],
+    });
+
+    return {
+      hdrActive: this.hdrActive,
+      canvasFormat: this.canvasFormat,
+      colorSpace: this.useP3 ? "display-p3" : "srgb",
+    };
+  }
+
+  resize(width, height) {
+    const w = Math.max(64, Math.floor(width));
+    const h = Math.max(64, Math.floor(height));
+    if (w === this.width && h === this.height) return;
+    this.width = w;
+    this.height = h;
+    this.canvas.width = w;
+    this.canvas.height = h;
+
+    if (this.radBuf) this.radBuf.destroy();
+    if (this.dirBuf) this.dirBuf.destroy();
+    if (this.edgePixBuf) this.edgePixBuf.destroy();
+    if (this.bloomTexA) this.bloomTexA.destroy();
+    if (this.bloomTexB) this.bloomTexB.destroy();
+
+    const nPix = w * h;
+    this.radBuf = this.device.createBuffer({ size: nPix * 16, usage: GPUBufferUsage.STORAGE });
+    this.dirBuf = this.device.createBuffer({ size: nPix * 16, usage: GPUBufferUsage.STORAGE });
+    this.edgePixBuf = this.device.createBuffer({ size: nPix * 4, usage: GPUBufferUsage.STORAGE });
+
+    this.bloomW = Math.max(32, Math.floor(w / 2));
+    this.bloomH = Math.max(32, Math.floor(h / 2));
+    this.bloomTexA = this.device.createTexture({
+      size: [this.bloomW, this.bloomH],
+      format: "rgba16float",
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    this.bloomTexB = this.device.createTexture({
+      size: [this.bloomW, this.bloomH],
+      format: "rgba16float",
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+
+    // Geodesic trace bind groups
+    this.traceBaseBG = this.device.createBindGroup({
+      layout: this.traceBasePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.paramsBuf } },
+        { binding: 1, resource: { buffer: this.heatBuf } },
+        { binding: 2, resource: { buffer: this.bbBuf } },
+        { binding: 3, resource: this.discTex.createView() },
+        { binding: 4, resource: this.discSampler },
+        { binding: 5, resource: { buffer: this.radBuf } },
+        { binding: 6, resource: { buffer: this.dirBuf } },
+      ],
+    });
+    this.detectEdgesBG = this.device.createBindGroup({
+      layout: this.detectEdgesPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.paramsBuf } },
+        { binding: 5, resource: { buffer: this.radBuf } },
+        { binding: 6, resource: { buffer: this.dirBuf } },
+        { binding: 7, resource: { buffer: this.edgePixBuf } },
+        { binding: 8, resource: { buffer: this.edgeCounterBuf } },
+      ],
+    });
+    this.prepareIndirectBG = this.device.createBindGroup({
+      layout: this.prepareIndirectPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 8, resource: { buffer: this.edgeCounterBuf } },
+        { binding: 9, resource: { buffer: this.indirectBuf } },
+      ],
+    });
+    this.traceEdgesBG = this.device.createBindGroup({
+      layout: this.traceEdgesPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.paramsBuf } },
+        { binding: 1, resource: { buffer: this.heatBuf } },
+        { binding: 2, resource: { buffer: this.bbBuf } },
+        { binding: 3, resource: this.discTex.createView() },
+        { binding: 4, resource: this.discSampler },
+        { binding: 5, resource: { buffer: this.radBuf } },
+        { binding: 7, resource: { buffer: this.edgePixBuf } },
+        { binding: 8, resource: { buffer: this.edgeCounterBuf } },
+      ],
+    });
+
+    // Optics bind groups
+    this.bloomExtractBG0 = this.device.createBindGroup({
+      layout: this.bloomExtractPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.optUniformExtract } },
+        { binding: 1, resource: { buffer: this.radBuf } },
+      ],
+    });
+    this.bloomExtractBG1 = this.device.createBindGroup({
+      layout: this.bloomExtractPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: this.bloomTexA.createView() }],
+    });
+    this.bloomBlurHBG0 = this.device.createBindGroup({
+      layout: this.bloomBlurPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.optUniformBlurH } },
+        { binding: 2, resource: this.bloomTexA.createView() },
+        { binding: 3, resource: this.bloomSampler },
+      ],
+    });
+    this.bloomBlurHBG1 = this.device.createBindGroup({
+      layout: this.bloomBlurPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: this.bloomTexB.createView() }],
+    });
+    this.bloomBlurVBG0 = this.device.createBindGroup({
+      layout: this.bloomBlurPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.optUniformBlurV } },
+        { binding: 2, resource: this.bloomTexB.createView() },
+        { binding: 3, resource: this.bloomSampler },
+      ],
+    });
+    this.bloomBlurVBG1 = this.device.createBindGroup({
+      layout: this.bloomBlurPipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: this.bloomTexA.createView() }],
+    });
+    this.compositeBG = this.device.createBindGroup({
+      layout: this.compositePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.optUniformBlurV } },
+        { binding: 1, resource: { buffer: this.radBuf } },
+        { binding: 2, resource: this.bloomTexA.createView() },
+        { binding: 3, resource: this.bloomSampler },
+      ],
+    });
+  }
+
+  _packParams() {
+    const s = this.state;
+    const rh = kerrHorizon(s.spin);
+    const rin = kerrIsco(s.spin);
+    const th = (s.inclinationDeg * Math.PI) / 180.0;
+    const ph = (s.azimuthDeg * Math.PI) / 180.0;
+    const d = s.cameraDistance;
+    const pos = [d * Math.sin(th) * Math.cos(ph), d * Math.sin(th) * Math.sin(ph), d * Math.cos(th)];
+    const tet = cameraTetrad(pos, s.lookAt, s.spin, (s.rollDeg * Math.PI) / 180.0);
+
+    const sx = Math.tan(((s.fovDeg * Math.PI) / 180.0) * 0.5) * (this.width >= this.height ? 1.0 : 0.62);
+    const sy = sx * (this.height / this.width);
+    const dthetaPix = (2.0 * sx) / this.width;
+    const shearThresh = 12.0 * dthetaPix;
+
+    const base = 13.0 * Math.log(rin) - 1.0;
+    const span = 13.0 * Math.log(s.rOut) + 1.0 - base;
+    const phase = Math.fround(s.time) / Math.fround(s.period);
+    const n0 = Math.floor(phase);
+    const n1 = Math.floor(phase + 0.5);
+
+    const buf = new ArrayBuffer(192);
+    const f32 = new Float32Array(buf);
+    const u32 = new Uint32Array(buf);
+
+    f32.set([pos[0], pos[1], pos[2], sx], 0);
+    f32.set(tet.t, 4);
+    f32.set(tet.r, 8);
+    f32.set(tet.u, 12);
+    f32.set(tet.f, 16);
+    f32.set([sy, s.rAsymp, shearThresh, 0.22], 20);
+    f32.set([s.spin, rh, rin, s.rOut], 24);
+    f32.set([s.diskThickness, s.opacity, s.gain, s.peakKelvin], 28);
+    f32.set([s.clump, s.time, s.period, s.farRadius], 32);
+    f32.set([base, 1.0 / span, n0, n1], 36);
+
+    const flags = 1 | (s.starfield ? 2 : 0) | (s.adaptiveAA ? 4 : 0);
+    u32.set([this.width, this.height, s.maxSteps, flags], 40);
+    u32.set([DISC_W, DISC_H, HEAT_N, 0], 44);
+
+    return { buf, discKey: `${base.toFixed(6)}:${span.toFixed(6)}:${n0}:${n1}` };
+  }
+
+  _packOptics(dx, dy) {
+    const s = this.state;
+    const buf = new ArrayBuffer(64);
+    const f32 = new Float32Array(buf);
+    const u32 = new Uint32Array(buf);
+    f32.set([s.exposure, s.bloomEnabled ? s.bloomStrength : 0.0, s.bloomThreshold, s.hdrHeadroom], 0);
+    f32.set([dx, dy, 0.5, 0.65], 4);
+    u32.set([this.width, this.height, this.bloomW, this.bloomH], 8);
+    u32.set([s.displayMode, this.applySrgbOetf ? 1 : 0, this.useP3 ? 1 : 0, 0], 12);
+    return buf;
+  }
+
+  render() {
+    if (!this.device || this.width === 0 || this.height === 0) return;
+
+    // Update Page-Thorne heat table if spin changed
+    if (this.heatSpin !== this.state.spin) {
+      this.device.queue.writeBuffer(this.heatBuf, 0, pageThorneHeatTable(this.state.spin, this.state.rOut, HEAT_N));
+      this.heatSpin = this.state.spin;
+    }
+
+    const { buf, discKey } = this._packParams();
+    this.device.queue.writeBuffer(this.paramsBuf, 0, buf);
+    this.device.queue.writeBuffer(this.edgeCounterBuf, 0, this.zeroU32);
+    this.device.queue.writeBuffer(this.optUniformExtract, 0, this._packOptics(0, 0));
+    this.device.queue.writeBuffer(this.optUniformBlurH, 0, this._packOptics(1, 0));
+    this.device.queue.writeBuffer(this.optUniformBlurV, 0, this._packOptics(0, 1));
+
+    const enc = this.device.createCommandEncoder();
+
+    // 1. Re-bake Keplerian-sheared 2-band disc texture only when spin or phase band changes
+    if (discKey !== this.discKey) {
+      const pass = enc.beginComputePass();
+      pass.setPipeline(this.bakePipeline);
+      pass.setBindGroup(0, this.bakeBG0);
+      pass.setBindGroup(1, this.bakeBG1);
+      pass.dispatchWorkgroups(Math.ceil(DISC_W / 16), Math.ceil(DISC_H / 16));
+      pass.end();
+      this.discKey = discKey;
+    }
+
+    // 2. Base 1-spp Kerr-Schild RK4 geodesic trace
+    {
+      const pass = enc.beginComputePass();
+      pass.setPipeline(this.traceBasePipeline);
+      pass.setBindGroup(0, this.traceBaseBG);
+      pass.dispatchWorkgroups(Math.ceil(this.width / 8), Math.ceil(this.height / 8));
+
+      // 3. Adaptive 4x edge refinement on photon ring, horizon & disk filaments
+      if (this.state.adaptiveAA) {
+        pass.setPipeline(this.detectEdgesPipeline);
+        pass.setBindGroup(0, this.detectEdgesBG);
+        pass.dispatchWorkgroups(Math.ceil(this.width / 8), Math.ceil(this.height / 8));
+
+        pass.setPipeline(this.prepareIndirectPipeline);
+        pass.setBindGroup(0, this.prepareIndirectBG);
+        pass.dispatchWorkgroups(1);
+
+        pass.setPipeline(this.traceEdgesPipeline);
+        pass.setBindGroup(0, this.traceEdgesBG);
+        pass.dispatchWorkgroupsIndirect(this.indirectBuf, 0);
+      }
+      pass.end();
+    }
+
+    // 4. Physical BT.2020 separable lens bloom
+    if (this.state.bloomEnabled && this.state.bloomStrength > 0.0) {
+      const pass = enc.beginComputePass();
+      const bx = Math.ceil(this.bloomW / 8);
+      const by = Math.ceil(this.bloomH / 8);
+      pass.setPipeline(this.bloomExtractPipeline);
+      pass.setBindGroup(0, this.bloomExtractBG0);
+      pass.setBindGroup(1, this.bloomExtractBG1);
+      pass.dispatchWorkgroups(bx, by);
+
+      pass.setPipeline(this.bloomBlurPipeline);
+      pass.setBindGroup(0, this.bloomBlurHBG0);
+      pass.setBindGroup(1, this.bloomBlurHBG1);
+      pass.dispatchWorkgroups(bx, by);
+
+      pass.setBindGroup(0, this.bloomBlurVBG0);
+      pass.setBindGroup(1, this.bloomBlurVBG1);
+      pass.dispatchWorkgroups(bx, by);
+      pass.end();
+    }
+
+    // 5. Final HDR / ACES display composite
+    {
+      const view = this.context.getCurrentTexture().createView();
+      const pass = enc.beginRenderPass({
+        colorAttachments: [
+          {
+            view,
+            clearValue: { r: 0, g: 0, b: 0, a: 1 },
+            loadOp: "clear",
+            storeOp: "store",
+          },
+        ],
+      });
+      pass.setPipeline(this.compositePipeline);
+      pass.setBindGroup(0, this.compositeBG);
+      pass.draw(3);
+      pass.end();
+    }
+
+    this.device.queue.submit([enc.finish()]);
+  }
+}
+
+
+    const canvas = document.getElementById("kerr-canvas");
+    const engine = new KerrWebGPUEngine(canvas);
+
+    // Populate Provenance card
+    const provCard = document.getElementById("prov-card");
+    provCard.innerHTML =
+      `<div><b>kind:</b> "${PROVENANCE.kind}"</div>` +
+      `<div><b>physics_included:</b> ${PROVENANCE.physics_included.join(", ")}</div>` +
+      `<div><b>physics_omitted:</b> ${PROVENANCE.physics_omitted.join(", ")}</div>` +
+      `<div><b>units:</b> Geometric G = c = M = 1 &middot; BT.2020 optical pipeline</div>`;
+
+    document.getElementById("prov-toggle").addEventListener("click", () => {
+      provCard.classList.toggle("open");
+    });
+    document.getElementById("panel-toggle").addEventListener("click", () => {
+      const p = document.getElementById("ctrl-panel");
+      p.classList.toggle("collapsed");
+      document.getElementById("panel-arrow").innerHTML = p.classList.contains("collapsed") ? "&#9656;" : "&#9662;";
+    });
+
+    function syncStatsUI() {
+      const a = engine.state.spin;
+      document.getElementById("stat-spin").textContent = `a* = ${a.toFixed(3)}`;
+      document.getElementById("stat-isco").textContent = `r_ISCO = ${kerrIsco(a).toFixed(3)} M`;
+      document.getElementById("stat-rh").textContent = `r_+ = ${kerrHorizon(a).toFixed(3)} M`;
+      document.getElementById("val-spin").textContent = a.toFixed(3);
+      document.getElementById("val-inc").textContent = `${engine.state.inclinationDeg.toFixed(1)}\u00b0`;
+      document.getElementById("val-dist").textContent = `${engine.state.cameraDistance.toFixed(1)} M`;
+      document.getElementById("val-exp").textContent = `${engine.state.exposure.toFixed(2)}\u00d7`;
+    }
+
+    function updateCanvasSize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const sc = engine.state.renderScale;
+      engine.resize(Math.floor(window.innerWidth * dpr * sc), Math.floor(window.innerHeight * dpr * sc));
+    }
+
+    // Wire sliders & buttons
+    const inpSpin = document.getElementById("inp-spin");
+    const inpInc = document.getElementById("inp-inc");
+    const inpDist = document.getElementById("inp-dist");
+    const inpExp = document.getElementById("inp-exp");
+    const selMode = document.getElementById("sel-mode");
+    const selScale = document.getElementById("sel-scale");
+
+    inpSpin.addEventListener("input", () => {
+      engine.state.spin = parseFloat(inpSpin.value);
+      document.querySelectorAll("[data-spin]").forEach(b => b.classList.remove("active"));
+      syncStatsUI();
+    });
+    document.querySelectorAll("[data-spin]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const val = parseFloat(btn.dataset.spin);
+        engine.state.spin = val;
+        inpSpin.value = String(val);
+        document.querySelectorAll("[data-spin]").forEach(b => b.classList.toggle("active", b === btn));
+        syncStatsUI();
+      });
+    });
+    inpInc.addEventListener("input", () => { engine.state.inclinationDeg = parseFloat(inpInc.value); syncStatsUI(); });
+    inpDist.addEventListener("input", () => { engine.state.cameraDistance = parseFloat(inpDist.value); syncStatsUI(); });
+    inpExp.addEventListener("input", () => { engine.state.exposure = parseFloat(inpExp.value); syncStatsUI(); });
+    selMode.addEventListener("change", () => { engine.state.displayMode = parseInt(selMode.value, 10); });
+    selScale.addEventListener("change", () => { engine.state.renderScale = parseFloat(selScale.value); updateCanvasSize(); });
+
+    const wireToggle = (id, key, label) => {
+      const btn = document.getElementById(id);
+      btn.addEventListener("click", () => {
+        engine.state[key] = !engine.state[key];
+        btn.classList.toggle("active", engine.state[key]);
+        btn.textContent = `${label}: ${engine.state[key] ? "ON" : "OFF"}`;
+      });
+    };
+    wireToggle("btn-aa", "adaptiveAA", "4\u00d7 Ring AA");
+    wireToggle("btn-bloom", "bloomEnabled", "Lens Bloom");
+    wireToggle("btn-stars", "starfield", "Starfield");
+    wireToggle("btn-play", "playing", "Disk Orbit");
+
+    // Interactive orbit camera
+    let dragging = false, lastX = 0, lastY = 0;
+    canvas.addEventListener("pointerdown", e => {
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (e.shiftKey) {
+        engine.state.rollDeg = Math.max(-45, Math.min(45, engine.state.rollDeg + dx * 0.25));
+      } else {
+        engine.state.azimuthDeg = (engine.state.azimuthDeg - dx * 0.25 + 360) % 360;
+        engine.state.inclinationDeg = Math.max(6, Math.min(89, engine.state.inclinationDeg - dy * 0.22));
+        inpInc.value = engine.state.inclinationDeg.toFixed(1);
+        syncStatsUI();
+      }
+    });
+    canvas.addEventListener("pointerup", () => { dragging = false; });
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      engine.state.cameraDistance = Math.max(16, Math.min(85, engine.state.cameraDistance * (1 + e.deltaY * 0.001)));
+      inpDist.value = engine.state.cameraDistance.toFixed(1);
+      syncStatsUI();
+    }, { passive: false });
+    canvas.addEventListener("dblclick", () => {
+      engine.state.azimuthDeg = 8.0;
+      engine.state.inclinationDeg = 82.0;
+      engine.state.cameraDistance = 45.0;
+      engine.state.rollDeg = -7.0;
+      inpInc.value = "82"; inpDist.value = "45";
+      syncStatsUI();
+    });
+
+    window.addEventListener("resize", updateCanvasSize);
+
+    // Boot WebGPU
+    try {
+      const info = await engine.init();
+      const hdrBadge = document.getElementById("stat-hdr");
+      if (info.hdrActive) {
+        hdrBadge.className = "pill hdr";
+        hdrBadge.textContent = `HDR: ${info.canvasFormat} / ${info.colorSpace} extended`;
+        selMode.value = "1";
+      } else {
+        hdrBadge.className = "pill sdr";
+        hdrBadge.textContent = `SDR: ${info.canvasFormat} / Filmic ACES`;
+        selMode.value = "0";
+      }
+      updateCanvasSize();
+      syncStatsUI();
+
+      let dirty = true;
+      for(const event of ['pointermove','wheel','input','change','click','resize','dblclick'])
+        window.addEventListener(event, e => { if (event !== 'pointermove' || e.buttons) dirty = true; }, true);
+      let lastT = performance.now();
+      let fpsFrames = 0, fpsAccum = 0;
+      const tick = (now) => {
+        const dt = Math.min((now - lastT) * 0.001, 0.1);
+        lastT = now;
+        if (engine.state.playing) {
+          engine.state.time = (engine.state.time + dt * engine.state.timeSpeed) % engine.state.period;
+        }
+        if (!engine.state.playing && !dirty) { requestAnimationFrame(tick); return; }
+        dirty = false;
+        engine.render();
+        fpsFrames++;
+        fpsAccum += dt;
+        if (fpsAccum >= 0.4) {
+          const fps = fpsFrames / fpsAccum;
+          const ms = 1000 / Math.max(fps, 1e-3);
+          document.getElementById("stat-fps").textContent = `${fps.toFixed(1)} FPS (${ms.toFixed(1)} ms)`;
+          fpsFrames = 0; fpsAccum = 0;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    } catch (err) {
+      document.getElementById("err-banner").classList.add("show");
+      document.getElementById("err-msg").textContent = String(err.message || err);
+    }
+  </script>
+</body>
+</html>
