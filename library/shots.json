@@ -1,6 +1,8 @@
 [
  {"name": "ruby-storm", "title": "A hypothetical corundum squall on HAT-P-7 b", "words": "hot jupiter mineral ruby rain aluminium oxide alumina virga", "run": "hat-p-7-b"},
- {"name": "ring-break", "title": "Saturn’s rings above a southern storm", "words": "saturn cloud bands cassini division rings", "run": "saturn --file bodies/saturn/scenes/ring-break.json"},
+ {"name": "ruby-and-sapphire", "title": "A ruby and a sapphire storm beside the star on HAT-P-7 b", "words": "hot jupiter corundum sapphire ruby blue red rain storm", "run": "hat-p-7-b --file library/expeditions/ruby-and-sapphire.json"},
+{"name": "corundum-haze", "title": "The mineral haze of HAT-P-7 b as published models support it", "words": "hot jupiter corundum aluminium oxide realistic scientific accurate clouds star", "run": "hat-p-7-b --file library/expeditions/corundum-haze.json"},
+{"name": "ring-break", "title": "Saturn’s rings above a southern storm", "words": "saturn cloud bands cassini division rings", "run": "saturn --file bodies/saturn/scenes/ring-break.json"},
  {"name": "glass-current", "title": "Over the blue cloud tops of HD 189733 b", "words": "hot jupiter silicate clouds blue glass", "run": "hd-189733-b --file library/expeditions/glass-current.json"},
  {"name": "indigo-hourglass", "title": "The Indigo Hourglass, a synthetic bipolar nebula", "words": "cosmic dust scattering volume lobes", "run": "dust hourglass --turn 21"},
  {"name": "earth-over-apophis", "title": "Earth over asteroid Apophis on the day it passes, 13 April 2029", "words": "flyby near earth asteroid close approach", "run": "apophis --utc 2029-04-13T21:46Z --look earth --online"},

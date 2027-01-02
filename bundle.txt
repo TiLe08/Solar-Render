@@ -378,6 +378,8 @@ engine/lights.hpp
 engine/lights.py
 engine/limb.py
 engine/mesh.hpp
+engine/mist.py
+engine/mist/mist.cpp
 engine/models.py
 engine/nursery.py
 engine/ovals.cpp
@@ -469,6 +471,7 @@ guides/exomoons.md
 guides/expeditions.md
 guides/flights.md
 guides/ground-scenes.md
+guides/mist.md
 guides/review.md
 guides/science.md
 guides/spectacles.md
@@ -520,6 +523,7 @@ library/clouds/nimbostratus.json
 library/clouds/quartz-deck.json
 library/clouds/quartz-towers.json
 library/clouds/quartz-veil.json
+library/clouds/sapphire-front.json
 library/clouds/saturn-billows.json
 library/clouds/saturn-deck.json
 library/clouds/saturn-haze.json
@@ -542,12 +546,15 @@ library/exomoons/scenes/ember-night.json
 library/exomoons/scenes/ember-shore.json
 library/exomoons/scenes/ember-sunrise.json
 library/exomoons/scenes/ember-sunset.json
+library/expeditions/corundum-haze.json
 library/expeditions/glass-current.json
+library/expeditions/ruby-and-sapphire.json
 library/expeditions/zeel.json
 library/gases/hot-sodium.json
 library/gases/methane.json
 library/giant-auroras/jupiter.json
 library/giant-auroras/saturn.json
+library/minerals.json
 library/models/apollo-lm/build.py
 library/models/apollo-lm/mesh.obj
 library/models/apollo-lm/model.json
@@ -686,6 +693,7 @@ tests/test_hover.py
 tests/test_landscape.py
 tests/test_lensing.py
 tests/test_limb.py
+tests/test_mist.py
 tests/test_near_sky.py
 tests/test_pillan.py
 tests/test_places.py

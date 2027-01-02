@@ -185,6 +185,9 @@ def disk_radiance(camera, direction, size, w, h):
 
 
 def resolve(p, online=False):
+    if p.get('mist'):
+        from engine import mist
+        return mist.resolve(p)
     from engine import place
     if set(p)-KEYS or 'flight' not in p:
         raise ValueError(f"a flight has {', '.join(sorted(KEYS))}")
@@ -221,8 +224,10 @@ def resolve(p, online=False):
     if 'condensate' in d:
         storms = [c for c in q['weather'].get('clouds', []) if skies.kind(c['type'])['form']=='storm']
         if storms:
-            if len(storms)!=1 or 'at' not in storms[0]:
-                raise ValueError('A grain curtain needs one storm at a known position')
+            if any('at' not in c for c in storms):
+                raise ValueError('A grain curtain needs every storm at a known position')
+            if len({c['base_m'] for c in storms})!=1:
+                raise ValueError('Storms with grain curtains need the same base_bar')
             level = storms[0]['base_m']
             if level < d['condensate']['depth_m']:
                 raise ValueError('Grain curtain extends below the modeled atmosphere')
@@ -276,6 +281,9 @@ def rings(d, q, pic, floor):
 
 def draw(q, out, quality='preview', online=False):
     """Render a resolved flight. Returns what the picture holds."""
+    if q.get('mist'):
+        from engine import mist
+        return mist.draw(q, out, quality)
     from engine.landscape import develop
     d = world(q['flight'])
     a, floor = air(d)
@@ -313,6 +321,9 @@ def draw(q, out, quality='preview', online=False):
 
 
 def summary(q):
+    if q.get('mist'):
+        from engine import mist
+        return mist.summary(q)
     d = world(q['flight'])
     a, _ = air(d)
     bar, c, s = np.exp(-1000*q['height_km']/a['gas_height_m']), q['camera'], q['sun']
@@ -321,6 +332,9 @@ def summary(q):
 
 
 def notes(q, meta, report, repeat):
+    if q.get('mist'):
+        from engine import mist
+        return mist.notes(q, meta, report, repeat)
     d = world(q['flight'])
     a = d['air']
     kinds = [skies.kind(c['type']) for c in q['weather'].get('clouds', [])]

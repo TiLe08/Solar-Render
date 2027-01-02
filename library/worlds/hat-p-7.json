@@ -117,6 +117,184 @@
      "el": 6,
      "hfov": 73
     }
+   },
+   "mist": {
+    "temperature": [
+     [
+      1,
+      1950
+     ],
+     [
+      0.1,
+      1560
+     ],
+     [
+      0.03,
+      1450
+     ],
+     [
+      0.01,
+      1430
+     ],
+     [
+      0.003,
+      1470
+     ],
+     [
+      0.001,
+      1620
+     ],
+     [
+      0.0005,
+      1700
+     ],
+     [
+      1e-05,
+      1720
+     ]
+    ],
+    "top_bar": 1e-05,
+    "molar_mass_g": 2.3,
+    "gravity": 19.6,
+    "radius_m": 107950000.0,
+    "oxides": {
+     "radius_um": 1.0,
+     "spread": 1.5,
+     "mass_share": 2.5e-06,
+     "parts": {
+      "corundum": 94,
+      "perovskite": 4,
+      "rutile": 2
+     },
+     "from_bar": [
+      0.0003,
+      0.001
+     ],
+     "until_bar": [
+      2,
+      3
+     ]
+    },
+    "silicates": {
+     "radius_um": 1.0,
+     "spread": 1.5,
+     "mass_share": 0.0043,
+     "parts": {
+      "forsterite": 22,
+      "enstatite": 22,
+      "periclase": 8,
+      "fayalite": 8,
+      "iron": 28,
+      "corundum": 10,
+      "perovskite": 1,
+      "rutile": 1
+     },
+     "from_bar": [
+      0.0092,
+      0.0098
+     ],
+     "until_bar": [
+      0.1,
+      0.2
+     ]
+    },
+    "lines": [
+     {
+      "nm": 589.16,
+      "strength": 0.641,
+      "amount": 2.9e-06,
+      "half_width_cm_atm": 0.135,
+      "cools": 0.7
+     },
+     {
+      "nm": 589.76,
+      "strength": 0.32,
+      "amount": 2.9e-06,
+      "half_width_cm_atm": 0.135,
+      "cools": 0.7
+     },
+     {
+      "nm": 766.7,
+      "strength": 0.67,
+      "amount": 1.8e-07,
+      "half_width_cm_atm": 0.267,
+      "cools": 0.7
+     },
+     {
+      "nm": 770.1,
+      "strength": 0.333,
+      "amount": 1.8e-07,
+      "half_width_cm_atm": 0.267,
+      "cools": 0.7
+     }
+    ],
+    "star_k": 6440,
+    "star_distance_radii": 4.1502,
+    "limb": [
+     0.3525,
+     0.168
+    ],
+    "waves": [
+     720000,
+     32000,
+     14,
+     310000,
+     16000,
+     -22,
+     150000,
+     7000,
+     8
+    ],
+    "patchy": 0.9,
+    "wind_from": 262,
+    "sources": [
+     "Cloud layers, minerals, grain sizes and amounts near the line between night and day: Helling et al. 2019, https://arxiv.org/abs/1906.08127",
+     "Depth of the clouds there: Helling et al. 2021, https://arxiv.org/abs/2102.11688",
+     "Distance of the star in stellar radii and its limb darkening, measured by Kepler: Morris et al. 2013, https://arxiv.org/abs/1301.4503",
+     "Mass and radius of the planet, from which its gravity follows: 1.80 and 1.51 times Jupiter, https://arxiv.org/abs/1407.7516",
+     "Temperature of the star: NASA Exoplanet Archive, https://exoplanetarchive.ipac.caltech.edu/overview/HAT-P-7",
+     "Temperatures at which the minerals turn solid: Wakeford et al. 2017, https://arxiv.org/abs/1610.03325, and Visscher et al. 2010, https://arxiv.org/abs/1001.3639"
+    ],
+    "assumptions": [
+     "Temperature by pressure at this place is a rounded profile of 1430 to 1720 K above 0.1 bar. It is chosen so that corundum is solid up to the top of the haze (Wakeford et al. 2017) and silicates only in the middle layer (Visscher et al. 2010), as the published cloud model has it. No instrument has measured it",
+     "Upper haze: about 2 percent of the aluminum of a gas like the Sun's floats there as grains, so that one can see through it. The published model calls the clouds on the day side patchy and very thin, but gives no number for this place. All the aluminum would make a fog without any view",
+     "Middle layer: the dust share, and about 60 percent silicates, come from the model. Iron as 28 percent is an assumption, and it makes the layer dark",
+     "Grain radius 1 micrometer after the model. The spread of sizes is assumed",
+     "Waves, billows and haze sheets are invented, 15 to 2400 km long and up to 32 km high. The models resolve nothing smaller than thousands of kilometers. Stable layers and fast wind make long, shallow shapes more likely than towers",
+     "The top of the middle layer is drawn sharp, near 9.5 millibar. Silicates could stay solid up to about 3 millibar, and a real top may fade more slowly",
+     "The minerals have the refractive indices of cool crystals without traces of color. Values for perovskite, periclase and fayalite are rounded",
+     "Width of the sodium and potassium lines is rounded. Other absorbing gases are left out"
+    ],
+    "condensation": {
+     "corundum": [
+      5.014,
+      -0.2179,
+      0.002264
+     ],
+     "forsterite": [
+      5.89,
+      -0.37,
+      0
+     ],
+     "iron": [
+      5.44,
+      -0.48,
+      0
+     ]
+    },
+    "billows": [
+     2400000,
+     30000,
+     1000000,
+     14000,
+     70000,
+     3000,
+     33000,
+     1500,
+     15000,
+     700
+    ],
+    "sheet_m": 70000.0
    }
   }
  },

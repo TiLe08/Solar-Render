@@ -454,6 +454,9 @@ def verify(folder, expected=None):
 def flight_inputs(q):
     """The resolved plan records weather and geometry. Hash only its rendering dependencies."""
     from engine import flight, skies
+    if q.get('mist'):
+        return sorted(['solar.py','engine/flight.py','engine/mist.py','engine/mist/mist.cpp','engine/aerosol.py','observations/worlds.py',
+                       'library/minerals.json','library/worlds/'+q['flight'].rsplit('-',1)[0]+'.json'])
     d=flight.world(q['flight'])
     key=d['key']
     files=['solar.py','engine/flight.py','engine/landscape.py','engine/skies.py','engine/lighting.py',

@@ -1,0 +1,61 @@
+{
+ "flight": "hat-p-7-b",
+ "title": "A ruby and a sapphire storm on HAT-P-7 b",
+ "lat": 55,
+ "east": -82,
+ "height_km": 815,
+ "camera": {
+  "az": 133,
+  "el": 8,
+  "hfov": 86
+ },
+ "stops": 0.5,
+ "weather": {
+  "wind_from": 276,
+  "wind_m_s": 1620,
+  "clouds": [
+   {
+    "type": "mineral-sea",
+    "swirl": 2.1,
+    "shear": 2,
+    "wisps": 0.58
+   },
+   {
+    "type": "sapphire-front",
+    "at": [
+     124,
+     700
+    ],
+    "shape": "storm-a",
+    "cell_m": 450000,
+    "base_bar": 0.06
+   },
+   {
+    "type": "alumina-front",
+    "at": [
+     154,
+     760
+    ],
+    "shape": "storm-b",
+    "cell_m": 520000,
+    "base_bar": 0.06
+   },
+   {
+    "type": "quartz-towers",
+    "base_bar": 0.158,
+    "cover": 0.19,
+    "thickness_m": 232000,
+    "cell_m": 431000,
+    "color": [
+     0.975,
+     0.912,
+     0.893
+    ]
+   },
+   {
+    "type": "quartz-veil",
+    "cover": 0.5
+   }
+  ]
+ }
+}

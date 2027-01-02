@@ -1,0 +1,22 @@
+{
+ "title": "Hypothetical corundum storm with an iron and titanium tint",
+ "form": "storm",
+ "base_bar": 0.057,
+ "thickness_m": 288000,
+ "cell_m": 315000,
+ "optical_depth": 47,
+ "color": [
+  0.6,
+  0.74,
+  0.97
+ ],
+ "cover": 0.13,
+ "bumps": 1.13,
+ "source": "Helling et al. (2019), https://arxiv.org/abs/1906.08127",
+ "assumptions": [
+  "The model predicts mixed condensates. Cloud layout, scattering, tint and extinction are assumed.",
+  "A rescaled terrestrial convective shape represents the column. No direct observation of such a storm.",
+  "The blue of sapphire needs traces of iron and titanium. Pure corundum is colorless. The tint is illustrative.",
+  "The blue and red are those of cool gemstones. At this heat the real color of such grains is unknown, and alumina with much chromium turns gray-green when hot (https://pmc.ncbi.nlm.nih.gov/articles/PMC5459022)."
+ ]
+}
