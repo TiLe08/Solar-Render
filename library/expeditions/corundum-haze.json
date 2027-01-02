@@ -1,0 +1,14 @@
+{
+ "flight": "hat-p-7-b",
+ "mist": true,
+ "title": "The mineral haze of HAT-P-7 b at the edge of day",
+ "lat": 45,
+ "east": -84,
+ "eye_bar": 0.0002,
+ "camera": {
+  "az": 105,
+  "el": -1.2,
+  "hfov": 68
+ },
+ "span": 60
+}

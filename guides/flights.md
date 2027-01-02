@@ -46,6 +46,8 @@ Several storms may stand in one scene, each with its own curtain of grains. All 
 
 The gem colors are those of stones at room temperature. At the assumed 1770 K pure corundum is solid (it melts near 2330 K), so the rain is grit, not drops. Alumina with much chromium turns from red to gray-green [at a few hundred °C](https://pmc.ncbi.nlm.nih.gov/articles/PMC5459022), so real hot grains may not look like gems at all.
 
+The version that keeps to published models is `corundum-haze`, see [mist.md](mist.md).
+
 ## Where to put the camera
 
 | World | Altitude in km | What you see |
